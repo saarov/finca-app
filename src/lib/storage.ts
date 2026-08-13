@@ -18,7 +18,10 @@ const urlCache = new Map<string, { url: string; expiresAt: number }>()
  * indistinguishable at the sizes this app displays it.
  */
 export async function compressImage(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file)
+  // `from-image` is explicit rather than assumed: without it some browsers
+  // ignore the EXIF orientation tag and a photo taken in portrait lands on
+  // its side once it has been re-encoded through the canvas.
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   try {
     const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height))
     const width = Math.round(bitmap.width * scale)

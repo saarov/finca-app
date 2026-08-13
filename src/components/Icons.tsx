@@ -121,6 +121,18 @@ export function IconCamera(props: IconProps) {
   )
 }
 
+/** Overlapping frames — a photo library rather than a single shot. */
+export function IconLibrary(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8.2 4.6h11.2v11.2H8.2z" />
+      <path d="M15.8 19.4H4.6V8.2" />
+      <circle cx="12.1" cy="8.4" r="1.4" />
+      <path d="M8.2 14.2l3.1-3 4.3 4.6" />
+    </Svg>
+  )
+}
+
 export function IconTrash(props: IconProps) {
   return (
     <Svg {...props}>

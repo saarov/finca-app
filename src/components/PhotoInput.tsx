@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconCamera, IconClose } from './Icons'
+import { IconCamera, IconClose, IconLibrary } from './Icons'
 
 /**
- * Photo picker for a bag. `capture="environment"` makes a phone open the rear
- * camera directly; on desktop the same input falls back to a file dialog.
+ * Photo picker for a bag, offering the camera and the photo library as
+ * separate choices.
  *
- * Holds a File in memory and previews it via an object URL; the upload itself
- * happens on save so an abandoned form leaves nothing in storage.
+ * Two inputs rather than one: `capture="environment"` opens the rear camera
+ * directly, but it also *suppresses* the library option, so an input carrying
+ * it can never reach existing photos. The second input omits it and reaches
+ * the gallery. On desktop both fall back to a file dialog.
+ *
+ * The File is held in memory and previewed through an object URL; the upload
+ * happens on save, so an abandoned form leaves nothing in storage.
  */
 export function PhotoInput({
   file,
@@ -19,7 +24,8 @@ export function PhotoInput({
   onPick: (file: File) => void
   onClear: () => void
 }) {
-  const inputRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const libraryRef = useRef<HTMLInputElement>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -34,21 +40,24 @@ export function PhotoInput({
 
   const shown = previewUrl ?? existingUrl ?? null
 
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0]
+    if (picked) onPick(picked)
+    // Reset so picking the same file twice still fires a change event.
+    e.target.value = ''
+  }
+
   return (
     <div>
       <input
-        ref={inputRef}
+        ref={cameraRef}
         type="file"
         accept="image/*"
         capture="environment"
         className="hidden"
-        onChange={(e) => {
-          const picked = e.target.files?.[0]
-          if (picked) onPick(picked)
-          // Reset so picking the same file twice still fires a change.
-          e.target.value = ''
-        }}
+        onChange={onChange}
       />
+      <input ref={libraryRef} type="file" accept="image/*" className="hidden" onChange={onChange} />
 
       {shown ? (
         <div className="relative aspect-[4/5] w-full overflow-hidden rounded-sm border border-hairline bg-raised">
@@ -61,23 +70,46 @@ export function PhotoInput({
           >
             <IconClose className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="absolute inset-x-0 bottom-0 bg-black/45 py-2 text-[0.8125rem] text-white active:opacity-70"
-          >
-            Replace photo
-          </button>
+          <div className="absolute inset-x-0 bottom-0 flex divide-x divide-white/25 bg-black/45 text-[0.8125rem] text-white">
+            <button
+              type="button"
+              onClick={() => cameraRef.current?.click()}
+              className="flex flex-1 items-center justify-center gap-1.5 py-2 active:opacity-70"
+            >
+              <IconCamera className="h-4 w-4" />
+              Camera
+            </button>
+            <button
+              type="button"
+              onClick={() => libraryRef.current?.click()}
+              className="flex flex-1 items-center justify-center gap-1.5 py-2 active:opacity-70"
+            >
+              <IconLibrary className="h-4 w-4" />
+              Library
+            </button>
+          </div>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-hairline bg-surface text-muted active:opacity-60"
-        >
-          <IconCamera className="h-7 w-7" />
-          <span className="text-[0.8125rem]">Add a photo</span>
-        </button>
+        <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-4 rounded-sm border border-dashed border-hairline bg-surface px-3">
+          <div className="flex w-full max-w-[150px] flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => cameraRef.current?.click()}
+              className="flex items-center justify-center gap-2 rounded-sm border border-hairline bg-ground py-2.5 text-[0.8125rem] text-muted active:opacity-60"
+            >
+              <IconCamera className="h-[18px] w-[18px]" />
+              Take photo
+            </button>
+            <button
+              type="button"
+              onClick={() => libraryRef.current?.click()}
+              className="flex items-center justify-center gap-2 rounded-sm border border-hairline bg-ground py-2.5 text-[0.8125rem] text-muted active:opacity-60"
+            >
+              <IconLibrary className="h-[18px] w-[18px]" />
+              Choose from library
+            </button>
+          </div>
+        </div>
       )}
     </div>
   )
