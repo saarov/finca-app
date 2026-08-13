@@ -16,6 +16,33 @@ export function formatClock(seconds: number): string {
   return `${m}:${String(s % 60).padStart(2, '0')}`
 }
 
+/**
+ * Reads a duration a person typed: `3:05`, `3:5`, or a bare `185`.
+ * Returns null for anything it cannot make sense of, so the caller can leave
+ * the previous value alone rather than snapping to zero mid-keystroke.
+ */
+export function parseDuration(text: string): number | null {
+  const trimmed = text.trim()
+  if (!trimmed) return null
+
+  if (trimmed.includes(':')) {
+    const parts = trimmed.split(':')
+    if (parts.length > 2) return null
+    const [rawMinutes, rawSeconds = ''] = parts
+    // A lone ":" carries no number at all. Guard explicitly, because
+    // Number('') is 0 and would otherwise read as a valid zero duration.
+    if (!rawMinutes.trim() && !rawSeconds.trim()) return null
+    const minutes = rawMinutes.trim() ? Number(rawMinutes) : 0
+    const seconds = rawSeconds.trim() ? Number(rawSeconds) : 0
+    if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) return null
+    if (minutes < 0 || seconds < 0) return null
+    return Math.round(minutes * 60 + seconds)
+  }
+
+  const seconds = Number(trimmed)
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds) : null
+}
+
 /** Signed overrun, e.g. `+1.4s` or `-0.8s`. */
 export function formatDelta(seconds: number): string {
   const sign = seconds >= 0 ? '+' : '−'

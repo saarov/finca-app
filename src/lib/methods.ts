@@ -19,6 +19,14 @@ export interface Stage {
    * brew's total water. `null` means the stage involves no pouring.
    */
   waterPct: number | null
+  /**
+   * Show a countdown to the next stage while this one is running.
+   *
+   * Off for most stages: during a pour you are watching the scale, not the
+   * clock, and a ticking number for every stage is noise. It earns its place
+   * where the duration itself is the instruction — a bloom, or a steep.
+   */
+  countdown?: boolean
   hint?: string
 }
 
@@ -42,6 +50,11 @@ export interface MethodDef {
   yieldLabel: string
   /** What the counter passing the target actually means for this method. */
   overrunLabel: string
+  /**
+   * How the target time is entered. A shot is a number of seconds; anything
+   * measured in minutes is easier to read and set as `m:ss`.
+   */
+  timeFormat: 'seconds' | 'clock'
   stages: Stage[]
 }
 
@@ -60,6 +73,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     yieldMode: 'weight',
     yieldLabel: 'Yield in cup',
     overrunLabel: 'over target',
+    timeFormat: 'seconds',
     stages: [],
   },
   pourover: {
@@ -76,8 +90,19 @@ export const METHODS: Record<MethodId, MethodDef> = {
     yieldMode: 'water',
     yieldLabel: 'Water poured',
     overrunLabel: 'past drawdown',
+    timeFormat: 'clock',
     stages: [
-      { id: 'bloom', label: 'Bloom', atS: 0, waterPct: 0.125, hint: 'Saturate the bed, swirl' },
+      // Only the bloom is timed. The pours are poured to a weight on the
+      // scale, so a countdown for each of them would be telling you to watch
+      // the wrong thing.
+      {
+        id: 'bloom',
+        label: 'Bloom',
+        atS: 0,
+        waterPct: 0.125,
+        countdown: true,
+        hint: 'Saturate the bed, swirl',
+      },
       { id: 'pour1', label: 'First pour', atS: 45, waterPct: 0.6, hint: 'Steady spiral' },
       { id: 'pour2', label: 'Second pour', atS: 90, waterPct: 1, hint: 'Finish to full weight' },
       { id: 'drawdown', label: 'Drawdown', atS: 135, waterPct: null, hint: 'Let the bed drain' },
@@ -97,9 +122,11 @@ export const METHODS: Record<MethodId, MethodDef> = {
     yieldMode: 'water',
     yieldLabel: 'Water poured',
     overrunLabel: 'past press',
+    timeFormat: 'clock',
     stages: [
       { id: 'pour', label: 'Pour', atS: 0, waterPct: 1, hint: 'All water, then stir once' },
-      { id: 'steep', label: 'Steep', atS: 20, waterPct: null, hint: 'Cap and wait' },
+      // The steep is a duration, so it counts down to the press.
+      { id: 'steep', label: 'Steep', atS: 20, waterPct: null, countdown: true, hint: 'Cap and wait' },
       { id: 'press', label: 'Press', atS: 90, waterPct: null, hint: 'Press slowly, about 30s' },
     ],
   },
@@ -117,9 +144,17 @@ export const METHODS: Record<MethodId, MethodDef> = {
     yieldMode: 'water',
     yieldLabel: 'Water poured',
     overrunLabel: 'past plunge',
+    timeFormat: 'clock',
     stages: [
       { id: 'pour', label: 'Pour', atS: 0, waterPct: 1, hint: 'All water, stir to wet the grounds' },
-      { id: 'steep', label: 'Steep', atS: 30, waterPct: null, hint: 'Lid on, plunger up' },
+      {
+        id: 'steep',
+        label: 'Steep',
+        atS: 30,
+        waterPct: null,
+        countdown: true,
+        hint: 'Lid on, plunger up',
+      },
       { id: 'crust', label: 'Break crust', atS: 240, waterPct: null, hint: 'Stir, skim the foam' },
     ],
   },

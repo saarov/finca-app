@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import type { ReactNode, InputHTMLAttributes, ButtonHTMLAttributes } from 'react'
-import { round } from '../lib/format'
+import { formatClock, parseDuration, round } from '../lib/format'
 
 /* -------------------------------------------------------------------------- */
 /* Buttons                                                                     */
@@ -143,36 +144,109 @@ export function Stepper({
   }
 
   return (
+    <StepperShell onDecrease={() => nudge(-step)} onIncrease={() => nudge(step)}>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={Number.isFinite(value) ? String(round(value, decimals)) : ''}
+        onChange={(e) => {
+          const parsed = Number(e.target.value.replace(',', '.'))
+          if (e.target.value === '') onChange(min)
+          else if (Number.isFinite(parsed)) onChange(parsed)
+        }}
+        onBlur={(e) => {
+          const parsed = Number(e.target.value.replace(',', '.'))
+          onChange(
+            round(Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : min)), decimals),
+          )
+        }}
+        className="tnum w-full min-w-0 bg-transparent text-center text-[1.0625rem] outline-none"
+      />
+      {suffix && <span className="shrink-0 pr-1 text-xs text-faint">{suffix}</span>}
+    </StepperShell>
+  )
+}
+
+/**
+ * A duration in minutes and seconds. Editing is buffered in local state and
+ * committed on blur: a controlled field reformatting on every keystroke makes
+ * `3:05` impossible to type, since the value is unparseable at `3:`.
+ */
+export function DurationStepper({
+  value,
+  onChange,
+  step = 5,
+  min = 5,
+  max = 3600,
+}: {
+  /** Seconds. */
+  value: number
+  onChange: (seconds: number) => void
+  step?: number
+  min?: number
+  max?: number
+}) {
+  const [text, setText] = useState<string | null>(null)
+  const clamp = (seconds: number) => Math.min(max, Math.max(min, seconds))
+
+  const commit = () => {
+    if (text === null) return
+    const parsed = parseDuration(text)
+    onChange(parsed === null ? value : clamp(parsed))
+    setText(null)
+  }
+
+  return (
+    <StepperShell
+      onDecrease={() => onChange(clamp(value - step))}
+      onIncrease={() => onChange(clamp(value + step))}
+    >
+      <input
+        type="text"
+        inputMode="numeric"
+        value={text ?? formatClock(value)}
+        onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => {
+          setText(formatClock(value))
+          e.target.select()
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+        }}
+        aria-label="Minutes and seconds"
+        className="tnum w-full min-w-0 bg-transparent text-center text-[1.0625rem] outline-none"
+      />
+      <span className="shrink-0 pr-1 text-xs text-faint">min</span>
+    </StepperShell>
+  )
+}
+
+function StepperShell({
+  onDecrease,
+  onIncrease,
+  children,
+}: {
+  onDecrease: () => void
+  onIncrease: () => void
+  children: ReactNode
+}) {
+  return (
     <div className="flex items-stretch rounded-sm border border-hairline bg-surface">
       <button
         type="button"
-        onClick={() => nudge(-step)}
+        onClick={onDecrease}
         aria-label="Decrease"
         className="w-11 shrink-0 text-lg text-muted active:opacity-50"
       >
         −
       </button>
       <div className="flex flex-1 items-baseline justify-center gap-1 border-x border-hairline py-2.5">
-        <input
-          type="text"
-          inputMode="decimal"
-          value={Number.isFinite(value) ? String(round(value, decimals)) : ''}
-          onChange={(e) => {
-            const parsed = Number(e.target.value.replace(',', '.'))
-            if (e.target.value === '') onChange(min)
-            else if (Number.isFinite(parsed)) onChange(parsed)
-          }}
-          onBlur={(e) => {
-            const parsed = Number(e.target.value.replace(',', '.'))
-            onChange(round(Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : min)), decimals))
-          }}
-          className="tnum w-full min-w-0 bg-transparent text-center text-[1.0625rem] tabular-nums outline-none"
-        />
-        {suffix && <span className="shrink-0 pr-1 text-xs text-faint">{suffix}</span>}
+        {children}
       </div>
       <button
         type="button"
-        onClick={() => nudge(step)}
+        onClick={onIncrease}
         aria-label="Increase"
         className="w-11 shrink-0 text-lg text-muted active:opacity-50"
       >

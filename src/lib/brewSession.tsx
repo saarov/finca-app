@@ -19,6 +19,12 @@ export interface BrewSetup {
   targetS: number
   tempC: number
   grind: string
+  /**
+   * Staged pours are the advanced path, off by default: a plain target time
+   * is enough for most brews. When off, `stages` is kept so turning it back
+   * on restores whatever was last set up rather than the factory defaults.
+   */
+  useStages: boolean
   stages: Stage[]
 }
 
@@ -35,6 +41,7 @@ export function setupForMethod(method: MethodId): BrewSetup {
     targetS: def.defaultTargetS,
     tempC: def.defaultTempC,
     grind: '',
+    useStages: false,
     stages: def.stages.map((s) => ({ ...s })),
   }
 }
@@ -110,6 +117,9 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
       const method = isMethodId(brew.method) ? brew.method : 'espresso'
       const base = setupForMethod(method)
       const doseG = brew.dose_g ?? base.doseG
+      // A saved brew only carries stages if it was run with them, so their
+      // presence is what says whether to come back in the advanced mode.
+      const hadStages = Boolean(brew.stages?.length)
       setSetup({
         method,
         doseG,
@@ -117,15 +127,23 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         targetS: brew.target_time_s ?? base.targetS,
         tempC: brew.water_temp_c ?? base.tempC,
         grind: brew.grind_setting ?? '',
-        stages: brew.stages?.length ? brew.stages.map((s) => ({ ...s })) : base.stages,
+        useStages: hadStages,
+        stages: hadStages ? brew.stages.map((s) => ({ ...s })) : base.stages,
       })
       timer.reset()
     },
     [timer],
   )
 
+  // Grind and the stage setup carry over: they describe how you brew, not
+  // what you just brewed.
   const clear = useCallback(() => {
-    setSetup((prev) => ({ ...setupForMethod(prev.method), grind: prev.grind }))
+    setSetup((prev) => ({
+      ...setupForMethod(prev.method),
+      grind: prev.grind,
+      useStages: prev.useStages,
+      stages: prev.stages,
+    }))
     timer.reset()
   }, [timer])
 

@@ -89,7 +89,10 @@ export function BrewFinish({
         grinder: null,
         target_time_s: setup.targetS,
         actual_time_s: elapsedS,
-        stages: setup.stages,
+        // Empty unless the brew was actually run staged, so the saved row is
+        // an honest record of how it was made — and so repeating it comes
+        // back in the same mode.
+        stages: setup.useStages ? setup.stages : [],
         rating,
         tasting_notes: notes,
         notes: freeNotes.trim() || null,

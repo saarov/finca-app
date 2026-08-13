@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { Button, Field, Label, Row, Stepper, TextInput } from '../components/ui'
+import { Button, DurationStepper, Field, Label, Row, Stepper, TextInput } from '../components/ui'
 import { IconSettings } from '../components/Icons'
 import { useBrewSession } from '../lib/brewSession'
 import { METHOD_LIST, METHODS, stageAt, stageWaterG, targetWaterG, type Stage } from '../lib/methods'
@@ -17,9 +17,14 @@ export function Brew() {
   const elapsedS = timer.elapsedMs / 1000
   const totalWater = targetWaterG(setup.doseG, setup.ratio)
   const overTarget = timer.started && elapsedS >= setup.targetS
-  const { current: stage, currentIndex, next: nextStage } = stageAt(setup.stages, elapsedS)
 
-  useStageCues(timer.running, currentIndex, overTarget)
+  const staged = setup.useStages && setup.stages.length > 0
+  const { current: stage, currentIndex, next: nextStage } = stageAt(
+    staged ? setup.stages : [],
+    elapsedS,
+  )
+
+  useStageCues(timer.running, staged ? currentIndex : -1, overTarget)
 
   return (
     <>
@@ -31,11 +36,7 @@ export function Brew() {
           </Link>
         }
       >
-        <MethodPicker
-          value={setup.method}
-          disabled={timer.started}
-          onChange={selectMethod}
-        />
+        <MethodPicker value={setup.method} disabled={timer.started} onChange={selectMethod} />
 
         <TimerFace
           elapsedMs={timer.elapsedMs}
@@ -44,16 +45,7 @@ export function Brew() {
           started={timer.started}
           running={timer.running}
         >
-          {def.stages.length === 0 ? (
-            <EspressoReadout
-              ratio={setup.ratio}
-              targetYieldG={totalWater}
-              overTarget={overTarget}
-              elapsedS={elapsedS}
-              targetS={setup.targetS}
-              overrunLabel={def.overrunLabel}
-            />
-          ) : (
+          {staged ? (
             <StageReadout
               stage={stage}
               nextStage={nextStage}
@@ -64,8 +56,30 @@ export function Brew() {
               targetS={setup.targetS}
               overrunLabel={def.overrunLabel}
             />
+          ) : (
+            <PlainReadout
+              ratio={setup.ratio}
+              totalWater={totalWater}
+              yieldMode={def.yieldMode}
+              overTarget={overTarget}
+              elapsedS={elapsedS}
+              targetS={setup.targetS}
+              overrunLabel={def.overrunLabel}
+            />
           )}
         </TimerFace>
+
+        {def.stages.length > 0 && (
+          <Stages
+            enabled={setup.useStages}
+            stages={setup.stages}
+            totalWater={totalWater}
+            currentIndex={staged ? currentIndex : -1}
+            started={timer.started}
+            onToggle={() => patchSetup({ useStages: !setup.useStages })}
+            onChange={(stages) => patchSetup({ stages })}
+          />
+        )}
 
         <Controls
           timer={timer}
@@ -80,15 +94,25 @@ export function Brew() {
         <section className="mt-8">
           <Label>Target time</Label>
           <div className="mt-2">
-            <Stepper
-              value={setup.targetS}
-              onChange={(targetS) => patchSetup({ targetS: Math.round(targetS) })}
-              step={setup.targetS >= 60 ? 5 : 1}
-              min={5}
-              max={1800}
-              decimals={0}
-              suffix={`s · ${formatClock(setup.targetS)}`}
-            />
+            {def.timeFormat === 'clock' ? (
+              <DurationStepper
+                value={setup.targetS}
+                onChange={(targetS) => patchSetup({ targetS })}
+                step={15}
+                min={15}
+                max={3600}
+              />
+            ) : (
+              <Stepper
+                value={setup.targetS}
+                onChange={(targetS) => patchSetup({ targetS: Math.round(targetS) })}
+                step={1}
+                min={5}
+                max={180}
+                decimals={0}
+                suffix="sec"
+              />
+            )}
           </div>
         </section>
 
@@ -102,16 +126,6 @@ export function Brew() {
           locked={timer.started}
           onPatch={patchSetup}
         />
-
-        {def.stages.length > 0 && (
-          <Stages
-            stages={setup.stages}
-            totalWater={totalWater}
-            currentIndex={currentIndex}
-            started={timer.started}
-            onChange={(stages) => patchSetup({ stages })}
-          />
-        )}
       </Screen>
 
       <BrewFinish
@@ -205,16 +219,19 @@ function TimerFace({
   )
 }
 
-function EspressoReadout({
+/** Ratio-first readout, for a shot or for an unstaged brew. */
+function PlainReadout({
   ratio,
-  targetYieldG,
+  totalWater,
+  yieldMode,
   overTarget,
   elapsedS,
   targetS,
   overrunLabel,
 }: {
   ratio: number
-  targetYieldG: number
+  totalWater: number
+  yieldMode: 'weight' | 'water'
   overTarget: boolean
   elapsedS: number
   targetS: number
@@ -231,7 +248,8 @@ function EspressoReadout({
         </div>
       ) : (
         <div className="tnum text-sm text-muted">
-          {targetYieldG.toFixed(1)} g out · {formatClock(targetS)} target
+          {totalWater.toFixed(yieldMode === 'weight' ? 1 : 0)} g{' '}
+          {yieldMode === 'weight' ? 'out' : 'water'} · {formatClock(targetS)} target
         </div>
       )}
     </div>
@@ -266,6 +284,8 @@ function StageReadout({
   }
 
   const water = stage ? stageWaterG(stage, totalWater) : null
+  // Only stages whose duration is itself the instruction get a countdown.
+  const showCountdown = Boolean(stage?.countdown && nextStage && !overTarget)
 
   return (
     <div className="flex flex-col items-center gap-1.5">
@@ -277,9 +297,9 @@ function StageReadout({
         <div className="tnum text-sm text-overrun">
           {formatDelta(elapsedS - targetS)} {overrunLabel}
         </div>
-      ) : nextStage ? (
+      ) : showCountdown ? (
         <div className="tnum text-sm text-muted">
-          {nextStage.label} in {Math.max(0, Math.ceil(nextStage.atS - elapsedS))}s
+          {nextStage!.label} in {Math.max(0, Math.ceil(nextStage!.atS - elapsedS))}s
         </div>
       ) : (
         <div className="tnum text-sm text-muted">{formatClock(targetS)} target</div>
@@ -375,7 +395,10 @@ function Recipe({
         <div className="border-t border-hairline">
           <Row label="Dose" value={`${round(doseG, 1)} g`} />
           <Row label="Ratio" value={`1:${round(ratio, 1)}`} />
-          <Row label={waterLabel} value={`${totalWater.toFixed(def.yieldMode === 'weight' ? 1 : 0)} g`} />
+          <Row
+            label={waterLabel}
+            value={`${totalWater.toFixed(def.yieldMode === 'weight' ? 1 : 0)} g`}
+          />
           <Row label="Water temp" value={`${round(tempC, 1)} °C`} />
           <Row label="Grind" value={grind || def.grindHint} />
         </div>
@@ -433,17 +456,26 @@ function Recipe({
 
 /* -------------------------------------------------------------------------- */
 
+/**
+ * The staged-pour plan, sitting directly under the timer: every stage with the
+ * cumulative weight it pours to, so the whole recipe is readable at a glance
+ * mid-brew without watching a clock.
+ */
 function Stages({
+  enabled,
   stages,
   totalWater,
   currentIndex,
   started,
+  onToggle,
   onChange,
 }: {
+  enabled: boolean
   stages: Stage[]
   totalWater: number
   currentIndex: number
   started: boolean
+  onToggle: () => void
   onChange: (stages: Stage[]) => void
 }) {
   const [editing, setEditing] = useState(false)
@@ -453,89 +485,113 @@ function Stages({
   }
 
   return (
-    <section className="mt-8">
-      <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
+    <section className="mt-7">
+      <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-hairline pb-2">
         <Label>Stages</Label>
-        {!started && (
-          <button
-            type="button"
-            className="text-[0.8125rem] text-accent"
-            onClick={() => setEditing((v) => !v)}
-          >
-            {editing ? 'Done' : 'Edit'}
-          </button>
-        )}
+        <div className="flex items-baseline gap-4">
+          {enabled && !started && (
+            <button
+              type="button"
+              className="text-[0.8125rem] text-accent"
+              onClick={() => setEditing((v) => !v)}
+            >
+              {editing ? 'Done' : 'Edit'}
+            </button>
+          )}
+          {!started && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enabled}
+              className={`text-[0.8125rem] ${enabled ? 'text-accent' : 'text-muted'}`}
+              onClick={() => {
+                onToggle()
+                setEditing(false)
+              }}
+            >
+              {enabled ? 'On' : 'Off'}
+            </button>
+          )}
+        </div>
       </div>
 
-      <ol>
-        {stages.map((stage, index) => {
-          const water = stageWaterG(stage, totalWater)
-          const isCurrent = started && index === currentIndex
-          const isPast = started && index < currentIndex
+      {!enabled ? (
+        <p className="pb-1 text-[0.8125rem] leading-relaxed text-faint">
+          Just a target time. Turn stages on for a staged pour with a weight for each step.
+        </p>
+      ) : (
+        <ol>
+          {stages.map((stage, index) => {
+            const water = stageWaterG(stage, totalWater)
+            const isCurrent = started && index === currentIndex
+            const isPast = started && index < currentIndex
 
-          return (
-            <li
-              key={stage.id}
-              className={`border-b border-hairline py-3 last:border-b-0 ${
-                isPast ? 'opacity-45' : ''
-              }`}
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <div className="flex min-w-0 items-baseline gap-2.5">
+            return (
+              <li
+                key={stage.id}
+                className={`border-b border-hairline py-2.5 last:border-b-0 ${
+                  isPast ? 'opacity-40' : ''
+                }`}
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="flex min-w-0 items-baseline gap-2.5">
+                    <span
+                      className={`tnum shrink-0 text-[0.8125rem] ${
+                        isCurrent ? 'text-accent' : 'text-faint'
+                      }`}
+                    >
+                      {formatClock(stage.atS)}
+                    </span>
+                    <span
+                      className={`truncate text-[0.9375rem] ${
+                        isCurrent ? 'text-accent' : 'text-ink'
+                      }`}
+                    >
+                      {stage.label}
+                    </span>
+                  </span>
                   <span
-                    className={`tnum shrink-0 text-[0.8125rem] ${
-                      isCurrent ? 'text-accent' : 'text-faint'
+                    className={`tnum shrink-0 text-[0.9375rem] ${
+                      isCurrent ? 'text-accent' : 'text-muted'
                     }`}
                   >
-                    {formatClock(stage.atS)}
-                  </span>
-                  <span
-                    className={`truncate text-[0.9375rem] ${isCurrent ? 'text-accent' : 'text-ink'}`}
-                  >
-                    {stage.label}
+                    {water !== null ? `${water} g` : '—'}
                   </span>
                 </div>
-                {water !== null && (
-                  <span className="tnum shrink-0 text-[0.9375rem] text-muted">to {water} g</span>
-                )}
-              </div>
 
-              {stage.hint && !editing && (
-                <p className="mt-1 text-[0.8125rem] text-faint">{stage.hint}</p>
-              )}
-
-              {editing && (
-                <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                  <Stepper
-                    value={stage.atS}
-                    onChange={(atS) => patch(index, { atS: Math.max(0, Math.round(atS)) })}
-                    step={5}
-                    min={0}
-                    max={3600}
-                    decimals={0}
-                    suffix="s"
-                  />
-                  {stage.waterPct !== null && (
+                {editing && (
+                  <div className="mt-2.5 grid grid-cols-2 gap-2.5">
                     <Stepper
-                      value={water ?? 0}
-                      onChange={(grams) =>
-                        patch(index, {
-                          waterPct: totalWater > 0 ? Math.min(1, grams / totalWater) : 0,
-                        })
-                      }
+                      value={stage.atS}
+                      onChange={(atS) => patch(index, { atS: Math.max(0, Math.round(atS)) })}
                       step={5}
                       min={0}
-                      max={Math.round(totalWater)}
+                      max={3600}
                       decimals={0}
-                      suffix="g"
+                      suffix="s"
                     />
-                  )}
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ol>
+                    {stage.waterPct !== null && (
+                      <Stepper
+                        value={water ?? 0}
+                        onChange={(grams) =>
+                          patch(index, {
+                            waterPct: totalWater > 0 ? Math.min(1, grams / totalWater) : 0,
+                          })
+                        }
+                        step={5}
+                        min={0}
+                        max={Math.round(totalWater)}
+                        decimals={0}
+                        suffix="g"
+                      />
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      )}
     </section>
   )
 }
