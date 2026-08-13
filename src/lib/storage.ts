@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { randomUUID } from './id'
 
 const BUCKET = 'bag-photos'
 const MAX_EDGE = 1200
@@ -46,7 +47,7 @@ export async function uploadBagPhoto(file: File): Promise<string> {
   if (userError || !userData.user) throw new Error('You are signed out. Sign in and try again.')
 
   const blob = await compressImage(file)
-  const path = `${userData.user.id}/${crypto.randomUUID()}.jpg`
+  const path = `${userData.user.id}/${randomUUID()}.jpg`
 
   const { error } = await supabase.storage
     .from(BUCKET)
