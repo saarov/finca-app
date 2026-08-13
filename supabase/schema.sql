@@ -33,6 +33,9 @@ create table if not exists public.bags (
   region      text,
   process     text,
   variety     text,
+  -- Free text, not an enum: Light/Medium/Dark are offered in the form, but a
+  -- roaster's own wording ("Omni", "Filter roast") should survive as typed.
+  roast_level text,
   roast_date  date,
   photo_path  text,
   notes       text,
@@ -88,6 +91,9 @@ create index if not exists brews_bag_idx on public.brews (bag_id);
 -- Bags were once tracked as open or finished. They are a collection now.
 drop index if exists public.bags_user_created_idx;
 alter table public.bags drop column if exists is_finished;
+
+-- Roast level, added after the first version.
+alter table public.bags add column if not exists roast_level text;
 
 -- ---------------------------------------------------------------------------
 -- updated_at maintenance

@@ -1,6 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from '../components/Sheet'
-import { Button, Chip, ErrorNote, Field, Label, Rating, Spinner, Stepper, TextInput } from '../components/ui'
+import {
+  Button,
+  Chip,
+  ErrorNote,
+  Field,
+  Label,
+  OptionalStepper,
+  Rating,
+  Spinner,
+  Stepper,
+  TextInput,
+} from '../components/ui'
+import { IconBeans } from '../components/Icons'
+import { usePhotoUrls } from '../lib/usePhotoUrls'
 import {
   BagFields,
   emptyBagDraft,
@@ -33,7 +46,7 @@ export function BrewFinish({
   const def = METHODS[setup.method]
 
   const [yieldG, setYieldG] = useState(0)
-  const [tempC, setTempC] = useState(setup.tempC)
+  const [tempC, setTempC] = useState<number | null>(setup.tempC)
   const [grind, setGrind] = useState(setup.grind)
   const [bags, setBags] = useState<Bag[] | null>(null)
   const [bagId, setBagId] = useState<string | null>(null)
@@ -149,7 +162,15 @@ export function BrewFinish({
             />
           </Field>
           <Field label="Water temp">
-            <Stepper value={tempC} onChange={setTempC} step={1} min={60} max={100} suffix="°C" />
+            <OptionalStepper
+              value={tempC}
+              onChange={setTempC}
+              seed={def.suggestedTempC}
+              step={1}
+              min={60}
+              max={100}
+              suffix="°C"
+            />
           </Field>
         </div>
 
@@ -267,6 +288,7 @@ function BagStep({
   onPatchNew: (patch: Partial<BagDraft>) => void
 }) {
   const options = bags ?? []
+  const photos = usePhotoUrls(options.map((bag) => bag.photo_path))
 
   return (
     <div>
@@ -295,18 +317,26 @@ function BagStep({
         <div className="space-y-2">
           {options.map((bag) => {
             const selected = bag.id === bagId
+            const photo = photos.get(bag.photo_path ?? '') ?? null
             return (
               <button
                 key={bag.id}
                 type="button"
                 onClick={() => onSelect(selected ? null : bag.id)}
-                className={`flex w-full items-baseline justify-between gap-3 rounded-sm border px-3 py-2.5 text-left transition-colors ${
-                  selected
-                    ? 'border-accent bg-accent-soft'
-                    : 'border-hairline bg-surface'
+                className={`flex w-full items-center gap-3 rounded-sm border p-2 text-left transition-colors ${
+                  selected ? 'border-accent bg-accent-soft' : 'border-hairline bg-surface'
                 }`}
               >
-                <span className="min-w-0">
+                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xs border border-hairline bg-raised">
+                  {photo ? (
+                    <img src={photo} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-faint">
+                      <IconBeans className="h-5 w-5" />
+                    </span>
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
                   <span
                     className={`block truncate text-[0.9375rem] ${
                       selected ? 'text-accent' : 'text-ink'

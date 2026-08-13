@@ -38,7 +38,12 @@ export interface MethodDef {
   /** Parts of water (or liquid yield) per part of dose. */
   defaultRatio: number
   defaultTargetS: number
-  defaultTempC: number
+  /**
+   * A suggestion, not a default: water temperature starts unset and is only
+   * recorded if it is actually entered. This is the placeholder and the value
+   * the steppers start from.
+   */
+  suggestedTempC: number
   doseStep: number
   ratioStep: number
   grindHint: string
@@ -66,7 +71,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     defaultDoseG: 18,
     defaultRatio: 2,
     defaultTargetS: 27,
-    defaultTempC: 93,
+    suggestedTempC: 93,
     doseStep: 0.1,
     ratioStep: 0.1,
     grindHint: 'Fine',
@@ -83,7 +88,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     defaultDoseG: 15,
     defaultRatio: 16,
     defaultTargetS: 180,
-    defaultTempC: 94,
+    suggestedTempC: 94,
     doseStep: 0.5,
     ratioStep: 0.5,
     grindHint: 'Medium-fine',
@@ -115,7 +120,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     defaultDoseG: 15,
     defaultRatio: 14,
     defaultTargetS: 120,
-    defaultTempC: 85,
+    suggestedTempC: 85,
     doseStep: 0.5,
     ratioStep: 0.5,
     grindHint: 'Medium',
@@ -137,7 +142,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     defaultDoseG: 30,
     defaultRatio: 15,
     defaultTargetS: 300,
-    defaultTempC: 95,
+    suggestedTempC: 95,
     doseStep: 1,
     ratioStep: 0.5,
     grindHint: 'Coarse',

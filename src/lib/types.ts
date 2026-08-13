@@ -8,6 +8,7 @@ export interface Bag {
   region: string | null
   process: string | null
   variety: string | null
+  roast_level: string | null
   roast_date: string | null
   photo_path: string | null
   notes: string | null

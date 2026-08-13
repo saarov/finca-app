@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { Button, DurationStepper, Field, Label, Row, Stepper, TextInput } from '../components/ui'
+import {
+  Button,
+  DurationStepper,
+  Field,
+  Label,
+  OptionalStepper,
+  Row,
+  Stepper,
+  Switch,
+  TextInput,
+} from '../components/ui'
 import { IconSettings } from '../components/Icons'
 import { useBrewSession } from '../lib/brewSession'
 import { METHOD_LIST, METHODS, stageAt, stageWaterG, targetWaterG, type Stage } from '../lib/methods'
@@ -380,12 +390,12 @@ function Recipe({
 }: {
   doseG: number
   ratio: number
-  tempC: number
+  tempC: number | null
   grind: string
   totalWater: number
   def: (typeof METHOD_LIST)[number]
   locked: boolean
-  onPatch: (patch: { doseG?: number; ratio?: number; tempC?: number; grind?: string }) => void
+  onPatch: (patch: { doseG?: number; ratio?: number; tempC?: number | null; grind?: string }) => void
 }) {
   const waterLabel = def.yieldMode === 'weight' ? 'Target yield' : 'Total water'
 
@@ -399,7 +409,10 @@ function Recipe({
             label={waterLabel}
             value={`${totalWater.toFixed(def.yieldMode === 'weight' ? 1 : 0)} g`}
           />
-          <Row label="Water temp" value={`${round(tempC, 1)} °C`} />
+          <Row
+            label="Water temp"
+            value={tempC === null ? <span className="text-faint">Not set</span> : `${round(tempC, 1)} °C`}
+          />
           <Row label="Grind" value={grind || def.grindHint} />
         </div>
       </section>
@@ -433,9 +446,10 @@ function Recipe({
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Water temp">
-          <Stepper
+          <OptionalStepper
             value={tempC}
             onChange={(tempC) => onPatch({ tempC })}
+            seed={def.suggestedTempC}
             step={1}
             min={60}
             max={100}
@@ -488,7 +502,7 @@ function Stages({
     <section className="mt-7">
       <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-hairline pb-2">
         <Label>Stages</Label>
-        <div className="flex items-baseline gap-4">
+        <div className="flex items-center gap-4">
           {enabled && !started && (
             <button
               type="button"
@@ -498,20 +512,15 @@ function Stages({
               {editing ? 'Done' : 'Edit'}
             </button>
           )}
-          {!started && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={enabled}
-              className={`text-[0.8125rem] ${enabled ? 'text-accent' : 'text-muted'}`}
-              onClick={() => {
-                onToggle()
-                setEditing(false)
-              }}
-            >
-              {enabled ? 'On' : 'Off'}
-            </button>
-          )}
+          <Switch
+            checked={enabled}
+            disabled={started}
+            label="Staged pours"
+            onChange={() => {
+              onToggle()
+              setEditing(false)
+            }}
+          />
         </div>
       </div>
 

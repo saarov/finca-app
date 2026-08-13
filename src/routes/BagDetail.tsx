@@ -111,6 +111,7 @@ export function BagDetail() {
       <section className="border-t border-hairline">
         <Row label="Off roast" value={formatOffRoast(bag.roast_date)} />
         {bag.region && <Row label="Region" value={bag.region} />}
+        {bag.roast_level && <Row label="Roast level" value={bag.roast_level} />}
         {bag.process && <Row label="Process" value={bag.process} />}
         {bag.variety && <Row label="Variety" value={bag.variety} />}
         <Row label="Brews" value={String(brews.length)} />

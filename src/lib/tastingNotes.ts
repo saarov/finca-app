@@ -40,6 +40,12 @@ export const NOTE_GROUPS: NoteGroup[] = [
 
 export const ALL_NOTES: string[] = NOTE_GROUPS.flatMap((g) => g.notes)
 
+/**
+ * Roast levels offered in the bag form. Anything outside these three is
+ * entered as free text, so a roaster's own wording survives.
+ */
+export const ROAST_LEVELS = ['Light', 'Medium', 'Dark'] as const
+
 /** Coffee processing methods, for the bag form. */
 export const PROCESSES = [
   'Washed',

@@ -222,6 +222,74 @@ export function DurationStepper({
   )
 }
 
+/**
+ * A stepper for a value that may legitimately be unset.
+ *
+ * Empty is a real state, not zero: an unrecorded water temperature should
+ * stay unrecorded rather than being saved as whatever the method suggests.
+ * The suggestion shows as a placeholder, and `seed` is where the steppers
+ * start from on the first nudge.
+ */
+export function OptionalStepper({
+  value,
+  onChange,
+  seed,
+  step = 1,
+  min = 0,
+  max = 10_000,
+  decimals = 0,
+  suffix,
+}: {
+  value: number | null
+  onChange: (value: number | null) => void
+  seed: number
+  step?: number
+  min?: number
+  max?: number
+  decimals?: number
+  suffix?: string
+}) {
+  const nudge = (delta: number) => {
+    const from = value ?? seed - delta
+    onChange(round(Math.min(max, Math.max(min, from + delta)), decimals))
+  }
+
+  return (
+    <StepperShell onDecrease={() => nudge(-step)} onIncrease={() => nudge(step)}>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={value === null ? '' : String(round(value, decimals))}
+        placeholder={String(seed)}
+        onChange={(e) => {
+          const raw = e.target.value.trim()
+          if (raw === '') {
+            onChange(null)
+            return
+          }
+          const parsed = Number(raw.replace(',', '.'))
+          if (Number.isFinite(parsed)) onChange(parsed)
+        }}
+        onBlur={(e) => {
+          const raw = e.target.value.trim()
+          if (raw === '') {
+            onChange(null)
+            return
+          }
+          const parsed = Number(raw.replace(',', '.'))
+          onChange(
+            Number.isFinite(parsed)
+              ? round(Math.min(max, Math.max(min, parsed)), decimals)
+              : null,
+          )
+        }}
+        className="tnum w-full min-w-0 bg-transparent text-center text-[1.0625rem] outline-none placeholder:text-faint"
+      />
+      {suffix && <span className="shrink-0 pr-1 text-xs text-faint">{suffix}</span>}
+    </StepperShell>
+  )
+}
+
 function StepperShell({
   onDecrease,
   onIncrease,
@@ -253,6 +321,54 @@ function StepperShell({
         +
       </button>
     </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Switch                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A track-and-knob toggle. Text reading "On" or "Off" states the value but
+ * gives no sign it can be pressed; a switch is legible as a control at a
+ * glance, which is what a setting sitting in a section header needs to be.
+ */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  /** Accessible name — the visible text sits outside the control. */
+  label: string
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      // Negative margin keeps the tap target generous without adding
+      // visible padding that would push the header row out of alignment.
+      className="-m-2 shrink-0 p-2 disabled:opacity-40"
+    >
+      <span
+        className={`relative flex h-[22px] w-[38px] items-center rounded-full border transition-colors ${
+          checked ? 'border-accent bg-accent' : 'border-hairline bg-raised'
+        }`}
+      >
+        <span
+          className={`absolute h-[15px] w-[15px] rounded-full transition-transform duration-150 ${
+            checked ? 'translate-x-[20px] bg-white' : 'translate-x-[2px] bg-faint'
+          }`}
+        />
+      </span>
+    </button>
   )
 }
 

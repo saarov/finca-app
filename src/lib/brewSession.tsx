@@ -17,7 +17,8 @@ export interface BrewSetup {
   doseG: number
   ratio: number
   targetS: number
-  tempC: number
+  /** Null until entered — see MethodDef.suggestedTempC. */
+  tempC: number | null
   grind: string
   /**
    * Staged pours are the advanced path, off by default: a plain target time
@@ -39,7 +40,7 @@ export function setupForMethod(method: MethodId): BrewSetup {
     doseG: def.defaultDoseG,
     ratio: def.defaultRatio,
     targetS: def.defaultTargetS,
-    tempC: def.defaultTempC,
+    tempC: null,
     grind: '',
     useStages: false,
     stages: def.stages.map((s) => ({ ...s })),
@@ -125,7 +126,7 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         doseG,
         ratio: brew.yield_g && doseG ? brew.yield_g / doseG : base.ratio,
         targetS: brew.target_time_s ?? base.targetS,
-        tempC: brew.water_temp_c ?? base.tempC,
+        tempC: brew.water_temp_c,
         grind: brew.grind_setting ?? '',
         useStages: hadStages,
         stages: hadStages ? brew.stages.map((s) => ({ ...s })) : base.stages,

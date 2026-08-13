@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { Field, TextInput } from './ui'
 import { PhotoInput } from './PhotoInput'
-import { PROCESSES } from '../lib/tastingNotes'
+import { PROCESSES, ROAST_LEVELS } from '../lib/tastingNotes'
 import { createBag, updateBag } from '../lib/db'
 import { deleteBagPhoto, uploadBagPhoto } from '../lib/storage'
 import { todayISODate } from '../lib/format'
@@ -17,6 +18,7 @@ export interface BagDraft {
   region: string
   process: string
   variety: string
+  roast_level: string
   roast_date: string
   notes: string
   photoFile: File | null
@@ -32,6 +34,7 @@ export function emptyBagDraft(): BagDraft {
     region: '',
     process: '',
     variety: '',
+    roast_level: '',
     roast_date: todayISODate(),
     notes: '',
     photoFile: null,
@@ -47,6 +50,7 @@ export function draftFromBag(bag: Bag): BagDraft {
     region: bag.region ?? '',
     process: bag.process ?? '',
     variety: bag.variety ?? '',
+    roast_level: bag.roast_level ?? '',
     roast_date: bag.roast_date ?? '',
     notes: bag.notes ?? '',
     photoFile: null,
@@ -71,6 +75,7 @@ export async function persistBagDraft(draft: BagDraft, existing?: Bag): Promise<
     region: draft.region.trim() || null,
     process: draft.process.trim() || null,
     variety: draft.variety.trim() || null,
+    roast_level: draft.roast_level.trim() || null,
     roast_date: draft.roast_date || null,
     notes: draft.notes.trim() || null,
     photo_path,
@@ -83,6 +88,61 @@ export async function persistBagDraft(draft: BagDraft, existing?: Bag): Promise<
   if (replaced) await deleteBagPhoto(existing.photo_path)
 
   return saved
+}
+
+/**
+ * Roast level: three presets plus free text.
+ *
+ * Whether the custom field is showing cannot be derived from the value alone —
+ * choosing "Custom" leaves it empty until something is typed, which is
+ * indistinguishable from "Not set" — so that choice is held in local state.
+ */
+function RoastLevelField({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) {
+  const isPreset = (ROAST_LEVELS as readonly string[]).includes(value)
+  const [custom, setCustom] = useState(value !== '' && !isPreset)
+
+  return (
+    <Field label="Roast level">
+      <select
+        value={custom ? 'custom' : isPreset ? value : ''}
+        onChange={(e) => {
+          if (e.target.value === 'custom') {
+            setCustom(true)
+            onChange('')
+          } else {
+            setCustom(false)
+            onChange(e.target.value)
+          }
+        }}
+        className="w-full rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink"
+      >
+        <option value="">Not set</option>
+        {ROAST_LEVELS.map((level) => (
+          <option key={level} value={level}>
+            {level}
+          </option>
+        ))}
+        <option value="custom">Custom</option>
+      </select>
+
+      {custom && (
+        <div className="mt-2">
+          <TextInput
+            autoFocus
+            value={value}
+            placeholder="Medium-light, Omni, Filter roast"
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </div>
+      )}
+    </Field>
+  )
 }
 
 export function BagFields({
@@ -153,6 +213,12 @@ export function BagFields({
           </select>
         </Field>
       </div>
+
+      <RoastLevelField
+        value={draft.roast_level}
+        onChange={(roast_level) => onChange({ roast_level })}
+      />
+
 
       {!compact && (
         <>
