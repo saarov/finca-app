@@ -1,0 +1,131 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------------------
+   Warm paper journal.
+
+   Semantic tokens live on :root and are re-declared under [data-theme='dark'].
+   Tailwind maps to them via `@theme inline`, so `bg-surface` / `text-ink`
+   follow the theme automatically and no `dark:` variants are needed in markup.
+   --------------------------------------------------------------------------- */
+
+:root {
+  --ground: #f7f4ef;
+  --surface: #fffdf9;
+  --raised: #f2ede4;
+  --ink: #1a1714;
+  --muted: #6b6259;
+  --faint: #9a9187;
+  --hairline: #ddd5c9;
+  --accent: #a6522c;
+  --accent-soft: #f0e4da;
+  --overrun: #b4761f;
+  --danger: #9e3b2f;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --ground: #151311;
+  --surface: #1d1a17;
+  --raised: #262220;
+  --ink: #ede7de;
+  --muted: #a29889;
+  --faint: #7a7167;
+  --hairline: #302b26;
+  --accent: #c9723e;
+  --accent-soft: #33251c;
+  --overrun: #d2913a;
+  --danger: #c4574a;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-hairline: var(--hairline);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-overrun: var(--overrun);
+  --color-danger: var(--danger);
+
+  /* No webfonts: these all ship with the OS, render instantly, and keep the
+     app off the Inter-everywhere default. */
+  --font-display: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'Helvetica Neue', sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background-color: var(--ground);
+  }
+
+  body {
+    background-color: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
+  }
+
+  /* Numbers should never reflow as they tick. */
+  input,
+  button,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+  }
+
+  /* iOS zooms any focused input rendered below 16px. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+}
+
+@utility label {
+  font-size: 0.6875rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+@utility safe-b {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@utility safe-t {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* A single shared focus treatment — a hairline ring, not a glow. */
+@layer base {
+  :focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: 2px;
+  }
+}

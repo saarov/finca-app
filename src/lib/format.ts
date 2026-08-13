@@ -1,0 +1,104 @@
+/** Shared formatting. Every number the user reads passes through here. */
+
+/** `95300` -> `1:35.3`; under a minute -> `28.4`. Always one decimal. */
+export function formatElapsed(ms: number): string {
+  const total = Math.max(0, ms) / 1000
+  const minutes = Math.floor(total / 60)
+  const seconds = total - minutes * 60
+  if (minutes === 0) return seconds.toFixed(1)
+  return `${minutes}:${seconds.toFixed(1).padStart(4, '0')}`
+}
+
+/** `165` -> `2:45`. Whole seconds, for targets and stage marks. */
+export function formatClock(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds))
+  const m = Math.floor(s / 60)
+  return `${m}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** Signed overrun, e.g. `+1.4s` or `-0.8s`. */
+export function formatDelta(seconds: number): string {
+  const sign = seconds >= 0 ? '+' : '−'
+  return `${sign}${Math.abs(seconds).toFixed(1)}s`
+}
+
+/** Derived, never stored: a stored ratio would drift from dose and yield. */
+export function ratioOf(doseG: number, yieldG: number): number | null {
+  if (!doseG || doseG <= 0 || !yieldG || yieldG <= 0) return null
+  return yieldG / doseG
+}
+
+export function formatRatio(doseG: number, yieldG: number): string {
+  const r = ratioOf(doseG, yieldG)
+  if (r === null) return '—'
+  return `1:${r.toFixed(r >= 10 ? 0 : 1)}`
+}
+
+export function formatGrams(value: number | null | undefined, decimals = 1): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—'
+  return `${value.toFixed(decimals)} g`
+}
+
+/** Whole days since the roast date, in the viewer's local timezone. */
+export function daysOffRoast(roastDate: string | null | undefined): number | null {
+  if (!roastDate) return null
+  const [y, m, d] = roastDate.split('-').map(Number)
+  if (!y || !m || !d) return null
+  const roast = new Date(y, m - 1, d)
+  const today = new Date()
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const diff = startOfToday.getTime() - roast.getTime()
+  return Math.floor(diff / 86_400_000)
+}
+
+export function formatOffRoast(roastDate: string | null | undefined): string {
+  const days = daysOffRoast(roastDate)
+  if (days === null) return 'Roast date unknown'
+  if (days < 0) return 'Roasts in the future'
+  if (days === 0) return 'Roasted today'
+  if (days === 1) return '1 day off roast'
+  return `${days} days off roast`
+}
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+export function formatTimeOfDay(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+}
+
+/** `Today` / `Yesterday` / `12 Aug 2026` — the History feed's group headings. */
+export function formatDayHeading(iso: string): string {
+  const d = new Date(iso)
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const diffDays = Math.round((today.getTime() - day.getTime()) / 86_400_000)
+  if (diffDays === 0) return 'Today'
+  if (diffDays === 1) return 'Yesterday'
+  if (diffDays < 7) return d.toLocaleDateString(undefined, { weekday: 'long' })
+  return formatDate(iso)
+}
+
+/** `2026-08-13`, in local time, for `<input type="date">` defaults. */
+export function todayISODate(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate(),
+  ).padStart(2, '0')}`
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+/** Trims float noise from stepper arithmetic (0.1 + 0.2 and friends). */
+export function round(value: number, decimals = 1): number {
+  const f = 10 ** decimals
+  return Math.round(value * f) / f
+}

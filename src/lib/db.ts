@@ -1,0 +1,113 @@
+import { supabase } from './supabase'
+import type { Bag, BagInput, Brew, BrewInput, BrewWithBag, Profile } from './types'
+
+const BREW_WITH_BAG = '*, bag:bags(id, name, roaster, photo_path)'
+
+async function requireUserId(): Promise<string> {
+  const { data, error } = await supabase.auth.getUser()
+  if (error || !data.user) throw new Error('You are signed out. Sign in and try again.')
+  return data.user.id
+}
+
+/** Turns a PostgREST error into something worth showing a person. */
+function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
+  if (result.error) throw new Error(result.error.message)
+  if (result.data === null) throw new Error('No data returned.')
+  return result.data
+}
+
+// --- bags ------------------------------------------------------------------
+
+export async function listBags(): Promise<Bag[]> {
+  return unwrap(
+    await supabase
+      .from('bags')
+      .select('*')
+      .order('is_finished', { ascending: true })
+      .order('roast_date', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false }),
+  )
+}
+
+export async function getBag(id: string): Promise<Bag> {
+  return unwrap(await supabase.from('bags').select('*').eq('id', id).single())
+}
+
+export async function createBag(input: BagInput): Promise<Bag> {
+  const user_id = await requireUserId()
+  return unwrap(await supabase.from('bags').insert({ ...input, user_id }).select('*').single())
+}
+
+export async function updateBag(id: string, patch: Partial<BagInput>): Promise<Bag> {
+  return unwrap(await supabase.from('bags').update(patch).eq('id', id).select('*').single())
+}
+
+export async function deleteBag(id: string): Promise<void> {
+  const { error } = await supabase.from('bags').delete().eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+// --- brews -----------------------------------------------------------------
+
+export async function listBrews(limit = 200): Promise<BrewWithBag[]> {
+  return unwrap(
+    await supabase
+      .from('brews')
+      .select(BREW_WITH_BAG)
+      .order('brewed_at', { ascending: false })
+      .limit(limit),
+  ) as unknown as BrewWithBag[]
+}
+
+export async function listBrewsForBag(bagId: string): Promise<BrewWithBag[]> {
+  return unwrap(
+    await supabase
+      .from('brews')
+      .select(BREW_WITH_BAG)
+      .eq('bag_id', bagId)
+      .order('brewed_at', { ascending: false }),
+  ) as unknown as BrewWithBag[]
+}
+
+export async function getBrew(id: string): Promise<BrewWithBag> {
+  return unwrap(
+    await supabase.from('brews').select(BREW_WITH_BAG).eq('id', id).single(),
+  ) as unknown as BrewWithBag
+}
+
+export async function createBrew(input: BrewInput): Promise<Brew> {
+  const user_id = await requireUserId()
+  return unwrap(await supabase.from('brews').insert({ ...input, user_id }).select('*').single())
+}
+
+export async function deleteBrew(id: string): Promise<void> {
+  const { error } = await supabase.from('brews').delete().eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+// --- profile ---------------------------------------------------------------
+
+/** Rows are created lazily: a user who never opens Settings has no profile. */
+export async function getProfile(): Promise<Profile | null> {
+  const user_id = await requireUserId()
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('user_id', user_id)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export async function saveProfile(
+  patch: Partial<Pick<Profile, 'units' | 'default_grinder'>>,
+): Promise<Profile> {
+  const user_id = await requireUserId()
+  return unwrap(
+    await supabase
+      .from('profiles')
+      .upsert({ user_id, ...patch }, { onConflict: 'user_id' })
+      .select('*')
+      .single(),
+  )
+}

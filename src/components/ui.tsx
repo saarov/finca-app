@@ -1,0 +1,306 @@
+import type { ReactNode, InputHTMLAttributes, ButtonHTMLAttributes } from 'react'
+import { round } from '../lib/format'
+
+/* -------------------------------------------------------------------------- */
+/* Buttons                                                                     */
+/* -------------------------------------------------------------------------- */
+
+type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger'
+
+const BUTTON_STYLES: Record<ButtonVariant, string> = {
+  primary: 'bg-accent text-white border-accent',
+  secondary: 'bg-surface text-ink border-hairline',
+  quiet: 'bg-transparent text-muted border-transparent',
+  danger: 'bg-transparent text-danger border-danger/40',
+}
+
+export function Button({
+  variant = 'secondary',
+  className = '',
+  full,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; full?: boolean }) {
+  return (
+    <button
+      {...props}
+      className={`inline-flex items-center justify-center gap-2 rounded-sm border px-4 py-2.5 text-[0.9375rem] font-medium transition-opacity active:opacity-60 disabled:opacity-40 ${
+        BUTTON_STYLES[variant]
+      } ${full ? 'w-full' : ''} ${className}`}
+    />
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Text                                                                        */
+/* -------------------------------------------------------------------------- */
+
+export function Label({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <span className={`label ${className}`}>{children}</span>
+}
+
+/** Section heading: a small label sitting above a hairline. */
+export function SectionHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
+      <Label>{children}</Label>
+      {action}
+    </div>
+  )
+}
+
+/** A label/value pair separated by a hairline — the spine of most screens. */
+export function Row({
+  label,
+  value,
+  onClick,
+  className = '',
+}: {
+  label: ReactNode
+  value: ReactNode
+  onClick?: () => void
+  className?: string
+}) {
+  const content = (
+    <>
+      <span className="label">{label}</span>
+      <span className={`tnum text-right text-[0.9375rem] ${className}`}>{value}</span>
+    </>
+  )
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex w-full items-baseline justify-between gap-4 border-b border-hairline py-3 text-left last:border-b-0"
+      >
+        {content}
+      </button>
+    )
+  }
+  return (
+    <div className="flex items-baseline justify-between gap-4 border-b border-hairline py-3 last:border-b-0">
+      {content}
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Form fields                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string
+  hint?: string
+  children: ReactNode
+}) {
+  return (
+    <label className="block">
+      <span className="label mb-1.5 block">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-faint">{hint}</span>}
+    </label>
+  )
+}
+
+export function TextInput({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <input
+      {...props}
+      className={`w-full rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink placeholder:text-faint ${className}`}
+    />
+  )
+}
+
+/**
+ * Numeric entry with steppers. `type=text` with `inputMode=decimal` rather than
+ * `type=number`: it avoids the spinner buttons and iOS's habit of silently
+ * discarding an in-progress value like "1." while typing.
+ */
+export function Stepper({
+  value,
+  onChange,
+  step = 1,
+  min = 0,
+  max = 10_000,
+  decimals = 1,
+  suffix,
+}: {
+  value: number
+  onChange: (value: number) => void
+  step?: number
+  min?: number
+  max?: number
+  decimals?: number
+  suffix?: string
+}) {
+  const nudge = (delta: number) => {
+    const next = round(Math.min(max, Math.max(min, value + delta)), decimals)
+    onChange(next)
+  }
+
+  return (
+    <div className="flex items-stretch rounded-sm border border-hairline bg-surface">
+      <button
+        type="button"
+        onClick={() => nudge(-step)}
+        aria-label="Decrease"
+        className="w-11 shrink-0 text-lg text-muted active:opacity-50"
+      >
+        −
+      </button>
+      <div className="flex flex-1 items-baseline justify-center gap-1 border-x border-hairline py-2.5">
+        <input
+          type="text"
+          inputMode="decimal"
+          value={Number.isFinite(value) ? String(round(value, decimals)) : ''}
+          onChange={(e) => {
+            const parsed = Number(e.target.value.replace(',', '.'))
+            if (e.target.value === '') onChange(min)
+            else if (Number.isFinite(parsed)) onChange(parsed)
+          }}
+          onBlur={(e) => {
+            const parsed = Number(e.target.value.replace(',', '.'))
+            onChange(round(Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : min)), decimals))
+          }}
+          className="tnum w-full min-w-0 bg-transparent text-center text-[1.0625rem] tabular-nums outline-none"
+        />
+        {suffix && <span className="shrink-0 pr-1 text-xs text-faint">{suffix}</span>}
+      </div>
+      <button
+        type="button"
+        onClick={() => nudge(step)}
+        aria-label="Increase"
+        className="w-11 shrink-0 text-lg text-muted active:opacity-50"
+      >
+        +
+      </button>
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Chips                                                                       */
+/* -------------------------------------------------------------------------- */
+
+export function Chip({
+  selected,
+  children,
+  onClick,
+  size = 'md',
+}: {
+  selected?: boolean
+  children: ReactNode
+  onClick?: () => void
+  size?: 'sm' | 'md'
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`rounded-sm border transition-colors ${
+        size === 'sm' ? 'px-2.5 py-1 text-[0.8125rem]' : 'px-3 py-1.5 text-sm'
+      } ${
+        selected
+          ? 'border-accent bg-accent-soft text-accent'
+          : 'border-hairline bg-surface text-muted'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Rating                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/** Five filled/hollow dots. Quieter than stars, and no emoji. */
+export function Rating({
+  value,
+  onChange,
+  size = 'md',
+}: {
+  value: number | null
+  onChange?: (value: number) => void
+  size?: 'sm' | 'md'
+}) {
+  const dot = size === 'sm' ? 'h-[7px] w-[7px]' : 'h-3.5 w-3.5'
+  const gap = size === 'sm' ? 'gap-1' : 'gap-2.5'
+
+  return (
+    <div className={`flex items-center ${gap}`} role={onChange ? 'group' : undefined}>
+      {[1, 2, 3, 4, 5].map((n) => {
+        const filled = value !== null && n <= value
+        const className = `${dot} rounded-full border transition-colors ${
+          filled ? 'border-accent bg-accent' : 'border-hairline bg-transparent'
+        }`
+        return onChange ? (
+          <button
+            key={n}
+            type="button"
+            aria-label={`${n} out of 5`}
+            onClick={() => onChange(n)}
+            className={`${size === 'sm' ? 'p-0' : '-m-1.5 p-1.5'}`}
+          >
+            <span className={`block ${className}`} />
+          </button>
+        ) : (
+          <span key={n} className={className} />
+        )
+      })}
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* States                                                                      */
+/* -------------------------------------------------------------------------- */
+
+export function Spinner({ className = '' }: { className?: string }) {
+  return (
+    <span
+      className={`inline-block h-4 w-4 animate-spin rounded-full border-[1.5px] border-hairline border-t-accent ${className}`}
+      aria-label="Loading"
+    />
+  )
+}
+
+export function Loading({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2.5 py-16 text-sm text-faint">
+      <Spinner />
+      {label}
+    </div>
+  )
+}
+
+export function EmptyState({
+  title,
+  body,
+  action,
+}: {
+  title: string
+  body?: string
+  action?: ReactNode
+}) {
+  return (
+    <div className="px-2 py-14 text-center">
+      <p className="font-display text-lg text-ink">{title}</p>
+      {body && <p className="mx-auto mt-2 max-w-[30ch] text-sm leading-relaxed text-muted">{body}</p>}
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
+    </div>
+  )
+}
+
+export function ErrorNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-sm border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+      {children}
+    </p>
+  )
+}

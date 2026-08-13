@@ -1,0 +1,42 @@
+import { Link } from 'react-router-dom'
+import { Rating } from './ui'
+import { IconChevron } from './Icons'
+import { methodLabel } from '../lib/methods'
+import { formatElapsed, formatRatio, formatTimeOfDay } from '../lib/format'
+import type { BrewWithBag } from '../lib/types'
+
+/** One line in the History feed or a bag's brew list. */
+export function BrewRow({ brew, showBag = true }: { brew: BrewWithBag; showBag?: boolean }) {
+  const subtitle = [
+    showBag ? (brew.bag?.name ?? 'No bag') : null,
+    brew.grind_setting ? `Grind ${brew.grind_setting}` : null,
+    formatTimeOfDay(brew.brewed_at),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  return (
+    <Link
+      to={`/history/${brew.id}`}
+      className="flex items-center gap-3 border-b border-hairline py-3.5 last:border-b-0"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2">
+          <span className="truncate text-[0.9375rem] text-ink">{methodLabel(brew.method)}</span>
+          <span className="tnum shrink-0 text-[0.8125rem] text-muted">
+            {formatRatio(brew.dose_g ?? 0, brew.yield_g ?? 0)}
+          </span>
+          <span className="tnum shrink-0 text-[0.8125rem] text-faint">
+            {brew.actual_time_s !== null ? formatElapsed(brew.actual_time_s * 1000) : '—'}
+          </span>
+        </div>
+        <div className="mt-0.5 truncate text-[0.8125rem] text-faint">{subtitle}</div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2.5">
+        {brew.rating !== null && <Rating value={brew.rating} size="sm" />}
+        <IconChevron className="h-4 w-4 text-faint" />
+      </div>
+    </Link>
+  )
+}

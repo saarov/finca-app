@@ -1,0 +1,164 @@
+/**
+ * The brewing engine.
+ *
+ * Every method is a row in this table; the Brew screen renders from the row
+ * rather than branching on method name. Adding a method means adding a record
+ * here, not touching the UI.
+ */
+
+export const METHOD_IDS = ['espresso', 'pourover', 'aeropress', 'frenchpress'] as const
+export type MethodId = (typeof METHOD_IDS)[number]
+
+export interface Stage {
+  id: string
+  label: string
+  /** Seconds from the start of the brew at which this stage begins. */
+  atS: number
+  /**
+   * Cumulative water target at the end of this stage, as a fraction of the
+   * brew's total water. `null` means the stage involves no pouring.
+   */
+  waterPct: number | null
+  hint?: string
+}
+
+export interface MethodDef {
+  id: MethodId
+  label: string
+  blurb: string
+  defaultDoseG: number
+  /** Parts of water (or liquid yield) per part of dose. */
+  defaultRatio: number
+  defaultTargetS: number
+  defaultTempC: number
+  doseStep: number
+  ratioStep: number
+  grindHint: string
+  /**
+   * `weight` — the thing measured at the end is liquid out of the basket
+   * (espresso). `water` — the thing measured is water in.
+   */
+  yieldMode: 'weight' | 'water'
+  yieldLabel: string
+  /** What the counter passing the target actually means for this method. */
+  overrunLabel: string
+  stages: Stage[]
+}
+
+export const METHODS: Record<MethodId, MethodDef> = {
+  espresso: {
+    id: 'espresso',
+    label: 'Espresso',
+    blurb: 'Shot timer with live ratio',
+    defaultDoseG: 18,
+    defaultRatio: 2,
+    defaultTargetS: 27,
+    defaultTempC: 93,
+    doseStep: 0.1,
+    ratioStep: 0.1,
+    grindHint: 'Fine',
+    yieldMode: 'weight',
+    yieldLabel: 'Yield in cup',
+    overrunLabel: 'over target',
+    stages: [],
+  },
+  pourover: {
+    id: 'pourover',
+    label: 'Pour-over',
+    blurb: 'V60 · staged pours',
+    defaultDoseG: 15,
+    defaultRatio: 16,
+    defaultTargetS: 180,
+    defaultTempC: 94,
+    doseStep: 0.5,
+    ratioStep: 0.5,
+    grindHint: 'Medium-fine',
+    yieldMode: 'water',
+    yieldLabel: 'Water poured',
+    overrunLabel: 'past drawdown',
+    stages: [
+      { id: 'bloom', label: 'Bloom', atS: 0, waterPct: 0.125, hint: 'Saturate the bed, swirl' },
+      { id: 'pour1', label: 'First pour', atS: 45, waterPct: 0.6, hint: 'Steady spiral' },
+      { id: 'pour2', label: 'Second pour', atS: 90, waterPct: 1, hint: 'Finish to full weight' },
+      { id: 'drawdown', label: 'Drawdown', atS: 135, waterPct: null, hint: 'Let the bed drain' },
+    ],
+  },
+  aeropress: {
+    id: 'aeropress',
+    label: 'AeroPress',
+    blurb: 'Steep and press',
+    defaultDoseG: 15,
+    defaultRatio: 14,
+    defaultTargetS: 120,
+    defaultTempC: 85,
+    doseStep: 0.5,
+    ratioStep: 0.5,
+    grindHint: 'Medium',
+    yieldMode: 'water',
+    yieldLabel: 'Water poured',
+    overrunLabel: 'past press',
+    stages: [
+      { id: 'pour', label: 'Pour', atS: 0, waterPct: 1, hint: 'All water, then stir once' },
+      { id: 'steep', label: 'Steep', atS: 20, waterPct: null, hint: 'Cap and wait' },
+      { id: 'press', label: 'Press', atS: 90, waterPct: null, hint: 'Press slowly, about 30s' },
+    ],
+  },
+  frenchpress: {
+    id: 'frenchpress',
+    label: 'French press',
+    blurb: 'Full immersion',
+    defaultDoseG: 30,
+    defaultRatio: 15,
+    defaultTargetS: 300,
+    defaultTempC: 95,
+    doseStep: 1,
+    ratioStep: 0.5,
+    grindHint: 'Coarse',
+    yieldMode: 'water',
+    yieldLabel: 'Water poured',
+    overrunLabel: 'past plunge',
+    stages: [
+      { id: 'pour', label: 'Pour', atS: 0, waterPct: 1, hint: 'All water, stir to wet the grounds' },
+      { id: 'steep', label: 'Steep', atS: 30, waterPct: null, hint: 'Lid on, plunger up' },
+      { id: 'crust', label: 'Break crust', atS: 240, waterPct: null, hint: 'Stir, skim the foam' },
+    ],
+  },
+}
+
+export const METHOD_LIST: MethodDef[] = METHOD_IDS.map((id) => METHODS[id])
+
+export function isMethodId(value: string): value is MethodId {
+  return (METHOD_IDS as readonly string[]).includes(value)
+}
+
+export function methodLabel(id: string): string {
+  return isMethodId(id) ? METHODS[id].label : id
+}
+
+/** Total water (pour-over family) or target liquid yield (espresso). */
+export function targetWaterG(doseG: number, ratio: number): number {
+  return Math.round(doseG * ratio * 10) / 10
+}
+
+export function stageWaterG(stage: Stage, totalWaterG: number): number | null {
+  if (stage.waterPct === null) return null
+  return Math.round(stage.waterPct * totalWaterG)
+}
+
+/** The stage in effect at `elapsedS`, plus the one after it. */
+export function stageAt(
+  stages: Stage[],
+  elapsedS: number,
+): { current: Stage | null; currentIndex: number; next: Stage | null } {
+  if (stages.length === 0) return { current: null, currentIndex: -1, next: null }
+  let index = -1
+  for (let i = 0; i < stages.length; i++) {
+    if (elapsedS >= stages[i].atS) index = i
+    else break
+  }
+  return {
+    current: index >= 0 ? stages[index] : null,
+    currentIndex: index,
+    next: stages[index + 1] ?? null,
+  }
+}

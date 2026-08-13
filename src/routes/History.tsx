@@ -1,0 +1,141 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Screen } from '../components/Screen'
+import { Button, Chip, EmptyState, ErrorNote, Label, Loading } from '../components/ui'
+import { BrewRow } from '../components/BrewRow'
+import { IconFilter } from '../components/Icons'
+import { listBags, listBrews } from '../lib/db'
+import { useAsync } from '../lib/useAsync'
+import { METHOD_LIST } from '../lib/methods'
+import { formatDayHeading } from '../lib/format'
+import type { BrewWithBag } from '../lib/types'
+
+export function History() {
+  const { data: brews, loading, error } = useAsync(listBrews)
+  const { data: bags } = useAsync(listBags)
+
+  const [method, setMethod] = useState<string | null>(null)
+  const [bagId, setBagId] = useState<string | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
+
+  const filtered = useMemo(() => {
+    return (brews ?? []).filter(
+      (brew) => (!method || brew.method === method) && (!bagId || brew.bag_id === bagId),
+    )
+  }, [brews, method, bagId])
+
+  const days = useMemo(() => groupByDay(filtered), [filtered])
+  const filtering = method !== null || bagId !== null
+
+  return (
+    <Screen
+      title="History"
+      subtitle={brews ? `${filtered.length} brew${filtered.length === 1 ? '' : 's'}` : undefined}
+      action={
+        <button
+          type="button"
+          aria-label="Filter"
+          onClick={() => setShowFilters((v) => !v)}
+          className={`block p-2 ${filtering ? 'text-accent' : 'text-muted'}`}
+        >
+          <IconFilter className="h-5 w-5" />
+        </button>
+      }
+    >
+      {showFilters && (
+        <div className="mb-7 space-y-4 border-b border-hairline pb-6">
+          <div>
+            <Label>Method</Label>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {METHOD_LIST.map((m) => (
+                <Chip
+                  key={m.id}
+                  size="sm"
+                  selected={method === m.id}
+                  onClick={() => setMethod(method === m.id ? null : m.id)}
+                >
+                  {m.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+
+          {bags && bags.length > 0 && (
+            <div>
+              <Label>Coffee</Label>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {bags.map((bag) => (
+                  <Chip
+                    key={bag.id}
+                    size="sm"
+                    selected={bagId === bag.id}
+                    onClick={() => setBagId(bagId === bag.id ? null : bag.id)}
+                  >
+                    {bag.name}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {filtering && (
+            <button
+              type="button"
+              className="text-[0.8125rem] text-accent"
+              onClick={() => {
+                setMethod(null)
+                setBagId(null)
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {loading && <Loading label="Loading brews" />}
+
+      {brews && filtered.length === 0 && (
+        <EmptyState
+          title={filtering ? 'Nothing matches' : 'No brews logged yet'}
+          body={
+            filtering
+              ? 'Try clearing the filters.'
+              : 'Pull a shot or run a pour-over and it will show up here.'
+          }
+          action={
+            filtering ? undefined : (
+              <Link to="/">
+                <Button variant="primary">Start a brew</Button>
+              </Link>
+            )
+          }
+        />
+      )}
+
+      {days.map(([heading, rows]) => (
+        <section key={heading} className="mb-7">
+          <div className="mb-1 border-b border-hairline pb-2">
+            <Label>{heading}</Label>
+          </div>
+          {rows.map((brew) => (
+            <BrewRow key={brew.id} brew={brew} />
+          ))}
+        </section>
+      ))}
+    </Screen>
+  )
+}
+
+/** Preserves the incoming reverse-chronological order within each day. */
+function groupByDay(brews: BrewWithBag[]): [string, BrewWithBag[]][] {
+  const groups: [string, BrewWithBag[]][] = []
+  for (const brew of brews) {
+    const heading = formatDayHeading(brew.brewed_at)
+    const last = groups[groups.length - 1]
+    if (last && last[0] === heading) last[1].push(brew)
+    else groups.push([heading, [brew]])
+  }
+  return groups
+}

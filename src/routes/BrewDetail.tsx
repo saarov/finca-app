@@ -1,0 +1,215 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Screen } from '../components/Screen'
+import { Button, Chip, ErrorNote, Label, Loading, Rating, Row, SectionHeading } from '../components/ui'
+import { deleteBrew, getBrew } from '../lib/db'
+import { useAsync } from '../lib/useAsync'
+import { useBrewSession } from '../lib/brewSession'
+import { METHODS, isMethodId, methodLabel, stageWaterG } from '../lib/methods'
+import {
+  formatClock,
+  formatDate,
+  formatDelta,
+  formatElapsed,
+  formatRatio,
+  formatTimeOfDay,
+  round,
+} from '../lib/format'
+
+export function BrewDetail() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const { repeat } = useBrewSession()
+
+  const { data: brew, loading, error } = useAsync(() => getBrew(id!), [id])
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  if (loading) {
+    return (
+      <Screen title="Brew" back="/history">
+        <Loading />
+      </Screen>
+    )
+  }
+
+  if (!brew) {
+    return (
+      <Screen title="Brew" back="/history">
+        <ErrorNote>{error ?? 'That brew no longer exists.'}</ErrorNote>
+      </Screen>
+    )
+  }
+
+  const overrun =
+    brew.actual_time_s !== null && brew.target_time_s !== null
+      ? brew.actual_time_s - brew.target_time_s
+      : null
+
+  const def = isMethodId(brew.method) ? METHODS[brew.method] : null
+  // Stage water targets were fractions of the water that actually went in.
+  const totalWater = brew.yield_g ?? 0
+
+  const remove = async () => {
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await deleteBrew(brew.id)
+      navigate('/history', { replace: true })
+    } catch (e: unknown) {
+      setDeleteError(e instanceof Error ? e.message : 'Could not delete that brew.')
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <Screen
+      title={methodLabel(brew.method)}
+      subtitle={`${formatDate(brew.brewed_at)} · ${formatTimeOfDay(brew.brewed_at)}`}
+      back="/history"
+    >
+      <section className="border-y border-hairline py-6 text-center">
+        <div className="tnum font-display text-[3rem] leading-none tracking-tight">
+          {brew.actual_time_s !== null ? formatElapsed(brew.actual_time_s * 1000) : '—'}
+        </div>
+        <div className="tnum mt-2.5 text-sm text-muted">
+          {formatRatio(brew.dose_g ?? 0, brew.yield_g ?? 0)}
+          {overrun !== null && Math.abs(overrun) >= 0.1 && (
+            <span className={overrun > 0 ? 'text-overrun' : ''}>
+              {' · '}
+              {formatDelta(overrun)} on {formatClock(brew.target_time_s ?? 0)}
+            </span>
+          )}
+        </div>
+        {brew.rating !== null && (
+          <div className="mt-4 flex justify-center">
+            <Rating value={brew.rating} />
+          </div>
+        )}
+      </section>
+
+      <section className="mt-7 border-t border-hairline">
+        {brew.bag ? (
+          <Row
+            label="Coffee"
+            value={
+              <Link to={`/beans/${brew.bag.id}`} className="text-accent">
+                {brew.bag.name}
+              </Link>
+            }
+          />
+        ) : (
+          <Row label="Coffee" value={<span className="text-faint">Not attached to a bag</span>} />
+        )}
+        <Row label="Dose" value={brew.dose_g !== null ? `${round(brew.dose_g, 1)} g` : '—'} />
+        <Row
+          label={def?.yieldLabel ?? 'Yield'}
+          value={brew.yield_g !== null ? `${round(brew.yield_g, 1)} g` : '—'}
+        />
+        <Row
+          label="Water temp"
+          value={brew.water_temp_c !== null ? `${round(brew.water_temp_c, 0)} °C` : '—'}
+        />
+        <Row label="Grind" value={brew.grind_setting || '—'} />
+        <Row
+          label="Target time"
+          value={brew.target_time_s !== null ? formatClock(brew.target_time_s) : '—'}
+        />
+      </section>
+
+      {brew.stages.length > 0 && (
+        <section className="mt-8">
+          <SectionHeading>Stages</SectionHeading>
+          <div>
+            {brew.stages.map((stage) => {
+              const water = stageWaterG(stage, totalWater)
+              return (
+                <div
+                  key={stage.id}
+                  className="flex items-baseline justify-between gap-3 border-b border-hairline py-2.5 last:border-b-0"
+                >
+                  <span className="flex items-baseline gap-2.5">
+                    <span className="tnum text-[0.8125rem] text-faint">
+                      {formatClock(stage.atS)}
+                    </span>
+                    <span className="text-[0.9375rem]">{stage.label}</span>
+                  </span>
+                  {water !== null && (
+                    <span className="tnum text-[0.9375rem] text-muted">to {water} g</span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {brew.tasting_notes.length > 0 && (
+        <section className="mt-8">
+          <SectionHeading>Tasting notes</SectionHeading>
+          <div className="flex flex-wrap gap-1.5">
+            {brew.tasting_notes.map((note) => (
+              <Chip key={note} size="sm" selected>
+                {note}
+              </Chip>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {brew.notes && (
+        <section className="mt-8">
+          <SectionHeading>Notes</SectionHeading>
+          <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-muted">
+            {brew.notes}
+          </p>
+        </section>
+      )}
+
+      <div className="mt-9">
+        <Button
+          variant="primary"
+          full
+          className="py-3.5"
+          onClick={() => {
+            repeat(brew)
+            navigate('/')
+          }}
+        >
+          Brew this again
+        </Button>
+      </div>
+
+      <section className="mt-10 border-t border-hairline pt-6">
+        <Label>Log entry</Label>
+        <div className="mt-3">
+          {confirming ? (
+            <div className="rounded-sm border border-danger/35 p-3.5">
+              <p className="text-sm leading-relaxed text-muted">
+                Delete this brew? It will not be recoverable.
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Button onClick={() => setConfirming(false)} disabled={deleting}>
+                  Keep
+                </Button>
+                <Button variant="danger" onClick={remove} disabled={deleting}>
+                  Delete
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button variant="danger" full onClick={() => setConfirming(true)}>
+              Delete brew
+            </Button>
+          )}
+        </div>
+        {deleteError && (
+          <div className="mt-3">
+            <ErrorNote>{deleteError}</ErrorNote>
+          </div>
+        )}
+      </section>
+    </Screen>
+  )
+}

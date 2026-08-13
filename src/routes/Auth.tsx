@@ -1,0 +1,112 @@
+import { useState, type FormEvent } from 'react'
+import { useAuth } from '../lib/auth'
+import { Button, ErrorNote, Field, Spinner, TextInput } from '../components/ui'
+
+type Mode = 'signin' | 'signup' | 'magic'
+
+const COPY: Record<Mode, { action: string; alt: string; altMode: Mode }> = {
+  signin: { action: 'Sign in', alt: 'Create an account', altMode: 'signup' },
+  signup: { action: 'Create account', alt: 'I already have an account', altMode: 'signin' },
+  magic: { action: 'Email me a link', alt: 'Use a password instead', altMode: 'signin' },
+}
+
+export function Auth() {
+  const { signInWithPassword, signUpWithPassword, sendMagicLink } = useAuth()
+  const [mode, setMode] = useState<Mode>('signin')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const switchTo = (next: Mode) => {
+    setMode(next)
+    setError(null)
+    setNotice(null)
+  }
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      if (mode === 'magic') {
+        await sendMagicLink(email.trim())
+        setNotice('Check your email for a sign-in link.')
+      } else if (mode === 'signup') {
+        const { needsConfirmation } = await signUpWithPassword(email.trim(), password)
+        if (needsConfirmation) setNotice('Check your email to confirm the account, then sign in.')
+      } else {
+        await signInWithPassword(email.trim(), password)
+      }
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Something went wrong.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copy = COPY[mode]
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[420px] flex-col justify-center px-6 py-12">
+      <header className="mb-9">
+        <h1 className="font-display text-[2.125rem] leading-none tracking-tight">Brew Journal</h1>
+        <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted">
+          A record of every cup, and the recipe that made it.
+        </p>
+      </header>
+
+      <form onSubmit={onSubmit} className="space-y-4">
+        <Field label="Email">
+          <TextInput
+            type="email"
+            required
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+
+        {mode !== 'magic' && (
+          <Field label="Password" hint={mode === 'signup' ? 'At least six characters.' : undefined}>
+            <TextInput
+              type="password"
+              required
+              minLength={6}
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+        )}
+
+        {error && <ErrorNote>{error}</ErrorNote>}
+        {notice && (
+          <p className="rounded-sm border border-hairline bg-surface px-3 py-2 text-sm text-muted">
+            {notice}
+          </p>
+        )}
+
+        <Button type="submit" variant="primary" full disabled={busy} className="mt-2">
+          {busy ? <Spinner className="border-white/40 border-t-white" /> : copy.action}
+        </Button>
+      </form>
+
+      <div className="mt-6 flex flex-col items-center gap-3 border-t border-hairline pt-5 text-sm">
+        <button type="button" className="text-accent" onClick={() => switchTo(copy.altMode)}>
+          {copy.alt}
+        </button>
+        {mode !== 'magic' && (
+          <button type="button" className="text-muted" onClick={() => switchTo('magic')}>
+            Sign in with an emailed link
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

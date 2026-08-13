@@ -1,0 +1,155 @@
+-- Brew Journal — schema.
+--
+-- Paste this whole file into the Supabase dashboard: SQL Editor -> New query -> Run.
+-- It is idempotent, so re-running it after a change is safe.
+--
+-- Every table is scoped to auth.uid() by Row Level Security. The anon key
+-- shipped to the browser can therefore only ever reach the signed-in user's
+-- own rows.
+
+-- ---------------------------------------------------------------------------
+-- profiles
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.profiles (
+  user_id         uuid primary key references auth.users (id) on delete cascade,
+  units           text not null default 'metric' check (units in ('metric', 'imperial')),
+  default_grinder text,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- bags — the bean inventory
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.bags (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  name        text not null,
+  roaster     text,
+  region      text,
+  process     text,
+  variety     text,
+  roast_date  date,
+  photo_path  text,
+  notes       text,
+  is_finished boolean not null default false,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists bags_user_created_idx
+  on public.bags (user_id, is_finished, created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- brews — the log
+--
+-- Ratio and overrun are deliberately absent: both are derived
+-- (yield_g / dose_g, actual_time_s - target_time_s). Storing them would let
+-- them drift away from the numbers they came from.
+--
+-- bag_id is ON DELETE SET NULL so throwing away an empty bag never destroys
+-- the brew history attached to it.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.brews (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null references auth.users (id) on delete cascade,
+  bag_id        uuid references public.bags (id) on delete set null,
+  method        text not null,
+  dose_g        numeric(6, 2),
+  yield_g       numeric(7, 2),
+  water_temp_c  numeric(5, 2),
+  grind_setting text,
+  grinder       text,
+  target_time_s integer,
+  actual_time_s numeric(7, 2),
+  stages        jsonb not null default '[]'::jsonb,
+  rating        smallint check (rating between 1 and 5),
+  tasting_notes text[] not null default '{}',
+  notes         text,
+  brewed_at     timestamptz not null default now(),
+  created_at    timestamptz not null default now()
+);
+
+create index if not exists brews_user_brewed_idx on public.brews (user_id, brewed_at desc);
+create index if not exists brews_bag_idx on public.brews (bag_id);
+
+-- ---------------------------------------------------------------------------
+-- updated_at maintenance
+-- ---------------------------------------------------------------------------
+
+create or replace function public.touch_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists bags_touch_updated_at on public.bags;
+create trigger bags_touch_updated_at
+  before update on public.bags
+  for each row execute function public.touch_updated_at();
+
+drop trigger if exists profiles_touch_updated_at on public.profiles;
+create trigger profiles_touch_updated_at
+  before update on public.profiles
+  for each row execute function public.touch_updated_at();
+
+-- ---------------------------------------------------------------------------
+-- Row Level Security
+-- ---------------------------------------------------------------------------
+
+alter table public.profiles enable row level security;
+alter table public.bags     enable row level security;
+alter table public.brews    enable row level security;
+
+drop policy if exists "profiles are private" on public.profiles;
+create policy "profiles are private" on public.profiles
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "bags are private" on public.bags;
+create policy "bags are private" on public.bags
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "brews are private" on public.brews;
+create policy "brews are private" on public.brews
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- ---------------------------------------------------------------------------
+-- Storage — bag photos
+--
+-- Private bucket; objects are keyed `<user_id>/<uuid>.jpg` and read through
+-- short-lived signed URLs. The policies below match the first path segment
+-- against the caller's id.
+-- ---------------------------------------------------------------------------
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('bag-photos', 'bag-photos', false, 5242880,
+        array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "bag photos are private" on storage.objects;
+create policy "bag photos are private" on storage.objects
+  for all to authenticated
+  using (
+    bucket_id = 'bag-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'bag-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

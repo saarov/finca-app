@@ -1,0 +1,144 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { METHODS, isMethodId, type MethodId, type Stage } from './methods'
+import { IDLE_TIMER, useTimer, type Timer, type TimerState } from './useTimer'
+import type { Brew } from './types'
+
+/**
+ * The brew in progress.
+ *
+ * Lives above the router so switching to the Beans tab to check a roast date
+ * mid-pour does not unmount the timer, and is mirrored into localStorage so a
+ * phone lock, an accidental reload, or a service-worker update does not lose
+ * the brew either.
+ */
+
+export interface BrewSetup {
+  method: MethodId
+  doseG: number
+  ratio: number
+  targetS: number
+  tempC: number
+  grind: string
+  stages: Stage[]
+}
+
+const STORAGE_KEY = 'brew:session'
+/** A restored session older than this is stale rather than interrupted. */
+const MAX_RESTORE_AGE_MS = 12 * 60 * 60 * 1000
+
+export function setupForMethod(method: MethodId): BrewSetup {
+  const def = METHODS[method]
+  return {
+    method,
+    doseG: def.defaultDoseG,
+    ratio: def.defaultRatio,
+    targetS: def.defaultTargetS,
+    tempC: def.defaultTempC,
+    grind: '',
+    stages: def.stages.map((s) => ({ ...s })),
+  }
+}
+
+interface Persisted {
+  setup: BrewSetup
+  timer: TimerState
+  savedAt: number
+}
+
+function load(): Persisted | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Persisted
+    if (!parsed?.setup || !isMethodId(parsed.setup.method)) return null
+    if (Date.now() - (parsed.savedAt ?? 0) > MAX_RESTORE_AGE_MS) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+interface BrewSessionValue {
+  setup: BrewSetup
+  timer: Timer
+  patchSetup: (patch: Partial<BrewSetup>) => void
+  selectMethod: (method: MethodId) => void
+  /** Loads a past brew's parameters back into the tab. Resets the timer. */
+  repeat: (brew: Brew) => void
+  /** Clears everything back to the method's defaults after a save. */
+  clear: () => void
+}
+
+const BrewSessionContext = createContext<BrewSessionValue | null>(null)
+
+export function BrewSessionProvider({ children }: { children: ReactNode }) {
+  const restored = useMemo(load, [])
+  const [setup, setSetup] = useState<BrewSetup>(() => restored?.setup ?? setupForMethod('espresso'))
+  const [timerState, setTimerState] = useState<TimerState>(() => restored?.timer ?? IDLE_TIMER)
+
+  const timer = useTimer(setTimerState)
+
+  // Put the interrupted timer back exactly once, on first mount.
+  useEffect(() => {
+    if (restored?.timer && restored.timer.status !== 'idle') timer.restore(restored.timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const payload: Persisted = { setup, timer: timerState, savedAt: Date.now() }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+    } catch {
+      // Private mode, or the quota is full. The in-memory session still works.
+    }
+  }, [setup, timerState])
+
+  const patchSetup = useCallback((patch: Partial<BrewSetup>) => {
+    setSetup((prev) => ({ ...prev, ...patch }))
+  }, [])
+
+  const selectMethod = useCallback(
+    (method: MethodId) => {
+      setSetup((prev) => (prev.method === method ? prev : setupForMethod(method)))
+      timer.reset()
+    },
+    [timer],
+  )
+
+  const repeat = useCallback(
+    (brew: Brew) => {
+      const method = isMethodId(brew.method) ? brew.method : 'espresso'
+      const base = setupForMethod(method)
+      const doseG = brew.dose_g ?? base.doseG
+      setSetup({
+        method,
+        doseG,
+        ratio: brew.yield_g && doseG ? brew.yield_g / doseG : base.ratio,
+        targetS: brew.target_time_s ?? base.targetS,
+        tempC: brew.water_temp_c ?? base.tempC,
+        grind: brew.grind_setting ?? '',
+        stages: brew.stages?.length ? brew.stages.map((s) => ({ ...s })) : base.stages,
+      })
+      timer.reset()
+    },
+    [timer],
+  )
+
+  const clear = useCallback(() => {
+    setSetup((prev) => ({ ...setupForMethod(prev.method), grind: prev.grind }))
+    timer.reset()
+  }, [timer])
+
+  const value = useMemo<BrewSessionValue>(
+    () => ({ setup, timer, patchSetup, selectMethod, repeat, clear }),
+    [setup, timer, patchSetup, selectMethod, repeat, clear],
+  )
+
+  return <BrewSessionContext.Provider value={value}>{children}</BrewSessionContext.Provider>
+}
+
+export function useBrewSession(): BrewSessionValue {
+  const value = useContext(BrewSessionContext)
+  if (!value) throw new Error('useBrewSession must be used inside BrewSessionProvider')
+  return value
+}

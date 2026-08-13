@@ -1,0 +1,365 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Sheet } from '../components/Sheet'
+import { Button, Chip, ErrorNote, Field, Label, Rating, Spinner, Stepper, TextInput } from '../components/ui'
+import {
+  BagFields,
+  emptyBagDraft,
+  persistBagDraft,
+  type BagDraft,
+} from '../components/BagFields'
+import { useBrewSession } from '../lib/brewSession'
+import { METHODS, targetWaterG } from '../lib/methods'
+import { NOTE_GROUPS } from '../lib/tastingNotes'
+import { createBrew, listBags } from '../lib/db'
+import { formatElapsed, formatOffRoast, round } from '../lib/format'
+import type { Bag } from '../lib/types'
+
+/**
+ * Everything that happens between stopping the timer and writing the row.
+ *
+ * The order below is the order the brief asked for: what came out, how hot,
+ * how it was ground, which bag it came from, how it tasted, how good it was.
+ */
+export function BrewFinish({
+  open,
+  onClose,
+  onSaved,
+}: {
+  open: boolean
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const { setup, timer, clear } = useBrewSession()
+  const def = METHODS[setup.method]
+
+  const [yieldG, setYieldG] = useState(0)
+  const [tempC, setTempC] = useState(setup.tempC)
+  const [grind, setGrind] = useState(setup.grind)
+  const [bags, setBags] = useState<Bag[] | null>(null)
+  const [bagId, setBagId] = useState<string | null>(null)
+  const [newBag, setNewBag] = useState<BagDraft | null>(null)
+  const [notes, setNotes] = useState<string[]>([])
+  const [freeNotes, setFreeNotes] = useState('')
+  const [rating, setRating] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const elapsedS = round(timer.elapsedMs / 1000, 1)
+
+  // Seed from the recipe each time the sheet opens: the target is the best
+  // first guess at what actually landed in the cup.
+  useEffect(() => {
+    if (!open) return
+    setYieldG(targetWaterG(setup.doseG, setup.ratio))
+    setTempC(setup.tempC)
+    setGrind(setup.grind)
+    setError(null)
+    listBags()
+      .then((rows) => {
+        setBags(rows)
+        // Most recent unfinished bag is nearly always the one in the grinder.
+        const active = rows.find((bag) => !bag.is_finished)
+        setBagId((prev) => prev ?? active?.id ?? null)
+      })
+      .catch(() => setBags([]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  const toggleNote = (note: string) =>
+    setNotes((prev) => (prev.includes(note) ? prev.filter((n) => n !== note) : [...prev, note]))
+
+  const canSave = !saving && (newBag === null || newBag.name.trim().length > 0)
+
+  const save = async () => {
+    setSaving(true)
+    setError(null)
+    try {
+      let finalBagId = bagId
+      if (newBag) {
+        const created = await persistBagDraft(newBag)
+        finalBagId = created.id
+      }
+
+      await createBrew({
+        bag_id: finalBagId,
+        method: setup.method,
+        dose_g: setup.doseG,
+        yield_g: yieldG || null,
+        water_temp_c: tempC,
+        grind_setting: grind.trim() || null,
+        grinder: null,
+        target_time_s: setup.targetS,
+        actual_time_s: elapsedS,
+        stages: setup.stages,
+        rating,
+        tasting_notes: notes,
+        notes: freeNotes.trim() || null,
+        brewed_at: new Date().toISOString(),
+      })
+
+      // Reset the sheet's own state so the next brew starts clean.
+      setNotes([])
+      setFreeNotes('')
+      setRating(null)
+      setNewBag(null)
+      clear()
+      onSaved()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not save that brew.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const overrun = elapsedS - setup.targetS
+
+  return (
+    <Sheet
+      open={open}
+      title="Log this brew"
+      onClose={onClose}
+      dismissible={!saving}
+      footer={
+        <Button variant="primary" full disabled={!canSave} onClick={save} className="py-3.5">
+          {saving ? <Spinner className="border-white/40 border-t-white" /> : 'Save brew'}
+        </Button>
+      }
+    >
+      <div className="space-y-7">
+        <Summary
+          method={def.label}
+          elapsed={formatElapsed(timer.elapsedMs)}
+          overrun={overrun}
+          doseG={setup.doseG}
+          yieldG={yieldG}
+        />
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={def.yieldLabel}>
+            <Stepper
+              value={yieldG}
+              onChange={setYieldG}
+              step={def.yieldMode === 'weight' ? 0.5 : 5}
+              min={0}
+              max={2000}
+              decimals={1}
+              suffix="g"
+            />
+          </Field>
+          <Field label="Water temp">
+            <Stepper value={tempC} onChange={setTempC} step={1} min={60} max={100} suffix="°C" />
+          </Field>
+        </div>
+
+        <Field label="Grind setting">
+          <TextInput
+            value={grind}
+            placeholder={def.grindHint}
+            onChange={(e) => setGrind(e.target.value)}
+          />
+        </Field>
+
+        <BagStep
+          bags={bags}
+          bagId={bagId}
+          newBag={newBag}
+          onSelect={(id) => {
+            setBagId(id)
+            setNewBag(null)
+          }}
+          onStartNew={() => {
+            setNewBag(emptyBagDraft())
+            setBagId(null)
+          }}
+          onCancelNew={() => setNewBag(null)}
+          onPatchNew={(patch) => setNewBag((prev) => (prev ? { ...prev, ...patch } : prev))}
+        />
+
+        <NotesStep selected={notes} onToggle={toggleNote} />
+
+        <Field label="Anything else">
+          <textarea
+            rows={2}
+            value={freeNotes}
+            onChange={(e) => setFreeNotes(e.target.value)}
+            placeholder="Channelled a little; grind one finer next time."
+            className="w-full resize-none rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink placeholder:text-faint"
+          />
+        </Field>
+
+        <div>
+          <Label>Overall</Label>
+          <div className="mt-2.5 flex items-center gap-4">
+            <Rating value={rating} onChange={setRating} />
+            {rating !== null && (
+              <button
+                type="button"
+                onClick={() => setRating(null)}
+                className="text-[0.8125rem] text-faint"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        {error && <ErrorNote>{error}</ErrorNote>}
+      </div>
+    </Sheet>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+
+function Summary({
+  method,
+  elapsed,
+  overrun,
+  doseG,
+  yieldG,
+}: {
+  method: string
+  elapsed: string
+  overrun: number
+  doseG: number
+  yieldG: number
+}) {
+  const ratio = doseG > 0 && yieldG > 0 ? yieldG / doseG : null
+
+  return (
+    <div className="border-y border-hairline py-4 text-center">
+      <div className="label">{method}</div>
+      <div className="tnum mt-1.5 font-display text-[2.5rem] leading-none tracking-tight">
+        {elapsed}
+      </div>
+      <div className="tnum mt-2 text-sm text-muted">
+        {round(doseG, 1)} g in
+        {ratio && ` · 1:${round(ratio, 1)}`}
+        {Math.abs(overrun) >= 0.1 && (
+          <span className={overrun > 0 ? 'text-overrun' : ''}>
+            {' '}
+            · {overrun > 0 ? '+' : '−'}
+            {Math.abs(overrun).toFixed(1)}s on target
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function BagStep({
+  bags,
+  bagId,
+  newBag,
+  onSelect,
+  onStartNew,
+  onCancelNew,
+  onPatchNew,
+}: {
+  bags: Bag[] | null
+  bagId: string | null
+  newBag: BagDraft | null
+  onSelect: (id: string | null) => void
+  onStartNew: () => void
+  onCancelNew: () => void
+  onPatchNew: (patch: Partial<BagDraft>) => void
+}) {
+  const active = useMemo(() => (bags ?? []).filter((bag) => !bag.is_finished), [bags])
+
+  return (
+    <div>
+      <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
+        <Label>Coffee</Label>
+        {newBag ? (
+          <button type="button" className="text-[0.8125rem] text-muted" onClick={onCancelNew}>
+            Cancel
+          </button>
+        ) : (
+          <button type="button" className="text-[0.8125rem] text-accent" onClick={onStartNew}>
+            New bag
+          </button>
+        )}
+      </div>
+
+      {newBag ? (
+        <BagFields draft={newBag} onChange={onPatchNew} compact />
+      ) : bags === null ? (
+        <div className="py-3 text-sm text-faint">Loading bags…</div>
+      ) : active.length === 0 ? (
+        <p className="py-2 text-sm text-muted">
+          No open bags yet. Add one so this brew has somewhere to live.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {active.map((bag) => {
+            const selected = bag.id === bagId
+            return (
+              <button
+                key={bag.id}
+                type="button"
+                onClick={() => onSelect(selected ? null : bag.id)}
+                className={`flex w-full items-baseline justify-between gap-3 rounded-sm border px-3 py-2.5 text-left transition-colors ${
+                  selected
+                    ? 'border-accent bg-accent-soft'
+                    : 'border-hairline bg-surface'
+                }`}
+              >
+                <span className="min-w-0">
+                  <span
+                    className={`block truncate text-[0.9375rem] ${
+                      selected ? 'text-accent' : 'text-ink'
+                    }`}
+                  >
+                    {bag.name}
+                  </span>
+                  <span className="block truncate text-[0.8125rem] text-faint">
+                    {[bag.roaster, formatOffRoast(bag.roast_date)].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NotesStep({
+  selected,
+  onToggle,
+}: {
+  selected: string[]
+  onToggle: (note: string) => void
+}) {
+  return (
+    <div>
+      <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
+        <Label>Tasting notes</Label>
+        {selected.length > 0 && (
+          <span className="tnum text-[0.8125rem] text-faint">{selected.length} chosen</span>
+        )}
+      </div>
+
+      <div className="space-y-4">
+        {NOTE_GROUPS.map((group) => (
+          <div key={group.id}>
+            <div className="mb-2 text-[0.8125rem] text-faint">{group.label}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {group.notes.map((note) => (
+                <Chip
+                  key={note}
+                  size="sm"
+                  selected={selected.includes(note)}
+                  onClick={() => onToggle(note)}
+                >
+                  {note}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
