@@ -23,6 +23,8 @@ create table if not exists public.profiles (
 -- bags — the bean inventory
 -- ---------------------------------------------------------------------------
 
+-- A collection of every coffee, not an inventory of what is on the shelf:
+-- bags are never marked finished, they just stop being brewed from.
 create table if not exists public.bags (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references auth.users (id) on delete cascade,
@@ -34,13 +36,12 @@ create table if not exists public.bags (
   roast_date  date,
   photo_path  text,
   notes       text,
-  is_finished boolean not null default false,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
 
-create index if not exists bags_user_created_idx
-  on public.bags (user_id, is_finished, created_at desc);
+create index if not exists bags_user_roast_idx
+  on public.bags (user_id, roast_date desc, created_at desc);
 
 -- ---------------------------------------------------------------------------
 -- brews — the log
@@ -75,6 +76,18 @@ create table if not exists public.brews (
 
 create index if not exists brews_user_brewed_idx on public.brews (user_id, brewed_at desc);
 create index if not exists brews_bag_idx on public.brews (bag_id);
+
+-- ---------------------------------------------------------------------------
+-- Migrations
+--
+-- `create table if not exists` leaves an already-created table alone, so
+-- changes to the definitions above are applied here for projects that ran an
+-- earlier version of this file. All of it is safe to run repeatedly.
+-- ---------------------------------------------------------------------------
+
+-- Bags were once tracked as open or finished. They are a collection now.
+drop index if exists public.bags_user_created_idx;
+alter table public.bags drop column if exists is_finished;
 
 -- ---------------------------------------------------------------------------
 -- updated_at maintenance

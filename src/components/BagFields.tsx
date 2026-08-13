@@ -76,9 +76,7 @@ export async function persistBagDraft(draft: BagDraft, existing?: Bag): Promise<
     photo_path,
   }
 
-  const saved = existing
-    ? await updateBag(existing.id, fields)
-    : await createBag({ ...fields, is_finished: false })
+  const saved = existing ? await updateBag(existing.id, fields) : await createBag(fields)
 
   // Only once the row points somewhere else is the old object safe to drop.
   const replaced = existing?.photo_path && existing.photo_path !== photo_path

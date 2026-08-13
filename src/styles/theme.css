@@ -53,9 +53,16 @@
   --color-overrun: var(--overrun);
   --color-danger: var(--danger);
 
-  /* No webfonts: these all ship with the OS, render instantly, and keep the
-     app off the Inter-everywhere default. */
-  --font-display: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  /* Still no webfonts — everything here ships with the OS and paints on the
+     first frame.
+
+     Display is SF Pro Rounded: soft, geometric, and generous in the counters,
+     which is what makes a 5rem timer numeral pleasant rather than severe.
+     `ui-rounded` resolves it on Safari; the explicit family name catches
+     Chrome on macOS, and the named fallbacks are only used if installed. */
+  --font-display:
+    ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'Varela Round', 'Nunito',
+    system-ui, sans-serif;
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'Helvetica Neue', sans-serif;
 }
@@ -98,6 +105,14 @@
 
   ::selection {
     background: var(--accent-soft);
+  }
+
+  /* SF Pro Rounded at regular weight reads a little thin next to SF Pro body
+     text, which blunts the contrast between the two. Give everything set in
+     the display face a touch more weight by default. Declared in the base
+     layer, so an explicit font-weight utility in the markup still wins. */
+  .font-display {
+    font-weight: 600;
   }
 }
 

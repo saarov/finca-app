@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Sheet } from '../components/Sheet'
 import { Button, Chip, ErrorNote, Field, Label, Rating, Spinner, Stepper, TextInput } from '../components/ui'
 import {
@@ -57,9 +57,8 @@ export function BrewFinish({
     listBags()
       .then((rows) => {
         setBags(rows)
-        // Most recent unfinished bag is nearly always the one in the grinder.
-        const active = rows.find((bag) => !bag.is_finished)
-        setBagId((prev) => prev ?? active?.id ?? null)
+        // Freshest roast first, so rows[0] is nearly always what is in the grinder.
+        setBagId((prev) => prev ?? rows[0]?.id ?? null)
       })
       .catch(() => setBags([]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -264,7 +263,7 @@ function BagStep({
   onCancelNew: () => void
   onPatchNew: (patch: Partial<BagDraft>) => void
 }) {
-  const active = useMemo(() => (bags ?? []).filter((bag) => !bag.is_finished), [bags])
+  const options = bags ?? []
 
   return (
     <div>
@@ -285,13 +284,13 @@ function BagStep({
         <BagFields draft={newBag} onChange={onPatchNew} compact />
       ) : bags === null ? (
         <div className="py-3 text-sm text-faint">Loading bags…</div>
-      ) : active.length === 0 ? (
+      ) : options.length === 0 ? (
         <p className="py-2 text-sm text-muted">
-          No open bags yet. Add one so this brew has somewhere to live.
+          No coffees yet. Add one so this brew has somewhere to live.
         </p>
       ) : (
         <div className="space-y-2">
-          {active.map((bag) => {
+          {options.map((bag) => {
             const selected = bag.id === bagId
             return (
               <button

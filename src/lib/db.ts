@@ -18,12 +18,12 @@ function unwrap<T>(result: { data: T | null; error: { message: string } | null }
 
 // --- bags ------------------------------------------------------------------
 
+/** The whole collection, freshest roast first. */
 export async function listBags(): Promise<Bag[]> {
   return unwrap(
     await supabase
       .from('bags')
       .select('*')
-      .order('is_finished', { ascending: true })
       .order('roast_date', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false }),
   )

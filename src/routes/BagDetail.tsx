@@ -4,7 +4,7 @@ import { Screen } from '../components/Screen'
 import { Button, EmptyState, ErrorNote, Label, Loading, Rating, Row, SectionHeading } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
 import { IconBeans } from '../components/Icons'
-import { deleteBag, getBag, listBrewsForBag, updateBag } from '../lib/db'
+import { deleteBag, getBag, listBrewsForBag } from '../lib/db'
 import { deleteBagPhoto, signedPhotoUrl } from '../lib/storage'
 import { useBrewSession } from '../lib/brewSession'
 import { formatElapsed, formatOffRoast, formatRatio, round } from '../lib/format'
@@ -54,18 +54,6 @@ export function BagDetail() {
       (brew.rating ?? 0) > (champion.rating ?? 0) ? brew : champion,
     )
   }, [brews])
-
-  const toggleFinished = async () => {
-    if (!bag) return
-    setBusy(true)
-    try {
-      setBag(await updateBag(bag.id, { is_finished: !bag.is_finished }))
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not update that bag.')
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const remove = async () => {
     if (!bag) return
@@ -188,11 +176,7 @@ export function BagDetail() {
 
       <section className="mt-10 border-t border-hairline pt-6">
         <Label>Bag</Label>
-        <div className="mt-3 space-y-3">
-          <Button full onClick={toggleFinished} disabled={busy}>
-            {bag.is_finished ? 'Mark as open' : 'Mark as finished'}
-          </Button>
-
+        <div className="mt-3">
           {confirmingDelete ? (
             <div className="rounded-sm border border-danger/35 p-3.5">
               <p className="text-sm leading-relaxed text-muted">

@@ -11,7 +11,6 @@ export interface Bag {
   roast_date: string | null
   photo_path: string | null
   notes: string | null
-  is_finished: boolean
   created_at: string
   updated_at: string
 }
