@@ -153,6 +153,15 @@ export function IconTrash(props: IconProps) {
   )
 }
 
+export function IconSearch(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="10.8" cy="10.8" r="6.2" />
+      <path d="m15.4 15.4 4.2 4.2" />
+    </Svg>
+  )
+}
+
 export function IconFilter(props: IconProps) {
   return (
     <Svg {...props}>

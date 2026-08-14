@@ -70,7 +70,7 @@ create table if not exists public.brews (
   target_time_s integer,
   actual_time_s numeric(7, 2),
   stages        jsonb not null default '[]'::jsonb,
-  rating        smallint check (rating between 1 and 5),
+  rating        smallint check (rating between 1 and 10),
   tasting_notes text[] not null default '{}',
   notes         text,
   photo_path    text,
@@ -107,6 +107,39 @@ alter table public.brews add column if not exists photo_path text;
 -- Iced brews.
 alter table public.brews add column if not exists is_iced boolean not null default false;
 alter table public.brews add column if not exists ice_pct numeric(5, 2);
+
+-- Ratings move from a five point scale to a ten point one.
+--
+-- Existing ratings are doubled, so a brew scored 4 out of 5 becomes 8 out of
+-- 10 and keeps meaning what it meant. Leaving them alone would silently
+-- rewrite every past judgement as roughly half as good.
+--
+-- The new constraint is its own marker: once it exists the block is skipped,
+-- so re-running this file will not double anything a second time.
+do $$
+declare
+  drop_sql text;
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.brews'::regclass and conname = 'brews_rating_1_10'
+  ) then
+    select string_agg(format('alter table public.brews drop constraint %I', conname), '; ')
+      into drop_sql
+      from pg_constraint
+     where conrelid = 'public.brews'::regclass
+       and contype = 'c'
+       and pg_get_constraintdef(oid) ilike '%rating%';
+
+    if drop_sql is not null then
+      execute drop_sql;
+    end if;
+
+    update public.brews set rating = least(10, rating * 2) where rating is not null;
+
+    alter table public.brews add constraint brews_rating_1_10 check (rating between 1 and 10);
+  end if;
+end $$;
 
 -- PostgREST caches the shape of the schema; make it pick these up at once
 -- rather than on its next refresh.
