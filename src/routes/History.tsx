@@ -16,16 +16,20 @@ export function History() {
 
   const [method, setMethod] = useState<string | null>(null)
   const [bagId, setBagId] = useState<string | null>(null)
+  const [icedOnly, setIcedOnly] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
 
   const filtered = useMemo(() => {
     return (brews ?? []).filter(
-      (brew) => (!method || brew.method === method) && (!bagId || brew.bag_id === bagId),
+      (brew) =>
+        (!method || brew.method === method) &&
+        (!bagId || brew.bag_id === bagId) &&
+        (!icedOnly || brew.is_iced),
     )
-  }, [brews, method, bagId])
+  }, [brews, method, bagId, icedOnly])
 
   const days = useMemo(() => groupByDay(filtered), [filtered])
-  const filtering = method !== null || bagId !== null
+  const filtering = method !== null || bagId !== null || icedOnly
 
   return (
     <Screen
@@ -57,6 +61,9 @@ export function History() {
                   {m.label}
                 </Chip>
               ))}
+              <Chip size="sm" selected={icedOnly} onClick={() => setIcedOnly((v) => !v)}>
+                Iced
+              </Chip>
             </div>
           </div>
 
@@ -85,6 +92,7 @@ export function History() {
               onClick={() => {
                 setMethod(null)
                 setBagId(null)
+                setIcedOnly(false)
               }}
             >
               Clear filters

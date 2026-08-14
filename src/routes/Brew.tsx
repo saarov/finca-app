@@ -16,6 +16,8 @@ import { IconSettings } from '../components/Icons'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
 import { useBrewSession } from '../lib/brewSession'
+import { lastGrindForMethod } from '../lib/db'
+import { useAsync } from '../lib/useAsync'
 import { useStartDelay } from '../lib/theme'
 import {
   MAX_ICE_PCT,
@@ -39,6 +41,10 @@ export function Brew() {
   const [finishing, setFinishing] = useState(false)
   const { startDelayS } = useStartDelay()
   const leadIn = useLeadIn(startDelayS, timer.start)
+  const { data: lastGrind } = useAsync(
+    () => lastGrindForMethod(setup.method),
+    [setup.method],
+  )
 
   const def = METHODS[setup.method]
   const elapsedS = timer.elapsedMs / 1000
@@ -226,6 +232,7 @@ export function Brew() {
           grind={setup.grind}
           totalWater={recipeWater}
           def={def}
+          lastGrind={lastGrind}
           locked={timer.started}
           onPatch={patchSetup}
         />
@@ -505,6 +512,7 @@ function Recipe({
   iceG,
   brewWater,
   def,
+  lastGrind,
   locked,
   onPatch,
 }: {
@@ -520,6 +528,8 @@ function Recipe({
   /** What actually goes through the grounds. */
   brewWater: number
   def: (typeof METHOD_LIST)[number]
+  /** Grind from the most recent brew of this method, offered as a reminder. */
+  lastGrind: string | null
   locked: boolean
   onPatch: (patch: {
     doseG?: number
@@ -571,13 +581,14 @@ function Recipe({
             suffix="g"
           />
         </Field>
-        <Field label="Ratio 1 :">
+        <Field label="Ratio">
           <Stepper
             value={ratio}
             onChange={(ratio) => onPatch({ ratio })}
             step={def.ratioStep}
             min={1}
             max={30}
+            prefix="1:"
             suffix={`${totalWater.toFixed(0)} g`}
           />
         </Field>
@@ -598,7 +609,7 @@ function Recipe({
         <Field label="Grind">
           <TextInput
             value={grind}
-            placeholder={def.grindHint}
+            placeholder={lastGrind ? `Last grind: ${lastGrind}` : def.grindHint}
             onChange={(e) => onPatch({ grind: e.target.value })}
           />
         </Field>
@@ -617,8 +628,8 @@ function Recipe({
           </div>
 
           {iced && (
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <Field label="Ice">
+            <div className="mt-4">
+              <Field label="Ice share of the water">
                 <Stepper
                   value={icePct}
                   onChange={(icePct) => onPatch({ icePct: Math.round(icePct) })}
@@ -626,14 +637,21 @@ function Recipe({
                   min={MIN_ICE_PCT}
                   max={MAX_ICE_PCT}
                   decimals={0}
-                  suffix={`% · ${iceG} g`}
+                  suffix="%"
                 />
               </Field>
-              <div>
-                <Label>Brew water</Label>
-                <div className="mt-2 flex items-baseline gap-1.5 rounded-sm border border-hairline bg-raised px-3 py-2.5">
-                  <span className="tnum text-[1.0625rem] text-accent">{brewWater}</span>
-                  <span className="text-xs text-faint">g over the grounds</span>
+
+              {/* What the percentage actually means on the scale. */}
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div className="rounded-sm border border-hairline bg-raised px-3 py-2.5">
+                  <span className="label block">Ice in the vessel</span>
+                  <span className="tnum mt-0.5 block text-[1.0625rem]">{iceG} g</span>
+                </div>
+                <div className="rounded-sm border border-accent/40 bg-accent-soft px-3 py-2.5">
+                  <span className="label block text-accent">Water to pour</span>
+                  <span className="tnum mt-0.5 block text-[1.0625rem] text-accent">
+                    {brewWater} g
+                  </span>
                 </div>
               </div>
             </div>

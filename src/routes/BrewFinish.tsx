@@ -25,7 +25,7 @@ import {
 import { useBrewSession } from '../lib/brewSession'
 import { METHODS, iceSplit, targetWaterG } from '../lib/methods'
 import { NOTE_GROUPS } from '../lib/tastingNotes'
-import { createBrew, listBags } from '../lib/db'
+import { createBrew, lastGrindForMethod, listBags } from '../lib/db'
 import { formatElapsed, formatOffRoast, round } from '../lib/format'
 import type { Bag } from '../lib/types'
 
@@ -52,6 +52,7 @@ export function BrewFinish({
   const [tempC, setTempC] = useState<number | null>(setup.tempC)
   const [grind, setGrind] = useState(setup.grind)
   const [bags, setBags] = useState<Bag[] | null>(null)
+  const [lastGrind, setLastGrind] = useState<string | null>(null)
   const [bagId, setBagId] = useState<string | null>(null)
   const [newBag, setNewBag] = useState<BagDraft | null>(null)
   const [notes, setNotes] = useState<string[]>([])
@@ -73,6 +74,7 @@ export function BrewFinish({
     setTempC(setup.tempC)
     setGrind(setup.grind)
     setError(null)
+    lastGrindForMethod(setup.method).then(setLastGrind)
     listBags()
       .then((rows) => {
         setBags(rows)
@@ -196,7 +198,7 @@ export function BrewFinish({
         <Field label="Grind setting">
           <TextInput
             value={grind}
-            placeholder={def.grindHint}
+            placeholder={lastGrind ? `Last grind: ${lastGrind}` : def.grindHint}
             onChange={(e) => setGrind(e.target.value)}
           />
         </Field>

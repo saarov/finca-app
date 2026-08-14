@@ -128,6 +128,7 @@ export function Stepper({
   min = 0,
   max = 10_000,
   decimals = 1,
+  prefix,
   suffix,
 }: {
   value: number
@@ -136,6 +137,8 @@ export function Stepper({
   min?: number
   max?: number
   decimals?: number
+  /** Fixed text before the number, e.g. the `1:` of a brew ratio. */
+  prefix?: string
   suffix?: string
 }) {
   const nudge = (delta: number) => {
@@ -145,6 +148,9 @@ export function Stepper({
 
   return (
     <StepperShell onDecrease={() => nudge(-step)} onIncrease={() => nudge(step)}>
+      {prefix && (
+        <span className="tnum shrink-0 pl-1 text-[1.0625rem] text-muted">{prefix}</span>
+      )}
       <input
         type="text"
         inputMode="decimal"
@@ -160,7 +166,9 @@ export function Stepper({
             round(Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : min)), decimals),
           )
         }}
-        className="tnum w-full min-w-0 bg-transparent text-center text-[1.0625rem] outline-none"
+        className={`tnum w-full min-w-0 bg-transparent text-[1.0625rem] outline-none ${
+          prefix ? 'text-left' : 'text-center'
+        }`}
       />
       {suffix && <span className="shrink-0 pr-1 text-xs text-faint">{suffix}</span>}
     </StepperShell>

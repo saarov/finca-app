@@ -99,6 +99,7 @@ export function StagePlan({
           boundaries={timeBoundaries}
           onChange={setTimeBoundaries}
           labels={stages.map((s) => s.label)}
+          shortLabels={stages.map((s) => s.short ?? s.label.slice(0, 1).toUpperCase())}
           minSegment={MIN_STAGE_S}
           snap={1}
           disabled={disabled}
@@ -132,6 +133,7 @@ export function StagePlan({
             boundaries={weightBoundaries}
             onChange={setWeightBoundaries}
             labels={pouring.map((s) => s.label)}
+            shortLabels={pouring.map((s) => s.short ?? s.label.slice(0, 1).toUpperCase())}
             minSegment={MIN_STAGE_G}
             snap={1}
             disabled={disabled}

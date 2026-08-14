@@ -80,6 +80,26 @@ export async function createBrew(input: BrewInput): Promise<Brew> {
   return unwrap(await supabase.from('brews').insert({ ...input, user_id }).select('*').single())
 }
 
+/**
+ * The grind used on the last brew of this method.
+ *
+ * Scoped to the method on purpose: a grinder number for espresso means
+ * nothing on a pour-over, so the most recent brew overall would usually be
+ * the wrong thing to suggest.
+ */
+export async function lastGrindForMethod(method: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('brews')
+    .select('grind_setting')
+    .eq('method', method)
+    .not('grind_setting', 'is', null)
+    .order('brewed_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) return null
+  return data?.grind_setting ?? null
+}
+
 export async function updateBrew(id: string, patch: Partial<BrewInput>): Promise<Brew> {
   return unwrap(await supabase.from('brews').update(patch).eq('id', id).select('*').single())
 }

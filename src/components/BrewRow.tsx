@@ -23,6 +23,11 @@ export function BrewRow({ brew, showBag = true }: { brew: BrewWithBag; showBag?:
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="truncate text-[0.9375rem] text-ink">{methodLabel(brew.method)}</span>
+          {brew.is_iced && (
+            <span className="shrink-0 rounded-xs border border-hairline px-1.5 py-px text-[0.6875rem] tracking-wide text-muted">
+              Iced
+            </span>
+          )}
           <span className="tnum shrink-0 text-[0.8125rem] text-muted">
             {formatRatio(brew.dose_g ?? 0, brew.yield_g ?? 0)}
           </span>

@@ -13,6 +13,13 @@ export interface Stage {
   id: string
   label: string
   /**
+   * One or two characters naming this stage inside a bar segment, where the
+   * full label will not fit. Set explicitly rather than derived, because no
+   * rule gives sensible initials across a bloom, numbered pours and a
+   * drawdown at once.
+   */
+  short?: string
+  /**
    * Seconds from the start of the brew at which this stage begins, or null
    * for an untimed stage.
    *
@@ -114,16 +121,17 @@ export const METHODS: Record<MethodId, MethodDef> = {
       {
         id: 'bloom',
         label: 'Bloom',
+        short: 'B',
         atS: 0,
         waterPct: 0.125,
         countdown: true,
         hint: 'Saturate the bed, swirl',
       },
-      { id: 'pour1', label: 'First pour', atS: 45, waterPct: 0.6, hint: 'Steady spiral' },
-      { id: 'pour2', label: 'Second pour', atS: 90, waterPct: 1, hint: 'Finish to full weight' },
+      { id: 'pour1', label: 'First pour', short: '1', atS: 45, waterPct: 0.6, hint: 'Steady spiral' },
+      { id: 'pour2', label: 'Second pour', short: '2', atS: 90, waterPct: 1, hint: 'Finish to full weight' },
       // Drawdown pours nothing; it is the tail of the bar between the last
       // pour and the target time.
-      { id: 'drawdown', label: 'Drawdown', atS: 135, waterPct: null, hint: 'Let the bed drain' },
+      { id: 'drawdown', label: 'Drawdown', short: 'D', atS: 135, waterPct: null, hint: 'Let the bed drain' },
     ],
   },
   aeropress: {
@@ -143,10 +151,10 @@ export const METHODS: Record<MethodId, MethodDef> = {
     timeFormat: 'clock',
     supportsIce: false,
     stages: [
-      { id: 'pour', label: 'Pour', atS: 0, waterPct: 1, hint: 'All water, then stir once' },
+      { id: 'pour', label: 'Pour', short: 'P', atS: 0, waterPct: 1, hint: 'All water, then stir once' },
       // The steep is a duration, so it counts down to the press.
-      { id: 'steep', label: 'Steep', atS: 20, waterPct: null, countdown: true, hint: 'Cap and wait' },
-      { id: 'press', label: 'Press', atS: 90, waterPct: null, hint: 'Press slowly, about 30s' },
+      { id: 'steep', label: 'Steep', short: 'S', atS: 20, waterPct: null, countdown: true, hint: 'Cap and wait' },
+      { id: 'press', label: 'Press', short: 'Pr', atS: 90, waterPct: null, hint: 'Press slowly, about 30s' },
     ],
   },
   frenchpress: {
@@ -166,16 +174,17 @@ export const METHODS: Record<MethodId, MethodDef> = {
     timeFormat: 'clock',
     supportsIce: false,
     stages: [
-      { id: 'pour', label: 'Pour', atS: 0, waterPct: 1, hint: 'All water, stir to wet the grounds' },
+      { id: 'pour', label: 'Pour', short: 'P', atS: 0, waterPct: 1, hint: 'All water, stir to wet the grounds' },
       {
         id: 'steep',
         label: 'Steep',
+        short: 'S',
         atS: 30,
         waterPct: null,
         countdown: true,
         hint: 'Lid on, plunger up',
       },
-      { id: 'crust', label: 'Break crust', atS: 240, waterPct: null, hint: 'Stir, skim the foam' },
+      { id: 'crust', label: 'Break crust', short: 'C', atS: 240, waterPct: null, hint: 'Stir, skim the foam' },
     ],
   },
 }

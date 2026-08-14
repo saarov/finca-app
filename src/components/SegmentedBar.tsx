@@ -16,6 +16,7 @@ export function SegmentedBar({
   boundaries,
   onChange,
   labels,
+  shortLabels,
   minSegment,
   snap = 1,
   disabled = false,
@@ -29,6 +30,8 @@ export function SegmentedBar({
   onChange: (boundaries: number[]) => void
   /** One per segment — `boundaries.length + 1` of them. */
   labels: string[]
+  /** One or two characters drawn inside each segment, where one fits. */
+  shortLabels?: string[]
   minSegment: number
   snap?: number
   disabled?: boolean
@@ -70,6 +73,7 @@ export function SegmentedBar({
         <div className="flex h-full w-full overflow-hidden rounded-sm">
           {labels.map((label, i) => {
             const width = ((edges[i + 1] - edges[i]) / total) * 100
+            const short = shortLabels?.[i]
             return (
               <div
                 key={label + i}
@@ -81,8 +85,16 @@ export function SegmentedBar({
                   backgroundColor: 'var(--accent)',
                   opacity: Math.max(0.28, 1 - i * 0.22),
                 }}
-                className="h-full border-r border-ground last:border-r-0"
-              />
+                className="flex h-full items-center justify-center overflow-hidden border-r border-ground last:border-r-0"
+              >
+                {/* Dropped below roughly 30px of segment, where it would
+                    collide with the handle sitting on the boundary. */}
+                {short && width >= 11 && (
+                  <span className="select-none text-[0.6875rem] font-semibold tracking-wide text-white/90">
+                    {short}
+                  </span>
+                )}
+              </div>
             )
           })}
         </div>
