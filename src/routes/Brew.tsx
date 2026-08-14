@@ -17,7 +17,7 @@ import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
 import { useBrewSession } from '../lib/brewSession'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
-import { adviceShort } from '../lib/grindAdvice'
+import { adviceLabel, adviceShort } from '../lib/grindAdvice'
 import { useAsync } from '../lib/useAsync'
 import { useStartDelay } from '../lib/theme'
 import {
@@ -80,6 +80,13 @@ export function Brew() {
         }
       >
         <MethodPicker value={setup.method} disabled={timer.started} onChange={selectMethod} />
+
+        {/* The note is an instruction for the grinder, so it has to be read
+            before the brew starts — a placeholder inside the grind field
+            disappears the moment anything is typed there, and is gone
+            entirely by the time it matters. Retired once the timer runs:
+            the coffee is already ground by then. */}
+        {lastGrind?.advice && !timer.started && <GrindNote lastGrind={lastGrind} />}
 
         <TimerFace
           elapsedMs={timer.elapsedMs}
@@ -249,6 +256,37 @@ export function Brew() {
 }
 
 /* -------------------------------------------------------------------------- */
+
+/** What the last brew of this method said to change about the grind. */
+function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
+  const perfect = lastGrind.advice === 'perfect'
+
+  return (
+    <div className="mt-5 flex items-start gap-3 rounded-sm border border-accent/35 bg-accent-soft px-3.5 py-3">
+      <span
+        aria-hidden="true"
+        className="mt-[3px] h-2 w-2 shrink-0 rounded-full"
+        style={{ backgroundColor: 'var(--accent)' }}
+      />
+      <div className="min-w-0">
+        <span className="label text-accent">From your last brew</span>
+        <p className="mt-1 text-[0.9375rem] leading-snug text-ink">
+          {perfect ? (
+            <>
+              The grind was spot on at{' '}
+              <span className="tnum font-medium">{lastGrind.setting}</span> — keep it there.
+            </>
+          ) : (
+            <>
+              <span className="font-medium">{adviceLabel(lastGrind.advice)}</span> than{' '}
+              <span className="tnum font-medium">{lastGrind.setting}</span>.
+            </>
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
 
 function MethodPicker({
   value,
