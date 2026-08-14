@@ -17,6 +17,7 @@ export function History() {
   const [method, setMethod] = useState<string | null>(null)
   const [bagId, setBagId] = useState<string | null>(null)
   const [icedOnly, setIcedOnly] = useState(false)
+  const [sort, setSort] = useState<'recent' | 'rating'>('recent')
   const [showFilters, setShowFilters] = useState(false)
 
   const filtered = useMemo(() => {
@@ -28,19 +29,38 @@ export function History() {
     )
   }, [brews, method, bagId, icedOnly])
 
-  const days = useMemo(() => groupByDay(filtered), [filtered])
+  // Unrated brews sink to the bottom rather than sorting as zero: not having
+  // judged a cup is not the same as having thought it poor. Ties break on
+  // recency, so the newest of several tens comes first.
+  const ordered = useMemo(() => {
+    if (sort === 'recent') return filtered
+    return [...filtered].sort((a, b) => {
+      const ratingA = a.rating ?? -1
+      const ratingB = b.rating ?? -1
+      if (ratingA !== ratingB) return ratingB - ratingA
+      return Date.parse(b.brewed_at) - Date.parse(a.brewed_at)
+    })
+  }, [filtered, sort])
+
+  const days = useMemo(() => groupByDay(ordered), [ordered])
   const filtering = method !== null || bagId !== null || icedOnly
 
   return (
     <Screen
       title="History"
-      subtitle={brews ? `${filtered.length} brew${filtered.length === 1 ? '' : 's'}` : undefined}
+      subtitle={
+        brews
+          ? `${filtered.length} brew${filtered.length === 1 ? '' : 's'}${
+              sort === 'rating' ? ' · highest rated' : ''
+            }`
+          : undefined
+      }
       action={
         <button
           type="button"
           aria-label="Filter"
           onClick={() => setShowFilters((v) => !v)}
-          className={`block p-2 ${filtering ? 'text-accent' : 'text-muted'}`}
+          className={`block p-2 ${filtering || sort !== 'recent' ? 'text-accent' : 'text-muted'}`}
         >
           <IconFilter className="h-5 w-5" />
         </button>
@@ -48,6 +68,18 @@ export function History() {
     >
       {showFilters && (
         <div className="mb-7 space-y-4 border-b border-hairline pb-6">
+          <div>
+            <Label>Sort by</Label>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Chip size="sm" selected={sort === 'recent'} onClick={() => setSort('recent')}>
+                Most recent
+              </Chip>
+              <Chip size="sm" selected={sort === 'rating'} onClick={() => setSort('rating')}>
+                Highest rated
+              </Chip>
+            </div>
+          </div>
+
           <div>
             <Label>Method</Label>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -85,7 +117,7 @@ export function History() {
             </div>
           )}
 
-          {filtering && (
+          {(filtering || sort !== 'recent') && (
             <button
               type="button"
               className="text-[0.8125rem] text-accent"
@@ -93,6 +125,7 @@ export function History() {
                 setMethod(null)
                 setBagId(null)
                 setIcedOnly(false)
+                setSort('recent')
               }}
             >
               Clear filters
@@ -122,16 +155,18 @@ export function History() {
         />
       )}
 
-      {days.map(([heading, rows]) => (
-        <section key={heading} className="mb-7">
-          <div className="mb-1 border-b border-hairline pb-2">
-            <Label>{heading}</Label>
-          </div>
-          {rows.map((brew) => (
-            <BrewRow key={brew.id} brew={brew} />
+      {sort === 'rating'
+        ? ordered.map((brew) => <BrewRow key={brew.id} brew={brew} showDate />)
+        : days.map(([heading, rows]) => (
+            <section key={heading} className="mb-7">
+              <div className="mb-1 border-b border-hairline pb-2">
+                <Label>{heading}</Label>
+              </div>
+              {rows.map((brew) => (
+                <BrewRow key={brew.id} brew={brew} />
+              ))}
+            </section>
           ))}
-        </section>
-      ))}
     </Screen>
   )
 }

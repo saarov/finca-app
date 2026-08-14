@@ -3,15 +3,24 @@ import { RatingDial } from './RatingDial'
 
 import { IconChevron } from './Icons'
 import { methodLabel } from '../lib/methods'
-import { formatElapsed, formatRatio, formatTimeOfDay } from '../lib/format'
+import { formatDate, formatElapsed, formatRatio, formatTimeOfDay } from '../lib/format'
 import type { BrewWithBag } from '../lib/types'
 
 /** One line in the History feed or a bag's brew list. */
-export function BrewRow({ brew, showBag = true }: { brew: BrewWithBag; showBag?: boolean }) {
+export function BrewRow({
+  brew,
+  showBag = true,
+  showDate = false,
+}: {
+  brew: BrewWithBag
+  showBag?: boolean
+  /** For lists not grouped by day, where the heading no longer says when. */
+  showDate?: boolean
+}) {
   const subtitle = [
     showBag ? (brew.bag?.name ?? 'No bag') : null,
     brew.grind_setting ? `Grind ${brew.grind_setting}` : null,
-    formatTimeOfDay(brew.brewed_at),
+    showDate ? formatDate(brew.brewed_at) : formatTimeOfDay(brew.brewed_at),
   ]
     .filter(Boolean)
     .join(' · ')
