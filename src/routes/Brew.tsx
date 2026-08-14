@@ -13,8 +13,17 @@ import {
   TextInput,
 } from '../components/ui'
 import { IconSettings } from '../components/Icons'
+import { StagePlan } from '../components/StagePlan'
 import { useBrewSession } from '../lib/brewSession'
-import { METHOD_LIST, METHODS, stageAt, stageWaterG, targetWaterG, type Stage } from '../lib/methods'
+import {
+  METHOD_LIST,
+  METHODS,
+  rescaleStages,
+  stageAt,
+  stageWaterG,
+  targetWaterG,
+  type Stage,
+} from '../lib/methods'
 import { cueStage, cueTarget, primeAudio } from '../lib/cue'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
@@ -28,9 +37,9 @@ export function Brew() {
   const totalWater = targetWaterG(setup.doseG, setup.ratio)
 
   const staged = setup.useStages && setup.stages.length > 0
-  // The target can be switched off for a staged pour, in which case there is
-  // nothing to overrun and the timer simply counts.
-  const targetS = setup.useTarget ? setup.targetS : null
+  // A staged plan divides the target time, so staging implies a target. The
+  // switch to run without one is only offered when stages are off.
+  const targetS = staged || setup.useTarget ? setup.targetS : null
   const overTarget = timer.started && targetS !== null && elapsedS >= targetS
   const { current: stage, currentIndex, next: nextStage } = stageAt(
     staged ? setup.stages : [],
@@ -82,18 +91,6 @@ export function Brew() {
           )}
         </TimerFace>
 
-        {def.stages.length > 0 && (
-          <Stages
-            enabled={setup.useStages}
-            stages={setup.stages}
-            totalWater={totalWater}
-            currentIndex={staged ? currentIndex : -1}
-            started={timer.started}
-            onToggle={() => patchSetup({ useStages: !setup.useStages })}
-            onChange={(stages) => patchSetup({ stages })}
-          />
-        )}
-
         <Controls
           timer={timer}
           onStart={() => {
@@ -103,13 +100,30 @@ export function Brew() {
           onFinish={() => setFinishing(true)}
         />
 
+        {/* Mid-brew the plan is read-only, with a marker tracking the run.
+            It sits under the controls rather than above them so Pause and
+            Stop stay within thumb reach; the current stage and its weight
+            are already directly under the timer. */}
+        {staged && timer.started && (
+          <section className="mt-8">
+            <StagePlan
+              stages={setup.stages}
+              targetS={setup.targetS}
+              totalWaterG={totalWater}
+              onChange={(stages) => patchSetup({ stages })}
+              disabled
+              elapsedS={elapsedS}
+            />
+          </section>
+        )}
+
         {/* Editable at every point in the brew — an explicit requirement. */}
         <section className="mt-8">
           <div className="flex items-center justify-between gap-3">
             <Label>Target time</Label>
-            {/* Only a staged pour can go without one; a shot is defined by its
-                time, and the other methods are timed all the way through. */}
-            {staged && (
+            {/* Without stages a pour-over can run untimed. With them the bar
+                divides the target, so there has to be one. */}
+            {def.timeFormat === 'clock' && !staged && (
               <Switch
                 checked={setup.useTarget}
                 disabled={timer.started}
@@ -120,14 +134,20 @@ export function Brew() {
           </div>
 
           <div className="mt-2">
-            {!setup.useTarget ? (
+            {targetS === null ? (
               <p className="text-[0.8125rem] leading-relaxed text-faint">
-                No target. The timer counts up and the stages below are the guide.
+                No target. The timer simply counts up.
               </p>
             ) : def.timeFormat === 'clock' ? (
               <DurationStepper
                 value={setup.targetS}
-                onChange={(targetS) => patchSetup({ targetS })}
+                onChange={(next) =>
+                  patchSetup({
+                    targetS: next,
+                    // The stages divide the target, so they travel with it.
+                    stages: staged ? rescaleStages(setup.stages, setup.targetS, next) : setup.stages,
+                  })
+                }
                 step={15}
                 min={15}
                 max={3600}
@@ -145,6 +165,33 @@ export function Brew() {
             )}
           </div>
         </section>
+
+        {def.stages.length > 0 && !timer.started && (
+          <section className="mt-8">
+            <div className="mb-4 flex items-center justify-between gap-3 border-b border-hairline pb-2">
+              <Label>Stages</Label>
+              <Switch
+                checked={setup.useStages}
+                label="Staged pours"
+                onChange={(useStages) => patchSetup({ useStages })}
+              />
+            </div>
+
+            {staged ? (
+              <StagePlan
+                stages={setup.stages}
+                targetS={setup.targetS}
+                totalWaterG={totalWater}
+                onChange={(stages) => patchSetup({ stages })}
+              />
+            ) : (
+              <p className="text-[0.8125rem] leading-relaxed text-faint">
+                Just a target time. Turn stages on to split it into a bloom and pours, each with a
+                weight to hit.
+              </p>
+            )}
+          </section>
+        )}
 
         <Recipe
           doseG={setup.doseG}
@@ -492,162 +539,6 @@ function Recipe({
           />
         </Field>
       </div>
-    </section>
-  )
-}
-
-/* -------------------------------------------------------------------------- */
-
-/**
- * The staged-pour plan, sitting directly under the timer: every stage with the
- * cumulative weight it pours to, so the whole recipe is readable at a glance
- * mid-brew without watching a clock.
- */
-function Stages({
-  enabled,
-  stages,
-  totalWater,
-  currentIndex,
-  started,
-  onToggle,
-  onChange,
-}: {
-  enabled: boolean
-  stages: Stage[]
-  totalWater: number
-  currentIndex: number
-  started: boolean
-  onToggle: () => void
-  onChange: (stages: Stage[]) => void
-}) {
-  const [editing, setEditing] = useState(false)
-
-  const patch = (index: number, patchStage: Partial<Stage>) => {
-    onChange(stages.map((s, i) => (i === index ? { ...s, ...patchStage } : s)))
-  }
-
-  return (
-    <section className="mt-7">
-      <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-hairline pb-2">
-        <Label>Stages</Label>
-        <div className="flex items-center gap-4">
-          {enabled && !started && (
-            <button
-              type="button"
-              className="text-[0.8125rem] text-accent"
-              onClick={() => setEditing((v) => !v)}
-            >
-              {editing ? 'Done' : 'Edit'}
-            </button>
-          )}
-          <Switch
-            checked={enabled}
-            disabled={started}
-            label="Staged pours"
-            onChange={() => {
-              onToggle()
-              setEditing(false)
-            }}
-          />
-        </div>
-      </div>
-
-      {!enabled ? (
-        <p className="pb-1 text-[0.8125rem] leading-relaxed text-faint">
-          Just a target time. Turn stages on for a staged pour with a weight for each step.
-        </p>
-      ) : (
-        <ol>
-          {stages.map((stage, index) => {
-            const water = stageWaterG(stage, totalWater)
-            const isCurrent = started && index === currentIndex
-            const isPast = started && index < currentIndex
-
-            return (
-              <li
-                key={stage.id}
-                className={`border-b border-hairline py-2.5 last:border-b-0 ${
-                  isPast ? 'opacity-40' : ''
-                }`}
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="flex min-w-0 items-baseline gap-2.5">
-                    <span
-                      className={`tnum w-9 shrink-0 text-[0.8125rem] ${
-                        isCurrent ? 'text-accent' : 'text-faint'
-                      }`}
-                    >
-                      {stage.atS === null ? '—' : formatClock(stage.atS)}
-                    </span>
-                    <span
-                      className={`truncate text-[0.9375rem] ${
-                        isCurrent ? 'text-accent' : 'text-ink'
-                      }`}
-                    >
-                      {stage.label}
-                    </span>
-                  </span>
-                  <span
-                    className={`tnum shrink-0 text-[0.9375rem] ${
-                      isCurrent ? 'text-accent' : 'text-muted'
-                    }`}
-                  >
-                    {water !== null ? `${water} g` : '—'}
-                  </span>
-                </div>
-
-                {editing && (
-                  <div className="mt-3 space-y-2.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-[0.8125rem] text-muted">Start at a set time</span>
-                      <Switch
-                        checked={stage.atS !== null}
-                        label={`Time ${stage.label}`}
-                        onChange={(timed) =>
-                          patch(index, {
-                            // Coming back on, land after the previous stage
-                            // rather than at zero.
-                            atS: timed ? (stages[index - 1]?.atS ?? 0) + 45 : null,
-                          })
-                        }
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {stage.atS !== null && (
-                        <Stepper
-                          value={stage.atS}
-                          onChange={(atS) => patch(index, { atS: Math.max(0, Math.round(atS)) })}
-                          step={5}
-                          min={0}
-                          max={3600}
-                          decimals={0}
-                          suffix="s"
-                        />
-                      )}
-                      {stage.waterPct !== null && (
-                        <Stepper
-                          value={water ?? 0}
-                          onChange={(grams) =>
-                            patch(index, {
-                              waterPct: totalWater > 0 ? Math.min(1, grams / totalWater) : 0,
-                            })
-                          }
-                          step={5}
-                          min={0}
-                          max={Math.round(totalWater)}
-                          decimals={0}
-                          suffix="g"
-                        />
-                      )}
-                    </div>
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-      )}
     </section>
   )
 }

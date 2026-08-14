@@ -117,8 +117,9 @@ export const METHODS: Record<MethodId, MethodDef> = {
       },
       { id: 'pour1', label: 'First pour', atS: 45, waterPct: 0.6, hint: 'Steady spiral' },
       { id: 'pour2', label: 'Second pour', atS: 90, waterPct: 1, hint: 'Finish to full weight' },
-      // No drawdown stage: the target time already says when the brew should
-      // be finished, and that is all a drawdown marker was ever telling you.
+      // Drawdown pours nothing; it is the tail of the bar between the last
+      // pour and the target time.
+      { id: 'drawdown', label: 'Drawdown', atS: 135, waterPct: null, hint: 'Let the bed drain' },
     ],
   },
   aeropress: {
@@ -191,6 +192,35 @@ export function targetWaterG(doseG: number, ratio: number): number {
 export function stageWaterG(stage: Stage, totalWaterG: number): number | null {
   if (stage.waterPct === null) return null
   return Math.round(stage.waterPct * totalWaterG)
+}
+
+/** Minimum a stage may be squeezed to when the bar is dragged or rescaled. */
+export const MIN_STAGE_S = 5
+
+/**
+ * Stretches or squashes a staged plan onto a new target time, keeping each
+ * stage's share of the whole.
+ *
+ * The target is set first and the stages divide it, so changing the target has
+ * to carry the split with it — otherwise a shorter target would leave stages
+ * hanging off the end of the bar.
+ */
+export function rescaleStages(stages: Stage[], fromTargetS: number, toTargetS: number): Stage[] {
+  if (fromTargetS <= 0 || toTargetS <= 0 || stages.length === 0) return stages
+
+  const factor = toTargetS / fromTargetS
+  let previous = -Infinity
+
+  return stages.map((stage, i) => {
+    if (stage.atS === null) return stage
+    const scaled = Math.round(stage.atS * factor)
+    // Keep the order strict even when rounding collapses two boundaries, and
+    // leave room for every stage still to come.
+    const ceiling = toTargetS - MIN_STAGE_S * (stages.length - i)
+    const atS = Math.max(i === 0 ? 0 : previous + MIN_STAGE_S, Math.min(scaled, ceiling))
+    previous = atS
+    return { ...stage, atS }
+  })
 }
 
 /**
