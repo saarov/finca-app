@@ -100,7 +100,7 @@ export function BrewFinish({
         water_temp_c: tempC,
         grind_setting: grind.trim() || null,
         grinder: null,
-        target_time_s: setup.targetS,
+        target_time_s: setup.useTarget ? setup.targetS : null,
         actual_time_s: elapsedS,
         // Empty unless the brew was actually run staged, so the saved row is
         // an honest record of how it was made — and so repeating it comes
@@ -126,7 +126,7 @@ export function BrewFinish({
     }
   }
 
-  const overrun = elapsedS - setup.targetS
+  const overrun = setup.useTarget ? elapsedS - setup.targetS : null
 
   return (
     <Sheet
@@ -211,19 +211,10 @@ export function BrewFinish({
         </Field>
 
         <div>
-          <Label>Overall</Label>
-          <div className="mt-2.5 flex items-center gap-4">
-            <Rating value={rating} onChange={setRating} />
-            {rating !== null && (
-              <button
-                type="button"
-                onClick={() => setRating(null)}
-                className="text-[0.8125rem] text-faint"
-              >
-                Clear
-              </button>
-            )}
+          <div className="mb-3 border-b border-hairline pb-2">
+            <Label>Overall</Label>
           </div>
+          <Rating value={rating} onChange={setRating} size="lg" />
         </div>
 
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -243,7 +234,7 @@ function Summary({
 }: {
   method: string
   elapsed: string
-  overrun: number
+  overrun: number | null
   doseG: number
   yieldG: number
 }) {
@@ -258,7 +249,7 @@ function Summary({
       <div className="tnum mt-2 text-sm text-muted">
         {round(doseG, 1)} g in
         {ratio && ` · 1:${round(ratio, 1)}`}
-        {Math.abs(overrun) >= 0.1 && (
+        {overrun !== null && Math.abs(overrun) >= 0.1 && (
           <span className={overrun > 0 ? 'text-overrun' : ''}>
             {' '}
             · {overrun > 0 ? '+' : '−'}

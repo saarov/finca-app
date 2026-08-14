@@ -84,7 +84,7 @@ export function BrewDetail() {
         </div>
         {brew.rating !== null && (
           <div className="mt-4 flex justify-center">
-            <Rating value={brew.rating} />
+            <Rating value={brew.rating} size="md" />
           </div>
         )}
       </section>
@@ -130,8 +130,8 @@ export function BrewDetail() {
                   className="flex items-baseline justify-between gap-3 border-b border-hairline py-2.5 last:border-b-0"
                 >
                   <span className="flex items-baseline gap-2.5">
-                    <span className="tnum text-[0.8125rem] text-faint">
-                      {formatClock(stage.atS)}
+                    <span className="tnum w-9 text-[0.8125rem] text-faint">
+                      {stage.atS === null ? '—' : formatClock(stage.atS)}
                     </span>
                     <span className="text-[0.9375rem]">{stage.label}</span>
                   </span>

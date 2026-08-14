@@ -17,6 +17,14 @@ export interface BrewSetup {
   doseG: number
   ratio: number
   targetS: number
+  /**
+   * Whether the target time applies at all. Kept separate from `targetS` so
+   * switching it off and back on restores the time rather than losing it.
+   *
+   * A staged pour is often aimed at roughly a time rather than exactly one,
+   * and an overrun counter against a number you were never chasing is noise.
+   */
+  useTarget: boolean
   /** Null until entered — see MethodDef.suggestedTempC. */
   tempC: number | null
   grind: string
@@ -40,6 +48,7 @@ export function setupForMethod(method: MethodId): BrewSetup {
     doseG: def.defaultDoseG,
     ratio: def.defaultRatio,
     targetS: def.defaultTargetS,
+    useTarget: true,
     tempC: null,
     grind: '',
     useStages: false,
@@ -126,6 +135,7 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         doseG,
         ratio: brew.yield_g && doseG ? brew.yield_g / doseG : base.ratio,
         targetS: brew.target_time_s ?? base.targetS,
+        useTarget: brew.target_time_s !== null,
         tempC: brew.water_temp_c,
         grind: brew.grind_setting ?? '',
         useStages: hadStages,
@@ -143,6 +153,8 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
       ...setupForMethod(prev.method),
       grind: prev.grind,
       useStages: prev.useStages,
+      useTarget: prev.useTarget,
+      targetS: prev.targetS,
       stages: prev.stages,
     }))
     timer.reset()

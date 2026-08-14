@@ -409,42 +409,70 @@ export function Chip({
 /* Rating                                                                      */
 /* -------------------------------------------------------------------------- */
 
-/** Five filled/hollow dots. Quieter than stars, and no emoji. */
+const RATING_WORDS = ['Poor', 'Fair', 'Good', 'Very good', 'Excellent']
+
+/**
+ * A five-segment meter. Reads as a level rather than a score, fills
+ * left to right, and gives each step a word so the number means something.
+ *
+ * Read-only at `sm` for list rows; the interactive form is a full-width row
+ * of tall segments, which is a far easier target than a row of small dots.
+ */
 export function Rating({
   value,
   onChange,
-  size = 'md',
+  size = 'sm',
 }: {
   value: number | null
-  onChange?: (value: number) => void
-  size?: 'sm' | 'md'
+  /** Tapping the current value again clears it. */
+  onChange?: (value: number | null) => void
+  size?: 'sm' | 'md' | 'lg'
 }) {
-  const dot = size === 'sm' ? 'h-[7px] w-[7px]' : 'h-3.5 w-3.5'
-  const gap = size === 'sm' ? 'gap-1' : 'gap-2.5'
+  const segment =
+    size === 'lg' ? 'h-10 flex-1 rounded-sm' : size === 'md' ? 'h-2 w-5 rounded-xs' : 'h-1.5 w-3.5 rounded-xs'
+
+  const bars = [1, 2, 3, 4, 5].map((n) => {
+    const filled = value !== null && n <= value
+    const tone = filled ? 'border-accent bg-accent' : 'border-hairline bg-raised'
+    const className = `${segment} border transition-colors ${tone}`
+
+    return onChange ? (
+      <button
+        key={n}
+        type="button"
+        aria-label={`${n} out of 5, ${RATING_WORDS[n - 1]}`}
+        aria-pressed={filled}
+        onClick={() => onChange(value === n ? null : n)}
+        className={className}
+      />
+    ) : (
+      <span key={n} className={className} />
+    )
+  })
+
+  if (size !== 'lg') {
+    return (
+      <span className="inline-flex items-center gap-[3px]" aria-label={ratingLabel(value)}>
+        {bars}
+      </span>
+    )
+  }
 
   return (
-    <div className={`flex items-center ${gap}`} role={onChange ? 'group' : undefined}>
-      {[1, 2, 3, 4, 5].map((n) => {
-        const filled = value !== null && n <= value
-        const className = `${dot} rounded-full border transition-colors ${
-          filled ? 'border-accent bg-accent' : 'border-hairline bg-transparent'
-        }`
-        return onChange ? (
-          <button
-            key={n}
-            type="button"
-            aria-label={`${n} out of 5`}
-            onClick={() => onChange(n)}
-            className={`${size === 'sm' ? 'p-0' : '-m-1.5 p-1.5'}`}
-          >
-            <span className={`block ${className}`} />
-          </button>
-        ) : (
-          <span key={n} className={className} />
-        )
-      })}
+    <div>
+      <div className="flex items-center gap-1.5">{bars}</div>
+      <div
+        className={`mt-2.5 text-[0.8125rem] ${value === null ? 'text-faint' : 'text-accent'}`}
+        aria-live="polite"
+      >
+        {ratingLabel(value)}
+      </div>
     </div>
   )
+}
+
+function ratingLabel(value: number | null): string {
+  return value === null ? 'Not rated' : `${RATING_WORDS[value - 1]}`
 }
 
 /* -------------------------------------------------------------------------- */

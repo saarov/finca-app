@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Field, TextInput } from './ui'
 import { PhotoInput } from './PhotoInput'
 import { PROCESSES, ROAST_LEVELS } from '../lib/tastingNotes'
@@ -90,61 +89,6 @@ export async function persistBagDraft(draft: BagDraft, existing?: Bag): Promise<
   return saved
 }
 
-/**
- * Roast level: three presets plus free text.
- *
- * Whether the custom field is showing cannot be derived from the value alone —
- * choosing "Custom" leaves it empty until something is typed, which is
- * indistinguishable from "Not set" — so that choice is held in local state.
- */
-function RoastLevelField({
-  value,
-  onChange,
-}: {
-  value: string
-  onChange: (value: string) => void
-}) {
-  const isPreset = (ROAST_LEVELS as readonly string[]).includes(value)
-  const [custom, setCustom] = useState(value !== '' && !isPreset)
-
-  return (
-    <Field label="Roast level">
-      <select
-        value={custom ? 'custom' : isPreset ? value : ''}
-        onChange={(e) => {
-          if (e.target.value === 'custom') {
-            setCustom(true)
-            onChange('')
-          } else {
-            setCustom(false)
-            onChange(e.target.value)
-          }
-        }}
-        className="w-full rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink"
-      >
-        <option value="">Not set</option>
-        {ROAST_LEVELS.map((level) => (
-          <option key={level} value={level}>
-            {level}
-          </option>
-        ))}
-        <option value="custom">Custom</option>
-      </select>
-
-      {custom && (
-        <div className="mt-2">
-          <TextInput
-            autoFocus
-            value={value}
-            placeholder="Medium-light, Omni, Filter roast"
-            onChange={(e) => onChange(e.target.value)}
-          />
-        </div>
-      )}
-    </Field>
-  )
-}
-
 export function BagFields({
   draft,
   onChange,
@@ -214,10 +158,22 @@ export function BagFields({
         </Field>
       </div>
 
-      <RoastLevelField
-        value={draft.roast_level}
-        onChange={(roast_level) => onChange({ roast_level })}
-      />
+      {/* Three fixed levels, no free text: keeping the vocabulary closed is
+          what will let beans be sorted and compared by roast later. */}
+      <Field label="Roast level">
+        <select
+          value={draft.roast_level}
+          onChange={(e) => onChange({ roast_level: e.target.value })}
+          className="w-full rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink"
+        >
+          <option value="">Not set</option>
+          {ROAST_LEVELS.map((level) => (
+            <option key={level} value={level}>
+              {level}
+            </option>
+          ))}
+        </select>
+      </Field>
 
 
       {!compact && (

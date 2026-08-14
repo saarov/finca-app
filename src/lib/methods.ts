@@ -12,8 +12,15 @@ export type MethodId = (typeof METHOD_IDS)[number]
 export interface Stage {
   id: string
   label: string
-  /** Seconds from the start of the brew at which this stage begins. */
-  atS: number
+  /**
+   * Seconds from the start of the brew at which this stage begins, or null
+   * for an untimed stage.
+   *
+   * An untimed stage never triggers and never dims — it stands in the list
+   * purely as a weight to pour to. That is the honest model for a pour you
+   * judge on the scale rather than the clock.
+   */
+  atS: number | null
   /**
    * Cumulative water target at the end of this stage, as a fraction of the
    * brew's total water. `null` means the stage involves no pouring.
@@ -110,7 +117,8 @@ export const METHODS: Record<MethodId, MethodDef> = {
       },
       { id: 'pour1', label: 'First pour', atS: 45, waterPct: 0.6, hint: 'Steady spiral' },
       { id: 'pour2', label: 'Second pour', atS: 90, waterPct: 1, hint: 'Finish to full weight' },
-      { id: 'drawdown', label: 'Drawdown', atS: 135, waterPct: null, hint: 'Let the bed drain' },
+      // No drawdown stage: the target time already says when the brew should
+      // be finished, and that is all a drawdown marker was ever telling you.
     ],
   },
   aeropress: {
@@ -185,20 +193,31 @@ export function stageWaterG(stage: Stage, totalWaterG: number): number | null {
   return Math.round(stage.waterPct * totalWaterG)
 }
 
-/** The stage in effect at `elapsedS`, plus the one after it. */
+/**
+ * The timed stage in effect at `elapsedS`, plus the next timed one.
+ *
+ * Untimed stages are skipped rather than filtered out, so the returned index
+ * still points into the caller's array and can be used to highlight a row.
+ * The scan runs the whole array instead of stopping at the first future
+ * stage, which also makes it correct for a list edited out of order.
+ */
 export function stageAt(
   stages: Stage[],
   elapsedS: number,
 ): { current: Stage | null; currentIndex: number; next: Stage | null } {
-  if (stages.length === 0) return { current: null, currentIndex: -1, next: null }
   let index = -1
   for (let i = 0; i < stages.length; i++) {
-    if (elapsedS >= stages[i].atS) index = i
-    else break
+    const at = stages[i].atS
+    if (at !== null && elapsedS >= at) index = i
   }
-  return {
-    current: index >= 0 ? stages[index] : null,
-    currentIndex: index,
-    next: stages[index + 1] ?? null,
+
+  let next: Stage | null = null
+  for (let i = index + 1; i < stages.length; i++) {
+    if (stages[i].atS !== null) {
+      next = stages[i]
+      break
+    }
   }
+
+  return { current: index >= 0 ? stages[index] : null, currentIndex: index, next }
 }
