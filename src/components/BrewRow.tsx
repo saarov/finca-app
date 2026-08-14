@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { Rating } from './ui'
+import { RatingDial } from './RatingDial'
+
 import { IconChevron } from './Icons'
 import { methodLabel } from '../lib/methods'
 import { formatElapsed, formatRatio, formatTimeOfDay } from '../lib/format'
@@ -39,7 +40,7 @@ export function BrewRow({ brew, showBag = true }: { brew: BrewWithBag; showBag?:
       </div>
 
       <div className="flex shrink-0 items-center gap-2.5">
-        {brew.rating !== null && <Rating value={brew.rating} size="sm" />}
+        {brew.rating !== null && <RatingDial value={brew.rating} size="sm" />}
         <IconChevron className="h-4 w-4 text-faint" />
       </div>
     </Link>

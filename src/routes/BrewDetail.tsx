@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { Button, Chip, ErrorNote, Label, Loading, Rating, Row, SectionHeading } from '../components/ui'
+import { RatingDial } from '../components/RatingDial'
+import { Button, Chip, ErrorNote, Label, Loading, Row, SectionHeading } from '../components/ui'
 import { deleteBrew, getBrew } from '../lib/db'
 import { signedPhotoUrl } from '../lib/storage'
 import { useAsync } from '../lib/useAsync'
@@ -101,7 +102,7 @@ export function BrewDetail() {
         </div>
         {brew.rating !== null && (
           <div className="mt-4 flex justify-center">
-            <Rating value={brew.rating} size="md" />
+            <RatingDial value={brew.rating} />
           </div>
         )}
       </section>

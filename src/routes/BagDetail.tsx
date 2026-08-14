@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { Button, EmptyState, ErrorNote, Label, Loading, Rating, Row, SectionHeading } from '../components/ui'
+import { RatingDial } from '../components/RatingDial'
+import { Button, EmptyState, ErrorNote, Label, Loading, Row, SectionHeading } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
 import { IconBeans } from '../components/Icons'
 import { deleteBag, getBag, listBrewsForBag } from '../lib/db'
@@ -129,7 +130,7 @@ export function BagDetail() {
           <div className="rounded-sm border border-accent/35 bg-accent-soft/45 p-4">
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-display text-lg tracking-tight">{methodLabel(best.method)}</span>
-              <Rating value={best.rating} size="sm" />
+              <RatingDial value={best.rating} size="sm" />
             </div>
             <div className="tnum mt-2 text-[0.9375rem] text-muted">
               {round(best.dose_g ?? 0, 1)} g · {formatRatio(best.dose_g ?? 0, best.yield_g ?? 0)} ·{' '}

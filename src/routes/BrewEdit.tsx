@@ -9,12 +9,12 @@ import {
   Label,
   Loading,
   OptionalStepper,
-  Rating,
   Spinner,
   Stepper,
   TextInput,
 } from '../components/ui'
 import { PhotoInput } from '../components/PhotoInput'
+import { RatingField } from '../components/RatingDial'
 import { IconBeans } from '../components/Icons'
 import { getBrew, listBags, updateBrew } from '../lib/db'
 import { deleteBagPhoto, signedPhotoUrl, uploadBrewPhoto } from '../lib/storage'
@@ -273,12 +273,7 @@ export function BrewEdit() {
           />
         </Field>
 
-        <div>
-          <div className="mb-3 border-b border-hairline pb-2">
-            <Label>Overall</Label>
-          </div>
-          <Rating value={rating} onChange={setRating} size="lg" />
-        </div>
+        <RatingField value={rating} onChange={setRating} />
 
         <div>
           <div className="mb-3 border-b border-hairline pb-2">
