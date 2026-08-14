@@ -15,6 +15,7 @@ import {
 } from '../components/ui'
 import { PhotoInput } from '../components/PhotoInput'
 import { RatingField } from '../components/RatingDial'
+import { GRIND_ADVICE, type GrindAdvice } from '../lib/grindAdvice'
 import { IconBeans } from '../components/Icons'
 import { getBrew, listBags, updateBrew } from '../lib/db'
 import { deleteBagPhoto, signedPhotoUrl, uploadBrewPhoto } from '../lib/storage'
@@ -45,6 +46,7 @@ export function BrewEdit() {
   const [yieldG, setYieldG] = useState<number | null>(null)
   const [tempC, setTempC] = useState<number | null>(null)
   const [grind, setGrind] = useState('')
+  const [advice, setAdvice] = useState<GrindAdvice | null>(null)
   const [bagId, setBagId] = useState<string | null>(null)
   const [notes, setNotes] = useState<string[]>([])
   const [freeNotes, setFreeNotes] = useState('')
@@ -67,6 +69,7 @@ export function BrewEdit() {
         setYieldG(row.yield_g)
         setTempC(row.water_temp_c)
         setGrind(row.grind_setting ?? '')
+        setAdvice((row.grind_advice as GrindAdvice | null) ?? null)
         setBagId(row.bag_id)
         setNotes(row.tasting_notes)
         setFreeNotes(row.notes ?? '')
@@ -100,6 +103,7 @@ export function BrewEdit() {
         yield_g: yieldG,
         water_temp_c: tempC,
         grind_setting: grind.trim() || null,
+        grind_advice: advice,
         rating,
         tasting_notes: notes,
         notes: freeNotes.trim() || null,
@@ -185,6 +189,22 @@ export function BrewEdit() {
               onChange={(e) => setGrind(e.target.value)}
             />
           </Field>
+        </div>
+
+        <div>
+          <span className="label">Next time</span>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {GRIND_ADVICE.map((option) => (
+              <Chip
+                key={option.id}
+                size="sm"
+                selected={advice === option.id}
+                onClick={() => setAdvice(advice === option.id ? null : option.id)}
+              >
+                {option.label}
+              </Chip>
+            ))}
+          </div>
         </div>
 
         <div>

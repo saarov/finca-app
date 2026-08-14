@@ -33,9 +33,22 @@ export async function getBag(id: string): Promise<Bag> {
   return unwrap(await supabase.from('bags').select('*').eq('id', id).single())
 }
 
-export async function createBag(input: BagInput): Promise<Bag> {
+export async function createBag(input: BagInput & { id?: string }): Promise<Bag> {
   const user_id = await requireUserId()
   return unwrap(await supabase.from('bags').insert({ ...input, user_id }).select('*').single())
+}
+
+/**
+ * Replay path for a queued row: inserts under a client-generated id and does
+ * nothing if that id is already there, so a retry cannot duplicate a bag that
+ * in fact reached the server the first time.
+ */
+export async function upsertBagIgnoringDuplicate(input: BagInput & { id: string }): Promise<void> {
+  const user_id = await requireUserId()
+  const { error } = await supabase
+    .from('bags')
+    .upsert({ ...input, user_id }, { onConflict: 'id', ignoreDuplicates: true })
+  if (error) throw new Error(error.message)
 }
 
 export async function updateBag(id: string, patch: Partial<BagInput>): Promise<Bag> {
@@ -75,9 +88,18 @@ export async function getBrew(id: string): Promise<BrewWithBag> {
   ) as unknown as BrewWithBag
 }
 
-export async function createBrew(input: BrewInput): Promise<Brew> {
+export async function createBrew(input: BrewInput & { id?: string }): Promise<Brew> {
   const user_id = await requireUserId()
   return unwrap(await supabase.from('brews').insert({ ...input, user_id }).select('*').single())
+}
+
+/** See upsertBagIgnoringDuplicate — same idempotent replay, for brews. */
+export async function upsertBrewIgnoringDuplicate(input: BrewInput & { id: string }): Promise<void> {
+  const user_id = await requireUserId()
+  const { error } = await supabase
+    .from('brews')
+    .upsert({ ...input, user_id }, { onConflict: 'id', ignoreDuplicates: true })
+  if (error) throw new Error(error.message)
 }
 
 /**
@@ -87,17 +109,23 @@ export async function createBrew(input: BrewInput): Promise<Brew> {
  * nothing on a pour-over, so the most recent brew overall would usually be
  * the wrong thing to suggest.
  */
-export async function lastGrindForMethod(method: string): Promise<string | null> {
+export interface LastGrind {
+  setting: string
+  /** What that brew said to change next time, if anything. */
+  advice: 'finer' | 'perfect' | 'coarser' | null
+}
+
+export async function lastGrindForMethod(method: string): Promise<LastGrind | null> {
   const { data, error } = await supabase
     .from('brews')
-    .select('grind_setting')
+    .select('grind_setting, grind_advice')
     .eq('method', method)
     .not('grind_setting', 'is', null)
     .order('brewed_at', { ascending: false })
     .limit(1)
     .maybeSingle()
-  if (error) return null
-  return data?.grind_setting ?? null
+  if (error || !data?.grind_setting) return null
+  return { setting: data.grind_setting, advice: data.grind_advice ?? null }
 }
 
 export async function updateBrew(id: string, patch: Partial<BrewInput>): Promise<Brew> {

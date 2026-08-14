@@ -25,7 +25,10 @@ import {
 import { useBrewSession } from '../lib/brewSession'
 import { METHODS, iceSplit, targetWaterG } from '../lib/methods'
 import { NOTE_GROUPS } from '../lib/tastingNotes'
-import { createBrew, lastGrindForMethod, listBags } from '../lib/db'
+import { createBrew, lastGrindForMethod, listBags, type LastGrind } from '../lib/db'
+import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
+import { compressImage } from '../lib/storage'
+import { GRIND_ADVICE, adviceShort, type GrindAdvice } from '../lib/grindAdvice'
 import { formatElapsed, formatOffRoast, round } from '../lib/format'
 import type { Bag } from '../lib/types'
 
@@ -52,13 +55,16 @@ export function BrewFinish({
   const [tempC, setTempC] = useState<number | null>(setup.tempC)
   const [grind, setGrind] = useState(setup.grind)
   const [bags, setBags] = useState<Bag[] | null>(null)
-  const [lastGrind, setLastGrind] = useState<string | null>(null)
+  const [lastGrind, setLastGrind] = useState<LastGrind | null>(null)
   const [bagId, setBagId] = useState<string | null>(null)
   const [newBag, setNewBag] = useState<BagDraft | null>(null)
   const [notes, setNotes] = useState<string[]>([])
   const [freeNotes, setFreeNotes] = useState('')
   const [rating, setRating] = useState<number | null>(null)
   const [photo, setPhoto] = useState<File | null>(null)
+  const [advice, setAdvice] = useState<GrindAdvice | null>(null)
+  // Fixed for the life of the sheet so a queued brew and its queued bag agree.
+  const [newBagId] = useState(newBrewId)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -93,6 +99,45 @@ export function BrewFinish({
   const save = async () => {
     setSaving(true)
     setError(null)
+
+    // Generated here rather than by the database, so that a save which is
+    // queued and replayed later cannot land twice.
+    const brewId = newBrewId()
+    const row = {
+      id: brewId,
+      method: setup.method,
+      dose_g: setup.doseG,
+      yield_g: yieldG || null,
+      water_temp_c: tempC,
+      grind_setting: grind.trim() || null,
+      grind_advice: advice,
+      grinder: null,
+      target_time_s: setup.useTarget ? setup.targetS : null,
+      actual_time_s: elapsedS,
+      // Empty unless the brew was actually run staged, so the saved row is
+      // an honest record of how it was made — and so repeating it comes
+      // back in the same mode.
+      stages: setup.useStages ? setup.stages : [],
+      rating,
+      tasting_notes: notes,
+      notes: freeNotes.trim() || null,
+      photo_path: null as string | null,
+      is_iced: iced,
+      ice_pct: iced ? setup.icePct : null,
+      brewed_at: new Date().toISOString(),
+    }
+
+    const finish = () => {
+      setNotes([])
+      setFreeNotes('')
+      setRating(null)
+      setPhoto(null)
+      setAdvice(null)
+      setNewBag(null)
+      clear()
+      onSaved()
+    }
+
     try {
       let finalBagId = bagId
       if (newBag) {
@@ -101,40 +146,45 @@ export function BrewFinish({
       }
 
       const photo_path = photo ? await uploadBrewPhoto(photo) : null
-
-      await createBrew({
-        bag_id: finalBagId,
-        method: setup.method,
-        dose_g: setup.doseG,
-        yield_g: yieldG || null,
-        water_temp_c: tempC,
-        grind_setting: grind.trim() || null,
-        grinder: null,
-        target_time_s: setup.useTarget ? setup.targetS : null,
-        actual_time_s: elapsedS,
-        // Empty unless the brew was actually run staged, so the saved row is
-        // an honest record of how it was made — and so repeating it comes
-        // back in the same mode.
-        stages: setup.useStages ? setup.stages : [],
-        rating,
-        tasting_notes: notes,
-        notes: freeNotes.trim() || null,
-        photo_path,
-        is_iced: iced,
-        ice_pct: iced ? setup.icePct : null,
-        brewed_at: new Date().toISOString(),
-      })
-
-      // Reset the sheet's own state so the next brew starts clean.
-      setNotes([])
-      setFreeNotes('')
-      setRating(null)
-      setPhoto(null)
-      setNewBag(null)
-      clear()
-      onSaved()
+      await createBrew({ ...row, bag_id: finalBagId, photo_path })
+      finish()
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not save that brew.')
+      if (!isNetworkError(e)) {
+        setError(e instanceof Error ? e.message : 'Could not save that brew.')
+        setSaving(false)
+        return
+      }
+
+      // The connection failed, not the data. Hold it locally rather than
+      // making four minutes of work disappear.
+      try {
+        await enqueue({
+          id: brewId,
+          brew: { ...row, bag_id: newBag ? newBagId : bagId },
+          bag: newBag
+            ? {
+                id: newBagId,
+                name: newBag.name.trim(),
+                roaster: newBag.roaster.trim() || null,
+                region: newBag.region.trim() || null,
+                process: newBag.process.trim() || null,
+                variety: newBag.variety.trim() || null,
+                roast_level: newBag.roast_level.trim() || null,
+                roast_date: newBag.roast_date || null,
+                notes: newBag.notes.trim() || null,
+                photo_path: null,
+              }
+            : undefined,
+          // Compress now: the queue should hold what would have been sent,
+          // not a 4MB original waiting to be processed on some later run.
+          bagPhoto: newBag?.photoFile ? await compressImage(newBag.photoFile) : undefined,
+          brewPhoto: photo ? await compressImage(photo) : undefined,
+        })
+        finish()
+      } catch {
+        setError('No connection, and this device would not let the brew be held locally.')
+        setSaving(false)
+      }
     } finally {
       setSaving(false)
     }
@@ -162,6 +212,12 @@ export function BrewFinish({
           doseG={setup.doseG}
           yieldG={yieldG}
         />
+
+        {lastGrind?.advice && (
+          <p className="-mb-2 rounded-sm border border-accent/35 bg-accent-soft px-3 py-2 text-[0.8125rem] leading-relaxed text-accent">
+            Last time you noted: {adviceShort(lastGrind.advice)} from {lastGrind.setting}.
+          </p>
+        )}
 
         {iced && (
           <p className="-mb-2 rounded-sm border border-hairline bg-raised px-3 py-2 text-[0.8125rem] leading-relaxed text-muted">
@@ -195,13 +251,33 @@ export function BrewFinish({
           </Field>
         </div>
 
-        <Field label="Grind setting">
-          <TextInput
-            value={grind}
-            placeholder={lastGrind ? `Last grind: ${lastGrind}` : def.grindHint}
-            onChange={(e) => setGrind(e.target.value)}
-          />
-        </Field>
+        <div>
+          <Field label="Grind setting">
+            <TextInput
+              value={grind}
+              placeholder={lastGrind ? `Last grind: ${lastGrind.setting}` : def.grindHint}
+              onChange={(e) => setGrind(e.target.value)}
+            />
+          </Field>
+
+          {/* Optional, and left blank by default: most brews have nothing to
+              say here, and a forced choice would make the note meaningless. */}
+          <div className="mt-3">
+            <span className="label">Next time</span>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {GRIND_ADVICE.map((option) => (
+                <Chip
+                  key={option.id}
+                  size="sm"
+                  selected={advice === option.id}
+                  onClick={() => setAdvice(advice === option.id ? null : option.id)}
+                >
+                  {option.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        </div>
 
         <BagStep
           bags={bags}

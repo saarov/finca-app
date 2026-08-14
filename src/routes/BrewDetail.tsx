@@ -5,6 +5,7 @@ import { RatingDial } from '../components/RatingDial'
 import { Button, Chip, ErrorNote, Label, Loading, Row, SectionHeading } from '../components/ui'
 import { deleteBrew, getBrew } from '../lib/db'
 import { signedPhotoUrl } from '../lib/storage'
+import { adviceLabel } from '../lib/grindAdvice'
 import { useAsync } from '../lib/useAsync'
 import { useBrewSession } from '../lib/brewSession'
 import { METHODS, isMethodId, methodLabel, stageWaterG } from '../lib/methods'
@@ -140,6 +141,9 @@ export function BrewDetail() {
           value={brew.water_temp_c !== null ? `${round(brew.water_temp_c, 0)} °C` : '—'}
         />
         <Row label="Grind" value={brew.grind_setting || '—'} />
+        {brew.grind_advice && (
+          <Row label="Next time" value={adviceLabel(brew.grind_advice) ?? brew.grind_advice} />
+        )}
         <Row
           label="Target time"
           value={brew.target_time_s !== null ? formatClock(brew.target_time_s) : '—'}

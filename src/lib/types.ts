@@ -25,6 +25,8 @@ export interface Brew {
   yield_g: number | null
   water_temp_c: number | null
   grind_setting: string | null
+  /** A note left for the next brew: 'finer' | 'perfect' | 'coarser'. */
+  grind_advice: string | null
   grinder: string | null
   target_time_s: number | null
   actual_time_s: number | null

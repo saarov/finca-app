@@ -16,7 +16,8 @@ import { IconSettings } from '../components/Icons'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
 import { useBrewSession } from '../lib/brewSession'
-import { lastGrindForMethod } from '../lib/db'
+import { lastGrindForMethod, type LastGrind } from '../lib/db'
+import { adviceShort } from '../lib/grindAdvice'
 import { useAsync } from '../lib/useAsync'
 import { useStartDelay } from '../lib/theme'
 import {
@@ -442,6 +443,8 @@ function Controls({
   onStart: () => void
   onFinish: () => void
 }) {
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+
   if (leadIn.remaining !== null) {
     return (
       <div className="mt-7">
@@ -484,6 +487,28 @@ function Controls({
     )
   }
 
+  if (confirmingDiscard) {
+    return (
+      <div className="mt-7 rounded-sm border border-danger/35 p-3.5">
+        <p className="text-sm leading-relaxed text-muted">
+          Discard this brew? The timer and everything set up for it are lost.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <Button onClick={() => setConfirmingDiscard(false)}>Keep brewing</Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setConfirmingDiscard(false)
+              timer.reset()
+            }}
+          >
+            Discard
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mt-7 space-y-3">
       <Button variant="primary" full onClick={onFinish} className="py-3.5">
@@ -491,7 +516,7 @@ function Controls({
       </Button>
       <div className="grid grid-cols-2 gap-3">
         <Button onClick={timer.resume}>Resume</Button>
-        <Button variant="quiet" onClick={timer.reset}>
+        <Button variant="quiet" onClick={() => setConfirmingDiscard(true)}>
           Discard
         </Button>
       </div>
@@ -529,7 +554,7 @@ function Recipe({
   brewWater: number
   def: (typeof METHOD_LIST)[number]
   /** Grind from the most recent brew of this method, offered as a reminder. */
-  lastGrind: string | null
+  lastGrind: LastGrind | null
   locked: boolean
   onPatch: (patch: {
     doseG?: number
@@ -609,7 +634,13 @@ function Recipe({
         <Field label="Grind">
           <TextInput
             value={grind}
-            placeholder={lastGrind ? `Last grind: ${lastGrind}` : def.grindHint}
+            placeholder={
+              lastGrind
+                ? `Last: ${lastGrind.setting}${
+                    adviceShort(lastGrind.advice) ? ` \u00b7 ${adviceShort(lastGrind.advice)}` : ''
+                  }`
+                : def.grindHint
+            }
             onChange={(e) => onPatch({ grind: e.target.value })}
           />
         </Field>

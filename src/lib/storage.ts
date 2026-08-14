@@ -74,6 +74,31 @@ export function uploadBrewPhoto(file: File): Promise<string> {
   return uploadPhoto(file, 'brews/')
 }
 
+/**
+ * Uploads an already-compressed Blob, for photos coming back off the queue.
+ * They were compressed before being stored, so re-encoding them would only
+ * lose quality.
+ */
+async function uploadBlob(blob: Blob, subfolder = ''): Promise<string> {
+  const { data: userData, error: userError } = await supabase.auth.getUser()
+  if (userError || !userData.user) throw new Error('You are signed out. Sign in and try again.')
+
+  const path = `${userData.user.id}/${subfolder}${randomUUID()}.jpg`
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, blob, { contentType: 'image/jpeg', upsert: false })
+  if (error) throw new Error(error.message)
+  return path
+}
+
+export function uploadBagPhotoBlob(blob: Blob): Promise<string> {
+  return uploadBlob(blob)
+}
+
+export function uploadBrewPhotoBlob(blob: Blob): Promise<string> {
+  return uploadBlob(blob, 'brews/')
+}
+
 export async function deleteBagPhoto(path: string | null | undefined): Promise<void> {
   if (!path) return
   urlCache.delete(path)

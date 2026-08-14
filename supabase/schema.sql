@@ -74,6 +74,8 @@ create table if not exists public.brews (
   tasting_notes text[] not null default '{}',
   notes         text,
   photo_path    text,
+  -- What to change next time: 'finer', 'coarser' or 'perfect'. Optional.
+  grind_advice  text check (grind_advice in ('finer', 'perfect', 'coarser')),
   -- Japanese iced: the ice is part of the recipe's water, so `yield_g` holds
   -- only what was actually poured through the grounds and the ice is recorded
   -- separately rather than being folded into it.
@@ -107,6 +109,19 @@ alter table public.brews add column if not exists photo_path text;
 -- Iced brews.
 alter table public.brews add column if not exists is_iced boolean not null default false;
 alter table public.brews add column if not exists ice_pct numeric(5, 2);
+
+-- A note to the next brew about the grind.
+alter table public.brews add column if not exists grind_advice text;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.brews'::regclass and conname = 'brews_grind_advice_check'
+  ) then
+    alter table public.brews add constraint brews_grind_advice_check
+      check (grind_advice in ('finer', 'perfect', 'coarser'));
+  end if;
+end $$;
 
 -- Ratings move from a five point scale to a ten point one.
 --
