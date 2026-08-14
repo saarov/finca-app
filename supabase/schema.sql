@@ -74,6 +74,11 @@ create table if not exists public.brews (
   tasting_notes text[] not null default '{}',
   notes         text,
   photo_path    text,
+  -- Japanese iced: the ice is part of the recipe's water, so `yield_g` holds
+  -- only what was actually poured through the grounds and the ice is recorded
+  -- separately rather than being folded into it.
+  is_iced       boolean not null default false,
+  ice_pct       numeric(5, 2),
   brewed_at     timestamptz not null default now(),
   created_at    timestamptz not null default now()
 );
@@ -98,6 +103,14 @@ alter table public.bags add column if not exists roast_level text;
 
 -- Brews can carry a photo of their own.
 alter table public.brews add column if not exists photo_path text;
+
+-- Iced brews.
+alter table public.brews add column if not exists is_iced boolean not null default false;
+alter table public.brews add column if not exists ice_pct numeric(5, 2);
+
+-- PostgREST caches the shape of the schema; make it pick these up at once
+-- rather than on its next refresh.
+notify pgrst, 'reload schema';
 
 -- ---------------------------------------------------------------------------
 -- updated_at maintenance

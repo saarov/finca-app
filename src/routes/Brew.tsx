@@ -18,8 +18,11 @@ import { StageTicker } from '../components/StageTicker'
 import { useBrewSession } from '../lib/brewSession'
 import { useStartDelay } from '../lib/theme'
 import {
+  MAX_ICE_PCT,
   METHOD_LIST,
   METHODS,
+  MIN_ICE_PCT,
+  iceSplit,
   linkPourWeights,
   rescaleStages,
   stageAt,
@@ -39,7 +42,13 @@ export function Brew() {
 
   const def = METHODS[setup.method]
   const elapsedS = timer.elapsedMs / 1000
-  const totalWater = targetWaterG(setup.doseG, setup.ratio)
+
+  // `recipeWater` is the whole recipe. `brewWater` is what actually goes
+  // through the grounds — the two differ once ice is waiting in the vessel,
+  // and every stage weight is a share of the latter.
+  const recipeWater = targetWaterG(setup.doseG, setup.ratio)
+  const iced = setup.iced && def.supportsIce
+  const { iceG, brewWaterG: brewWater } = iceSplit(recipeWater, iced, setup.icePct)
 
   const staged = setup.useStages && setup.stages.length > 0
   // A staged plan divides the target time, so staging implies a target. The
@@ -80,7 +89,7 @@ export function Brew() {
               stage={stage}
               nextStage={nextStage}
               elapsedS={elapsedS}
-              totalWater={totalWater}
+              totalWater={brewWater}
               started={timer.started}
               overTarget={overTarget}
               targetS={targetS}
@@ -89,7 +98,7 @@ export function Brew() {
           ) : (
             <PlainReadout
               ratio={setup.ratio}
-              totalWater={totalWater}
+              totalWater={brewWater}
               yieldMode={def.yieldMode}
               overTarget={overTarget}
               elapsedS={elapsedS}
@@ -105,7 +114,7 @@ export function Brew() {
           <StageTicker
             stages={setup.stages}
             targetS={setup.targetS}
-            totalWaterG={totalWater}
+            totalWaterG={brewWater}
             elapsedS={elapsedS}
             currentIndex={currentIndex}
           />
@@ -185,7 +194,7 @@ export function Brew() {
               <StagePlan
                 stages={setup.stages}
                 targetS={setup.targetS}
-                totalWaterG={totalWater}
+                totalWaterG={brewWater}
                 onChange={(stages) => patchSetup({ stages })}
                 linkPours={setup.linkPours}
                 onLinkPours={(linkPours) =>
@@ -207,11 +216,15 @@ export function Brew() {
         )}
 
         <Recipe
+          iced={iced}
+          icePct={setup.icePct}
+          iceG={iceG}
+          brewWater={brewWater}
           doseG={setup.doseG}
           ratio={setup.ratio}
           tempC={setup.tempC}
           grind={setup.grind}
-          totalWater={totalWater}
+          totalWater={recipeWater}
           def={def}
           locked={timer.started}
           onPatch={patchSetup}
@@ -487,6 +500,10 @@ function Recipe({
   tempC,
   grind,
   totalWater,
+  iced,
+  icePct,
+  iceG,
+  brewWater,
   def,
   locked,
   onPatch,
@@ -495,10 +512,23 @@ function Recipe({
   ratio: number
   tempC: number | null
   grind: string
+  /** The whole recipe, ice included. */
   totalWater: number
+  iced: boolean
+  icePct: number
+  iceG: number
+  /** What actually goes through the grounds. */
+  brewWater: number
   def: (typeof METHOD_LIST)[number]
   locked: boolean
-  onPatch: (patch: { doseG?: number; ratio?: number; tempC?: number | null; grind?: string }) => void
+  onPatch: (patch: {
+    doseG?: number
+    ratio?: number
+    tempC?: number | null
+    grind?: string
+    iced?: boolean
+    icePct?: number
+  }) => void
 }) {
   const waterLabel = def.yieldMode === 'weight' ? 'Target yield' : 'Total water'
 
@@ -512,6 +542,12 @@ function Recipe({
             label={waterLabel}
             value={`${totalWater.toFixed(def.yieldMode === 'weight' ? 1 : 0)} g`}
           />
+          {iced && (
+            <>
+              <Row label={`Ice · ${round(icePct, 0)}%`} value={`${iceG} g`} />
+              <Row label="Brew water" value={`${brewWater} g`} className="text-accent" />
+            </>
+          )}
           <Row
             label="Water temp"
             value={tempC === null ? <span className="text-faint">Not set</span> : `${round(tempC, 1)} °C`}
@@ -567,6 +603,43 @@ function Recipe({
           />
         </Field>
       </div>
+
+      {def.supportsIce && (
+        <div className="border-t border-hairline pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Label>Iced</Label>
+              <p className="mt-1 text-[0.8125rem] leading-relaxed text-faint">
+                Ice waits in the vessel and comes out of the water you pour.
+              </p>
+            </div>
+            <Switch checked={iced} label="Brew onto ice" onChange={(iced) => onPatch({ iced })} />
+          </div>
+
+          {iced && (
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <Field label="Ice">
+                <Stepper
+                  value={icePct}
+                  onChange={(icePct) => onPatch({ icePct: Math.round(icePct) })}
+                  step={5}
+                  min={MIN_ICE_PCT}
+                  max={MAX_ICE_PCT}
+                  decimals={0}
+                  suffix={`% · ${iceG} g`}
+                />
+              </Field>
+              <div>
+                <Label>Brew water</Label>
+                <div className="mt-2 flex items-baseline gap-1.5 rounded-sm border border-hairline bg-raised px-3 py-2.5">
+                  <span className="tnum text-[1.0625rem] text-accent">{brewWater}</span>
+                  <span className="text-xs text-faint">g over the grounds</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   )
 }

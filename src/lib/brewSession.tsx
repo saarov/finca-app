@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { METHODS, isMethodId, type MethodId, type Stage } from './methods'
+import { DEFAULT_ICE_PCT, METHODS, isMethodId, type MethodId, type Stage } from './methods'
 import { IDLE_TIMER, useTimer, type Timer, type TimerState } from './useTimer'
 import type { Brew } from './types'
 
@@ -36,6 +36,10 @@ export interface BrewSetup {
   useStages: boolean
   /** Keep the pours after the bloom equal — see linkPourWeights. */
   linkPours: boolean
+  /** Brewing onto ice: the ice comes out of the water you pour. */
+  iced: boolean
+  /** Ice as a percentage of the recipe's total water. */
+  icePct: number
   stages: Stage[]
 }
 
@@ -55,6 +59,8 @@ export function setupForMethod(method: MethodId): BrewSetup {
     grind: '',
     useStages: false,
     linkPours: false,
+    iced: false,
+    icePct: DEFAULT_ICE_PCT,
     stages: def.stages.map((s) => ({ ...s })),
   }
 }
@@ -143,6 +149,8 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         grind: brew.grind_setting ?? '',
         useStages: hadStages,
         linkPours: false,
+        iced: brew.is_iced,
+        icePct: brew.ice_pct ?? DEFAULT_ICE_PCT,
         stages: hadStages ? brew.stages.map((s) => ({ ...s })) : base.stages,
       })
       timer.reset()
@@ -158,6 +166,8 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
       grind: prev.grind,
       useStages: prev.useStages,
       linkPours: prev.linkPours,
+      iced: prev.iced,
+      icePct: prev.icePct,
       useTarget: prev.useTarget,
       targetS: prev.targetS,
       stages: prev.stages,

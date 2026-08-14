@@ -33,6 +33,9 @@ export interface Brew {
   tasting_notes: string[]
   notes: string | null
   photo_path: string | null
+  is_iced: boolean
+  /** Ice as a percentage of the recipe's total water. Null unless iced. */
+  ice_pct: number | null
   brewed_at: string
   created_at: string
 }

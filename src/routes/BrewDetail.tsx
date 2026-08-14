@@ -77,7 +77,7 @@ export function BrewDetail() {
 
   return (
     <Screen
-      title={methodLabel(brew.method)}
+      title={`${methodLabel(brew.method)}${brew.is_iced ? ' · Iced' : ''}`}
       subtitle={`${formatDate(brew.brewed_at)} · ${formatTimeOfDay(brew.brewed_at)}`}
       back="/history"
       action={
@@ -121,9 +121,19 @@ export function BrewDetail() {
         )}
         <Row label="Dose" value={brew.dose_g !== null ? `${round(brew.dose_g, 1)} g` : '—'} />
         <Row
-          label={def?.yieldLabel ?? 'Yield'}
+          label={brew.is_iced ? 'Water over grounds' : (def?.yieldLabel ?? 'Yield')}
           value={brew.yield_g !== null ? `${round(brew.yield_g, 1)} g` : '—'}
         />
+        {brew.is_iced && (
+          <Row
+            label={`Ice · ${round(brew.ice_pct ?? 0, 0)}%`}
+            value={
+              brew.yield_g !== null && brew.ice_pct
+                ? `${Math.round((brew.yield_g * brew.ice_pct) / (100 - brew.ice_pct))} g`
+                : '—'
+            }
+          />
+        )}
         <Row
           label="Water temp"
           value={brew.water_temp_c !== null ? `${round(brew.water_temp_c, 0)} °C` : '—'}

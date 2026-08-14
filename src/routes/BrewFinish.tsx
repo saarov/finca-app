@@ -23,7 +23,7 @@ import {
   type BagDraft,
 } from '../components/BagFields'
 import { useBrewSession } from '../lib/brewSession'
-import { METHODS, targetWaterG } from '../lib/methods'
+import { METHODS, iceSplit, targetWaterG } from '../lib/methods'
 import { NOTE_GROUPS } from '../lib/tastingNotes'
 import { createBrew, listBags } from '../lib/db'
 import { formatElapsed, formatOffRoast, round } from '../lib/format'
@@ -46,6 +46,7 @@ export function BrewFinish({
 }) {
   const { setup, timer, clear } = useBrewSession()
   const def = METHODS[setup.method]
+  const iced = setup.iced && def.supportsIce
 
   const [yieldG, setYieldG] = useState(0)
   const [tempC, setTempC] = useState<number | null>(setup.tempC)
@@ -66,7 +67,9 @@ export function BrewFinish({
   // first guess at what actually landed in the cup.
   useEffect(() => {
     if (!open) return
-    setYieldG(targetWaterG(setup.doseG, setup.ratio))
+    // Seed with what was meant to go through the grounds, not the recipe
+    // total: with ice in the vessel those are different numbers.
+    setYieldG(iceSplit(targetWaterG(setup.doseG, setup.ratio), iced, setup.icePct).brewWaterG)
     setTempC(setup.tempC)
     setGrind(setup.grind)
     setError(null)
@@ -115,6 +118,8 @@ export function BrewFinish({
         tasting_notes: notes,
         notes: freeNotes.trim() || null,
         photo_path,
+        is_iced: iced,
+        ice_pct: iced ? setup.icePct : null,
         brewed_at: new Date().toISOString(),
       })
 
@@ -155,6 +160,13 @@ export function BrewFinish({
           doseG={setup.doseG}
           yieldG={yieldG}
         />
+
+        {iced && (
+          <p className="-mb-2 rounded-sm border border-hairline bg-raised px-3 py-2 text-[0.8125rem] leading-relaxed text-muted">
+            Iced at {Math.round(setup.icePct)}% — the figure below is the water poured over the
+            grounds, not counting the ice.
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <Field label={def.yieldLabel}>

@@ -67,6 +67,8 @@ export interface MethodDef {
    * measured in minutes is easier to read and set as `m:ss`.
    */
   timeFormat: 'seconds' | 'clock'
+  /** Whether brewing onto ice makes sense for this method. */
+  supportsIce: boolean
   stages: Stage[]
 }
 
@@ -86,6 +88,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     yieldLabel: 'Yield in cup',
     overrunLabel: 'over target',
     timeFormat: 'seconds',
+    supportsIce: false,
     stages: [],
   },
   pourover: {
@@ -103,6 +106,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     yieldLabel: 'Water poured',
     overrunLabel: 'past drawdown',
     timeFormat: 'clock',
+    supportsIce: true,
     stages: [
       // Only the bloom is timed. The pours are poured to a weight on the
       // scale, so a countdown for each of them would be telling you to watch
@@ -137,6 +141,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     yieldLabel: 'Water poured',
     overrunLabel: 'past press',
     timeFormat: 'clock',
+    supportsIce: false,
     stages: [
       { id: 'pour', label: 'Pour', atS: 0, waterPct: 1, hint: 'All water, then stir once' },
       // The steep is a duration, so it counts down to the press.
@@ -159,6 +164,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     yieldLabel: 'Water poured',
     overrunLabel: 'past plunge',
     timeFormat: 'clock',
+    supportsIce: false,
     stages: [
       { id: 'pour', label: 'Pour', atS: 0, waterPct: 1, hint: 'All water, stir to wet the grounds' },
       {
@@ -187,6 +193,32 @@ export function methodLabel(id: string): string {
 /** Total water (pour-over family) or target liquid yield (espresso). */
 export function targetWaterG(doseG: number, ratio: number): number {
   return Math.round(doseG * ratio * 10) / 10
+}
+
+export const DEFAULT_ICE_PCT = 40
+export const MIN_ICE_PCT = 10
+export const MAX_ICE_PCT = 70
+
+/**
+ * Splits the recipe's water between ice in the vessel and water poured over
+ * the grounds.
+ *
+ * Japanese iced brewing keeps the dose-to-total-liquid ratio intact and takes
+ * the ice out of the water you pour: 240 g of water at 40% ice means 96 g of
+ * ice waiting in the carafe and 144 g brewed through the bed. Every stage
+ * weight is therefore a share of the brew water, not of the recipe total.
+ *
+ * The two parts are rounded to sum exactly, so the numbers on the scale add up.
+ */
+export function iceSplit(
+  totalWaterG: number,
+  iced: boolean,
+  icePct: number,
+): { iceG: number; brewWaterG: number } {
+  const total = Math.round(totalWaterG)
+  if (!iced) return { iceG: 0, brewWaterG: total }
+  const iceG = Math.round(total * (icePct / 100))
+  return { iceG, brewWaterG: Math.max(0, total - iceG) }
 }
 
 export function stageWaterG(stage: Stage, totalWaterG: number): number | null {
