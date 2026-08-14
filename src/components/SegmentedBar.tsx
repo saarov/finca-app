@@ -118,9 +118,13 @@ export function SegmentedBar({
                   key={i}
                   aria-hidden="true"
                   style={{ left: `${(value / total) * 100}%` }}
-                  className="pointer-events-none absolute top-1/2 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-hairline bg-surface text-muted"
+                  // No disc behind it: a circle at a boundary reads as a grip.
+                  // The mark sits straight on the fill, in the same colour as
+                  // the segment codes, so it belongs to the bar rather than
+                  // hovering over it.
+                  className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-white/90"
                 >
-                  <IconLink className="h-3 w-3" strokeWidth={1.8} />
+                  <IconLink className="h-4 w-4" strokeWidth={2} />
                 </span>
               )
             }

@@ -21,6 +21,14 @@
   --overrun: #b4761f;
   --danger: #9e3b2f;
 
+  /* Rating ramp, poor to excellent. Earthy rather than signal red and green:
+     a traffic-light palette would fight everything else on the page. */
+  --rating-1: #a8412c;
+  --rating-2: #b5652b;
+  --rating-3: #b08a2c;
+  --rating-4: #7e8f3a;
+  --rating-5: #4e8a4a;
+
   color-scheme: light;
 }
 
@@ -36,6 +44,12 @@
   --accent-soft: #33251c;
   --overrun: #d2913a;
   --danger: #c4574a;
+
+  --rating-1: #c4574a;
+  --rating-2: #ce7a3e;
+  --rating-3: #c9a046;
+  --rating-4: #97a94f;
+  --rating-5: #6fae68;
 
   color-scheme: dark;
 }
@@ -101,6 +115,29 @@
   select,
   textarea {
     font-size: 16px;
+  }
+
+  /* Safari on iOS lays a date field out from the intrinsic width of its inner
+     value pseudo-element, which ignores the width of the input itself. In a
+     two-column grid that overflows into the field alongside. Stripping the
+     native appearance and letting the value align left inside the box is what
+     actually constrains it — width:100% and min-width:0 alone do not. */
+  input[type='date'] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    width: 100%;
+    display: block;
+  }
+
+  input[type='date']::-webkit-date-and-time-value {
+    text-align: left;
+    min-width: 0;
+    margin: 0;
+  }
+
+  input[type='date']::-webkit-datetime-edit {
+    padding: 0;
   }
 
   ::selection {
