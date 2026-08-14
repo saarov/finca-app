@@ -14,15 +14,23 @@ function resolve(preference: ThemePreference): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
+const THEME_COLORS = { light: '#f7f4ef', dark: '#151311' } as const
+
 function apply(preference: ThemePreference): void {
   const resolved = resolve(preference)
   document.documentElement.dataset.theme = resolved
-  // Keep the iOS status bar tint in step with the resolved theme.
-  document
-    .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
-    .forEach((meta) => meta.removeAttribute('media'))
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (meta) meta.content = resolved === 'dark' ? '#151311' : '#f7f4ef'
+
+  // The status bar behind the notch takes its colour from theme-color. The
+  // document ships two of them, media-scoped, so the very first paint is
+  // right before this runs. Both must then be rewritten to the resolved
+  // colour: stripping `media` from both while setting only the first left a
+  // stray dark tag behind, and Safari honoured that one — a dark status bar
+  // over a light page.
+  const colour = THEME_COLORS[resolved]
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+    meta.removeAttribute('media')
+    meta.content = colour
+  })
 }
 
 /** Applied before React mounts so the first paint is already the right colour. */

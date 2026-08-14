@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { IconLink } from './Icons'
 
 /**
  * A bar divided into consecutive segments that always fill it exactly.
@@ -109,7 +110,20 @@ export function SegmentedBar({
 
         {!disabled &&
           boundaries.map((value, i) => {
-            if (locked?.[i]) return null
+            // A locked cut is derived from another, so it shows a link badge
+            // in place of a handle: visible, clearly not draggable.
+            if (locked?.[i]) {
+              return (
+                <span
+                  key={i}
+                  aria-hidden="true"
+                  style={{ left: `${(value / total) * 100}%` }}
+                  className="pointer-events-none absolute top-1/2 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-hairline bg-surface text-muted"
+                >
+                  <IconLink className="h-3 w-3" strokeWidth={1.8} />
+                </span>
+              )
+            }
             const { lower, upper } = limitsFor(i)
             return (
               <div

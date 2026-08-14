@@ -99,7 +99,10 @@ export function Field({
   children: ReactNode
 }) {
   return (
-    <label className="block">
+    // `min-w-0` matters: a grid item defaults to min-width:auto, so a control
+    // with a wide intrinsic size — a date input on iOS especially — refuses to
+    // shrink into its column and overlaps the field beside it.
+    <label className="block min-w-0">
       <span className="label mb-1.5 block">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-faint">{hint}</span>}
@@ -111,7 +114,7 @@ export function TextInput({ className = '', ...props }: InputHTMLAttributes<HTML
   return (
     <input
       {...props}
-      className={`w-full rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink placeholder:text-faint ${className}`}
+      className={`w-full min-w-0 rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink placeholder:text-faint ${className}`}
     />
   )
 }

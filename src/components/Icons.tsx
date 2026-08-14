@@ -133,6 +133,16 @@ export function IconLibrary(props: IconProps) {
   )
 }
 
+/** Two interlocking links — used to show two values tied together. */
+export function IconLink(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M10.2 13.8a3.6 3.6 0 0 1 0-5.1l2.1-2.1a3.6 3.6 0 1 1 5.1 5.1l-1 1" />
+      <path d="M13.8 10.2a3.6 3.6 0 0 1 0 5.1l-2.1 2.1a3.6 3.6 0 1 1-5.1-5.1l1-1" />
+    </Svg>
+  )
+}
+
 export function IconTrash(props: IconProps) {
   return (
     <Svg {...props}>
