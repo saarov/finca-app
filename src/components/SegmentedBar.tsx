@@ -19,6 +19,7 @@ export function SegmentedBar({
   minSegment,
   snap = 1,
   disabled = false,
+  locked,
   marker = null,
   formatValue,
 }: {
@@ -31,6 +32,8 @@ export function SegmentedBar({
   minSegment: number
   snap?: number
   disabled?: boolean
+  /** Per boundary: true hides its handle, for cuts derived from another. */
+  locked?: boolean[]
   /** Absolute position of a progress marker, in the same units as `total`. */
   marker?: number | null
   formatValue: (value: number) => string
@@ -94,6 +97,7 @@ export function SegmentedBar({
 
         {!disabled &&
           boundaries.map((value, i) => {
+            if (locked?.[i]) return null
             const { lower, upper } = limitsFor(i)
             return (
               <div

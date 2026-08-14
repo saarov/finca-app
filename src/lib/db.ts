@@ -80,6 +80,10 @@ export async function createBrew(input: BrewInput): Promise<Brew> {
   return unwrap(await supabase.from('brews').insert({ ...input, user_id }).select('*').single())
 }
 
+export async function updateBrew(id: string, patch: Partial<BrewInput>): Promise<Brew> {
+  return unwrap(await supabase.from('brews').update(patch).eq('id', id).select('*').single())
+}
+
 export async function deleteBrew(id: string): Promise<void> {
   const { error } = await supabase.from('brews').delete().eq('id', id)
   if (error) throw new Error(error.message)

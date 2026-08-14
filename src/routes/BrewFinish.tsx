@@ -13,7 +13,9 @@ import {
   TextInput,
 } from '../components/ui'
 import { IconBeans } from '../components/Icons'
+import { PhotoInput } from '../components/PhotoInput'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
+import { uploadBrewPhoto } from '../lib/storage'
 import {
   BagFields,
   emptyBagDraft,
@@ -54,6 +56,7 @@ export function BrewFinish({
   const [notes, setNotes] = useState<string[]>([])
   const [freeNotes, setFreeNotes] = useState('')
   const [rating, setRating] = useState<number | null>(null)
+  const [photo, setPhoto] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -92,6 +95,8 @@ export function BrewFinish({
         finalBagId = created.id
       }
 
+      const photo_path = photo ? await uploadBrewPhoto(photo) : null
+
       await createBrew({
         bag_id: finalBagId,
         method: setup.method,
@@ -109,6 +114,7 @@ export function BrewFinish({
         rating,
         tasting_notes: notes,
         notes: freeNotes.trim() || null,
+        photo_path,
         brewed_at: new Date().toISOString(),
       })
 
@@ -116,6 +122,7 @@ export function BrewFinish({
       setNotes([])
       setFreeNotes('')
       setRating(null)
+      setPhoto(null)
       setNewBag(null)
       clear()
       onSaved()
@@ -215,6 +222,16 @@ export function BrewFinish({
             <Label>Overall</Label>
           </div>
           <Rating value={rating} onChange={setRating} size="lg" />
+        </div>
+
+        {/* Kept last and kept small: a nice thing to have, not the point. */}
+        <div>
+          <div className="mb-3 border-b border-hairline pb-2">
+            <Label>Photo</Label>
+          </div>
+          <div className="mx-auto max-w-[150px]">
+            <PhotoInput file={photo} onPick={setPhoto} onClear={() => setPhoto(null)} />
+          </div>
         </div>
 
         {error && <ErrorNote>{error}</ErrorNote>}

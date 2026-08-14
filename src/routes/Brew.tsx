@@ -14,10 +14,13 @@ import {
 } from '../components/ui'
 import { IconSettings } from '../components/Icons'
 import { StagePlan } from '../components/StagePlan'
+import { StageTicker } from '../components/StageTicker'
 import { useBrewSession } from '../lib/brewSession'
+import { useStartDelay } from '../lib/theme'
 import {
   METHOD_LIST,
   METHODS,
+  linkPourWeights,
   rescaleStages,
   stageAt,
   stageWaterG,
@@ -31,6 +34,8 @@ import { BrewFinish } from './BrewFinish'
 export function Brew() {
   const { setup, timer, patchSetup, selectMethod } = useBrewSession()
   const [finishing, setFinishing] = useState(false)
+  const { startDelayS } = useStartDelay()
+  const leadIn = useLeadIn(startDelayS, timer.start)
 
   const def = METHODS[setup.method]
   const elapsedS = timer.elapsedMs / 1000
@@ -66,8 +71,11 @@ export function Brew() {
           overTarget={overTarget}
           started={timer.started}
           running={timer.running}
+          leadIn={leadIn.remaining}
         >
-          {staged ? (
+          {leadIn.remaining !== null ? (
+            <div className="text-sm text-muted">Get the kettle ready</div>
+          ) : staged ? (
             <StageReadout
               stage={stage}
               nextStage={nextStage}
@@ -91,31 +99,27 @@ export function Brew() {
           )}
         </TimerFace>
 
+        {/* Every stage, not just the current one: if the timing has drifted
+            the weight to pour to still has to be readable. */}
+        {staged && timer.started && (
+          <StageTicker
+            stages={setup.stages}
+            targetS={setup.targetS}
+            totalWaterG={totalWater}
+            elapsedS={elapsedS}
+            currentIndex={currentIndex}
+          />
+        )}
+
         <Controls
           timer={timer}
+          leadIn={leadIn}
           onStart={() => {
             primeAudio()
-            timer.start()
+            leadIn.begin()
           }}
           onFinish={() => setFinishing(true)}
         />
-
-        {/* Mid-brew the plan is read-only, with a marker tracking the run.
-            It sits under the controls rather than above them so Pause and
-            Stop stay within thumb reach; the current stage and its weight
-            are already directly under the timer. */}
-        {staged && timer.started && (
-          <section className="mt-8">
-            <StagePlan
-              stages={setup.stages}
-              targetS={setup.targetS}
-              totalWaterG={totalWater}
-              onChange={(stages) => patchSetup({ stages })}
-              disabled
-              elapsedS={elapsedS}
-            />
-          </section>
-        )}
 
         {/* Editable at every point in the brew — an explicit requirement. */}
         <section className="mt-8">
@@ -183,6 +187,15 @@ export function Brew() {
                 targetS={setup.targetS}
                 totalWaterG={totalWater}
                 onChange={(stages) => patchSetup({ stages })}
+                linkPours={setup.linkPours}
+                onLinkPours={(linkPours) =>
+                  patchSetup({
+                    linkPours,
+                    // Switching it on re-splits immediately, so the bar shows
+                    // the result rather than waiting for the next drag.
+                    stages: linkPours ? linkPourWeights(setup.stages) : setup.stages,
+                  })
+                }
               />
             ) : (
               <p className="text-[0.8125rem] leading-relaxed text-faint">
@@ -259,6 +272,7 @@ function TimerFace({
   overTarget,
   started,
   running,
+  leadIn = null,
   children,
 }: {
   elapsedMs: number
@@ -266,6 +280,8 @@ function TimerFace({
   overTarget: boolean
   started: boolean
   running: boolean
+  /** Seconds left before the clock starts, or null when not counting in. */
+  leadIn?: number | null
   children: React.ReactNode
 }) {
   const progress = targetS === null ? 0 : Math.min(1, elapsedMs / 1000 / Math.max(1, targetS))
@@ -274,11 +290,11 @@ function TimerFace({
     <section className="mt-9 text-center">
       <div
         className={`tnum font-display leading-none tracking-tight transition-colors ${
-          overTarget ? 'text-overrun' : 'text-ink'
-        } ${started ? '' : 'text-faint'}`}
+          overTarget ? 'text-overrun' : leadIn !== null ? 'text-accent' : 'text-ink'
+        } ${started || leadIn !== null ? '' : 'text-faint'}`}
         style={{ fontSize: 'clamp(3.75rem, 22vw, 5.5rem)' }}
       >
-        {formatElapsed(elapsedMs)}
+        {leadIn !== null ? leadIn : formatElapsed(elapsedMs)}
       </div>
 
       {/* A hairline that fills to the target, then holds. With no target
@@ -397,13 +413,25 @@ function StageReadout({
 
 function Controls({
   timer,
+  leadIn,
   onStart,
   onFinish,
 }: {
   timer: ReturnType<typeof useBrewSession>['timer']
+  leadIn: { remaining: number | null; cancel: () => void }
   onStart: () => void
   onFinish: () => void
 }) {
+  if (leadIn.remaining !== null) {
+    return (
+      <div className="mt-7">
+        <Button full onClick={leadIn.cancel} className="py-3.5">
+          Cancel
+        </Button>
+      </div>
+    )
+  }
+
   if (!timer.started) {
     return (
       <div className="mt-7">
@@ -544,6 +572,59 @@ function Recipe({
 }
 
 /* -------------------------------------------------------------------------- */
+
+/**
+ * The optional pause between pressing Start and the clock running, so the
+ * kettle can be in hand before the count begins.
+ *
+ * Counts down on wall-clock time for the same reason the timer does — a
+ * backgrounded tab throttles intervals — and can be cancelled by pressing
+ * again while it runs.
+ */
+function useLeadIn(delayS: number, onElapsed: () => void) {
+  const [endsAt, setEndsAt] = useState<number | null>(null)
+  const [remaining, setRemaining] = useState<number | null>(null)
+  const onElapsedRef = useRef(onElapsed)
+  onElapsedRef.current = onElapsed
+
+  useEffect(() => {
+    if (endsAt === null) return
+    let frame = 0
+    const tick = () => {
+      const left = endsAt - Date.now()
+      if (left <= 0) {
+        setEndsAt(null)
+        setRemaining(null)
+        onElapsedRef.current()
+        return
+      }
+      const seconds = Math.ceil(left / 1000)
+      setRemaining((prev) => {
+        if (prev !== seconds) cueStage()
+        return seconds
+      })
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [endsAt])
+
+  const begin = () => {
+    if (delayS <= 0) {
+      onElapsedRef.current()
+      return
+    }
+    setRemaining(delayS)
+    setEndsAt(Date.now() + delayS * 1000)
+  }
+
+  const cancel = () => {
+    setEndsAt(null)
+    setRemaining(null)
+  }
+
+  return { remaining, begin, cancel }
+}
 
 /** Sounds a cue when a stage boundary or the target time is crossed. */
 function useStageCues(running: boolean, currentIndex: number, overTarget: boolean) {

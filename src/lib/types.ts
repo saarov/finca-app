@@ -32,6 +32,7 @@ export interface Brew {
   rating: number | null
   tasting_notes: string[]
   notes: string | null
+  photo_path: string | null
   brewed_at: string
   created_at: string
 }

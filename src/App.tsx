@@ -12,6 +12,7 @@ import { BagForm } from './routes/BagForm'
 import { BagDetail } from './routes/BagDetail'
 import { History } from './routes/History'
 import { BrewDetail } from './routes/BrewDetail'
+import { BrewEdit } from './routes/BrewEdit'
 import { Settings } from './routes/Settings'
 
 export function App() {
@@ -50,6 +51,7 @@ function Gate() {
         <Route path="/beans/:id/edit" element={<BagForm />} />
         <Route path="/history" element={<History />} />
         <Route path="/history/:id" element={<BrewDetail />} />
+        <Route path="/history/:id/edit" element={<BrewEdit />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

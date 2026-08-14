@@ -1,0 +1,64 @@
+import { stageWaterG, type Stage } from '../lib/methods'
+import { formatClock } from '../lib/format'
+
+/**
+ * The whole plan, listed while the brew runs.
+ *
+ * Deliberately shows every stage rather than only the current one: if the
+ * timing has drifted, the weight to pour to still has to be readable without
+ * waiting for the app to agree that the stage has started.
+ */
+export function StageTicker({
+  stages,
+  targetS,
+  totalWaterG,
+  elapsedS,
+  currentIndex,
+}: {
+  stages: Stage[]
+  targetS: number
+  totalWaterG: number
+  elapsedS: number
+  currentIndex: number
+}) {
+  if (stages.length === 0) return null
+
+  return (
+    <ol className="mt-6 border-t border-hairline">
+      {stages.map((stage, i) => {
+        const cumulative = stageWaterG(stage, totalWaterG)
+        const isCurrent = i === currentIndex
+        const isPast = i < currentIndex
+        const endsAt = i === stages.length - 1 ? targetS : (stages[i + 1]?.atS ?? targetS)
+        const remaining = isCurrent ? Math.max(0, Math.ceil(endsAt - elapsedS)) : null
+
+        return (
+          <li
+            key={stage.id}
+            className={`flex items-baseline gap-3 border-b border-hairline py-2.5 ${
+              isPast ? 'opacity-40' : ''
+            } ${isCurrent ? 'text-accent' : ''}`}
+          >
+            <span className={`tnum w-10 shrink-0 text-[0.8125rem] ${isCurrent ? '' : 'text-faint'}`}>
+              {stage.atS === null ? '—' : formatClock(stage.atS)}
+            </span>
+
+            <span className="min-w-0 flex-1 truncate text-[0.9375rem]">{stage.label}</span>
+
+            {remaining !== null && (
+              <span className="tnum shrink-0 text-[0.8125rem] opacity-70">{remaining}s left</span>
+            )}
+
+            <span
+              className={`tnum w-16 shrink-0 text-right text-[1rem] ${
+                isCurrent ? '' : 'text-muted'
+              }`}
+            >
+              {cumulative === null ? '—' : `${cumulative} g`}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}

@@ -34,6 +34,8 @@ export interface BrewSetup {
    * on restores whatever was last set up rather than the factory defaults.
    */
   useStages: boolean
+  /** Keep the pours after the bloom equal — see linkPourWeights. */
+  linkPours: boolean
   stages: Stage[]
 }
 
@@ -52,6 +54,7 @@ export function setupForMethod(method: MethodId): BrewSetup {
     tempC: null,
     grind: '',
     useStages: false,
+    linkPours: false,
     stages: def.stages.map((s) => ({ ...s })),
   }
 }
@@ -139,6 +142,7 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         tempC: brew.water_temp_c,
         grind: brew.grind_setting ?? '',
         useStages: hadStages,
+        linkPours: false,
         stages: hadStages ? brew.stages.map((s) => ({ ...s })) : base.stages,
       })
       timer.reset()
@@ -153,6 +157,7 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
       ...setupForMethod(prev.method),
       grind: prev.grind,
       useStages: prev.useStages,
+      linkPours: prev.linkPours,
       useTarget: prev.useTarget,
       targetS: prev.targetS,
       stages: prev.stages,

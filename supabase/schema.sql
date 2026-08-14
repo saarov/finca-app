@@ -73,6 +73,7 @@ create table if not exists public.brews (
   rating        smallint check (rating between 1 and 5),
   tasting_notes text[] not null default '{}',
   notes         text,
+  photo_path    text,
   brewed_at     timestamptz not null default now(),
   created_at    timestamptz not null default now()
 );
@@ -94,6 +95,9 @@ alter table public.bags drop column if exists is_finished;
 
 -- Roast level, added after the first version.
 alter table public.bags add column if not exists roast_level text;
+
+-- Brews can carry a photo of their own.
+alter table public.brews add column if not exists photo_path text;
 
 -- ---------------------------------------------------------------------------
 -- updated_at maintenance
@@ -146,11 +150,16 @@ create policy "brews are private" on public.brews
   with check (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------------
--- Storage — bag photos
+-- Storage — photos
 --
--- Private bucket; objects are keyed `<user_id>/<uuid>.jpg` and read through
--- short-lived signed URLs. The policies below match the first path segment
--- against the caller's id.
+-- One private bucket for both bags and brews. Bag objects are keyed
+-- `<user_id>/<uuid>.jpg` and brew objects `<user_id>/brews/<uuid>.jpg`; the
+-- policies match the first path segment against the caller's id, so both are
+-- covered by the same rule. Everything is read through short-lived signed URLs.
+--
+-- The bucket keeps its original name rather than being split in two: the
+-- policy below is the part that is awkward to recreate on an existing
+-- project, and it already works.
 -- ---------------------------------------------------------------------------
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

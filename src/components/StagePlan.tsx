@@ -1,6 +1,6 @@
 import { SegmentedBar } from './SegmentedBar'
-import { Label } from './ui'
-import { MIN_STAGE_S, stageWaterG, type Stage } from '../lib/methods'
+import { Label, Switch } from './ui'
+import { MIN_STAGE_S, linkPourWeights, stageWaterG, type Stage } from '../lib/methods'
 import { formatClock } from '../lib/format'
 
 const MIN_STAGE_G = 5
@@ -24,6 +24,8 @@ export function StagePlan({
   onChange,
   disabled = false,
   elapsedS = null,
+  linkPours = false,
+  onLinkPours,
 }: {
   stages: Stage[]
   targetS: number
@@ -32,6 +34,8 @@ export function StagePlan({
   disabled?: boolean
   /** Draws a progress marker on the time bar while a brew is running. */
   elapsedS?: number | null
+  linkPours?: boolean
+  onLinkPours?: (linked: boolean) => void
 }) {
   if (stages.length === 0) return null
 
@@ -53,16 +57,20 @@ export function StagePlan({
 
   const setWeightBoundaries = (next: number[]) => {
     let poured = 0
-    onChange(
-      stages.map((stage) => {
-        if (stage.waterPct === null) return stage
-        const isLast = poured === next.length
-        const grams = isLast ? totalWaterG : next[poured]
-        poured += 1
-        return { ...stage, waterPct: totalWaterG > 0 ? grams / totalWaterG : 0 }
-      }),
-    )
+    const updated = stages.map((stage) => {
+      if (stage.waterPct === null) return stage
+      const isLast = poured === next.length
+      const grams = isLast ? totalWaterG : next[poured]
+      poured += 1
+      return { ...stage, waterPct: totalWaterG > 0 ? grams / totalWaterG : 0 }
+    })
+    // Linked, only the bloom boundary moves; the rest is re-split from it.
+    onChange(linkPours ? linkPourWeights(updated) : updated)
   }
+
+  // Every cut after the bloom is derived when linked, so only the first is
+  // draggable.
+  const weightLocks = linkPours ? weightBoundaries.map((_, i) => i > 0) : undefined
 
   const durationOf = (index: number) =>
     (index === stages.length - 1 ? targetS : startTimes[index + 1]) - startTimes[index]
@@ -101,11 +109,23 @@ export function StagePlan({
 
       {pouring.length > 1 && (
         <section>
-          <div className="mb-2 flex items-baseline justify-between">
+          <div className="mb-2 flex items-center justify-between gap-3">
             <Label>Water</Label>
-            <span className="tnum text-[0.8125rem] text-faint">
-              {Math.round(totalWaterG)} g total
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="tnum text-[0.8125rem] text-faint">
+                {Math.round(totalWaterG)} g total
+              </span>
+              {!disabled && onLinkPours && pouring.length > 2 && (
+                <>
+                  <span className="text-[0.8125rem] text-muted">Equal pours</span>
+                  <Switch
+                    checked={linkPours}
+                    label="Keep the pours after the bloom equal"
+                    onChange={onLinkPours}
+                  />
+                </>
+              )}
+            </div>
           </div>
           <SegmentedBar
             total={totalWaterG}
@@ -115,6 +135,7 @@ export function StagePlan({
             minSegment={MIN_STAGE_G}
             snap={1}
             disabled={disabled}
+            locked={weightLocks}
             formatValue={(g) => `${Math.round(g)} g`}
           />
         </section>

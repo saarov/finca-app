@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { Button, Chip, ErrorNote, Label, Loading, Rating, Row, SectionHeading } from '../components/ui'
 import { deleteBrew, getBrew } from '../lib/db'
+import { signedPhotoUrl } from '../lib/storage'
 import { useAsync } from '../lib/useAsync'
 import { useBrewSession } from '../lib/brewSession'
 import { METHODS, isMethodId, methodLabel, stageWaterG } from '../lib/methods'
@@ -22,9 +23,20 @@ export function BrewDetail() {
   const { repeat } = useBrewSession()
 
   const { data: brew, loading, error } = useAsync(() => getBrew(id!), [id])
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    signedPhotoUrl(brew?.photo_path).then((url) => {
+      if (active) setPhotoUrl(url)
+    })
+    return () => {
+      active = false
+    }
+  }, [brew?.photo_path])
 
   if (loading) {
     return (
@@ -68,6 +80,11 @@ export function BrewDetail() {
       title={methodLabel(brew.method)}
       subtitle={`${formatDate(brew.brewed_at)} · ${formatTimeOfDay(brew.brewed_at)}`}
       back="/history"
+      action={
+        <Link to={`/history/${brew.id}/edit`} className="block p-2 text-[0.8125rem] text-accent">
+          Edit
+        </Link>
+      }
     >
       <section className="border-y border-hairline py-6 text-center">
         <div className="tnum font-display text-[3rem] leading-none tracking-tight">
@@ -164,6 +181,16 @@ export function BrewDetail() {
           <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-muted">
             {brew.notes}
           </p>
+        </section>
+      )}
+
+      {/* Modest by design: a visual memory, not the subject of the page. */}
+      {photoUrl && (
+        <section className="mt-8">
+          <SectionHeading>Photo</SectionHeading>
+          <div className="mx-auto max-w-[200px] overflow-hidden rounded-sm border border-hairline bg-raised">
+            <img src={photoUrl} alt="" className="w-full object-cover" />
+          </div>
         </section>
       )}
 

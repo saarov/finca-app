@@ -198,6 +198,34 @@ export function stageWaterG(stage: Stage, totalWaterG: number): number | null {
 export const MIN_STAGE_S = 5
 
 /**
+ * Splits everything after the first pouring stage equally between the pours
+ * that follow it.
+ *
+ * The common recipe fixes the bloom at a multiple of the dose and then pours
+ * the rest in even amounts — 10 g of coffee, 160 g of water, a 20 g bloom and
+ * two 70 g pours. Linking keeps that true as the bloom or the ratio moves,
+ * rather than leaving it to be re-dragged each time.
+ */
+export function linkPourWeights(stages: Stage[]): Stage[] {
+  const pouring = stages.filter((s) => s.waterPct !== null)
+  if (pouring.length < 3) return stages
+
+  const bloomPct = pouring[0].waterPct ?? 0
+  const share = (1 - bloomPct) / (pouring.length - 1)
+
+  let seen = 0
+  return stages.map((stage) => {
+    if (stage.waterPct === null) return stage
+    seen += 1
+    if (seen === 1) return stage
+    // The last pour lands exactly on the full weight rather than on the sum
+    // of rounded shares.
+    const isLast = seen === pouring.length
+    return { ...stage, waterPct: isLast ? 1 : bloomPct + share * (seen - 1) }
+  })
+}
+
+/**
  * Stretches or squashes a staged plan onto a new target time, keeping each
  * stage's share of the whole.
  *

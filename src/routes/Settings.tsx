@@ -3,7 +3,12 @@ import { Screen } from '../components/Screen'
 import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { getProfile, saveProfile } from '../lib/db'
-import { useTheme, type ThemePreference } from '../lib/theme'
+import {
+  START_DELAY_OPTIONS,
+  useStartDelay,
+  useTheme,
+  type ThemePreference,
+} from '../lib/theme'
 
 const THEMES: { id: ThemePreference; label: string }[] = [
   { id: 'system', label: 'Match device' },
@@ -14,6 +19,7 @@ const THEMES: { id: ThemePreference; label: string }[] = [
 export function Settings() {
   const { user, signOut } = useAuth()
   const { preference, setPreference } = useTheme()
+  const { startDelayS, setStartDelayS } = useStartDelay()
 
   const [grinder, setGrinder] = useState('')
   const [saved, setSaved] = useState(false)
@@ -56,6 +62,24 @@ export function Settings() {
               onClick={() => setPreference(theme.id)}
             >
               {theme.label}
+            </Chip>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-9">
+        <SectionHeading>Start delay</SectionHeading>
+        <p className="mb-3 text-[0.8125rem] leading-relaxed text-faint">
+          A count-in after pressing Start, so the kettle can be in hand before the clock runs.
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {START_DELAY_OPTIONS.map((seconds) => (
+            <Chip
+              key={seconds}
+              selected={startDelayS === seconds}
+              onClick={() => setStartDelayS(seconds)}
+            >
+              {seconds === 0 ? 'None' : `${seconds}s`}
             </Chip>
           ))}
         </div>

@@ -44,13 +44,19 @@ export async function compressImage(file: File): Promise<Blob> {
   }
 }
 
-/** Uploads to `<user_id>/<random>.jpg` and returns the stored path. */
-export async function uploadBagPhoto(file: File): Promise<string> {
+/**
+ * Uploads to `<user_id>/<subfolder>/<random>.jpg` and returns the stored path.
+ *
+ * Bags and brews share one bucket. The storage policy matches only the first
+ * path segment against the caller's id, so a subfolder is free, and reusing
+ * the bucket avoids recreating a policy that already works on a live project.
+ */
+async function uploadPhoto(file: File, subfolder = ''): Promise<string> {
   const { data: userData, error: userError } = await supabase.auth.getUser()
   if (userError || !userData.user) throw new Error('You are signed out. Sign in and try again.')
 
   const blob = await compressImage(file)
-  const path = `${userData.user.id}/${randomUUID()}.jpg`
+  const path = `${userData.user.id}/${subfolder}${randomUUID()}.jpg`
 
   const { error } = await supabase.storage
     .from(BUCKET)
@@ -58,6 +64,14 @@ export async function uploadBagPhoto(file: File): Promise<string> {
   if (error) throw new Error(error.message)
 
   return path
+}
+
+export function uploadBagPhoto(file: File): Promise<string> {
+  return uploadPhoto(file)
+}
+
+export function uploadBrewPhoto(file: File): Promise<string> {
+  return uploadPhoto(file, 'brews/')
 }
 
 export async function deleteBagPhoto(path: string | null | undefined): Promise<void> {

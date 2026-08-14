@@ -30,6 +30,30 @@ export function initTheme(): void {
   apply(read())
 }
 
+const START_DELAY_KEY = 'brew:startDelay'
+
+/** Seconds of lead-in offered before the clock starts. */
+export const START_DELAY_OPTIONS = [0, 3, 5, 10] as const
+
+/**
+ * A pause between pressing Start and the clock running, so the kettle can be
+ * in hand before the count begins. A device preference like the theme, so it
+ * lives in local storage rather than in the brew record.
+ */
+export function useStartDelay() {
+  const [seconds, setSeconds] = useState<number>(() => {
+    const stored = Number(localStorage.getItem(START_DELAY_KEY))
+    return (START_DELAY_OPTIONS as readonly number[]).includes(stored) ? stored : 0
+  })
+
+  const set = useCallback((next: number) => {
+    localStorage.setItem(START_DELAY_KEY, String(next))
+    setSeconds(next)
+  }, [])
+
+  return { startDelayS: seconds, setStartDelayS: set }
+}
+
 export function useTheme() {
   const [preference, setPreference] = useState<ThemePreference>(read)
 
