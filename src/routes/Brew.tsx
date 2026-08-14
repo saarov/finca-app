@@ -145,7 +145,7 @@ export function Brew() {
         />
 
         {/* Editable at every point in the brew — an explicit requirement. */}
-        <section className="mt-8">
+        <section className="mt-8 rounded-lg bg-surface p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <Label>Target time</Label>
             {/* Without stages a pour-over can run untimed. With them the bar
@@ -194,8 +194,8 @@ export function Brew() {
         </section>
 
         {def.stages.length > 0 && !timer.started && (
-          <section className="mt-8">
-            <div className="mb-4 flex items-center justify-between gap-3 border-b border-hairline pb-2">
+          <section className="mt-5 rounded-lg bg-surface p-5 shadow-sm">
+            <div className="mb-4 flex items-center justify-between gap-3">
               <Label>Stages</Label>
               <Switch
                 checked={setup.useStages}
@@ -262,7 +262,7 @@ function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
   const perfect = lastGrind.advice === 'perfect'
 
   return (
-    <div className="mt-5 flex items-start gap-3 rounded-sm border border-accent/35 bg-accent-soft px-3.5 py-3">
+    <div className="rise mt-5 flex items-start gap-3 rounded-lg bg-accent-soft px-4 py-3.5 shadow-xs">
       <span
         aria-hidden="true"
         className="mt-[3px] h-2 w-2 shrink-0 rounded-full"
@@ -308,10 +308,10 @@ function MethodPicker({
               type="button"
               disabled={disabled && !selected}
               onClick={() => onChange(method.id)}
-              className={`shrink-0 rounded-sm border px-3.5 py-2 text-sm transition-colors disabled:opacity-30 ${
+              className={`press shrink-0 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-30 ${
                 selected
-                  ? 'border-accent bg-accent-soft text-accent'
-                  : 'border-hairline bg-surface text-muted'
+                  ? 'border-accent bg-accent text-white shadow-sm'
+                  : 'border-hairline bg-surface text-muted shadow-xs'
               }`}
             >
               {method.label}
@@ -346,7 +346,7 @@ function TimerFace({
   const progress = targetS === null ? 0 : Math.min(1, elapsedMs / 1000 / Math.max(1, targetS))
 
   return (
-    <section className="mt-9 text-center">
+    <section className="mt-7 text-center">
       <div
         className={`tnum font-display leading-none tracking-tight transition-colors ${
           overTarget ? 'text-overrun' : leadIn !== null ? 'text-accent' : 'text-ink'
@@ -358,10 +358,10 @@ function TimerFace({
 
       {/* A hairline that fills to the target, then holds. With no target
           there is nothing to fill toward, so only the rule is drawn. */}
-      <div className="mx-auto mt-5 h-px w-full max-w-[280px] bg-hairline">
+      <div className="mx-auto mt-5 h-1.5 w-full max-w-[260px] overflow-hidden rounded-full bg-hairline">
         {targetS !== null && (
           <div
-            className={`h-px transition-[width] duration-150 ease-linear ${
+            className={`h-full rounded-full transition-[width] duration-150 ease-linear ${
               overTarget ? 'bg-overrun' : 'bg-accent'
             }`}
             style={{ width: `${progress * 100}%`, opacity: running || started ? 1 : 0.4 }}
@@ -369,7 +369,7 @@ function TimerFace({
         )}
       </div>
 
-      <div className="mt-4 min-h-[3.25rem]">{children}</div>
+      <div className="mt-4 min-h-[3rem]">{children}</div>
     </section>
   )
 }
@@ -495,7 +495,7 @@ function Controls({
 
   if (!timer.started) {
     return (
-      <div className="mt-7">
+      <div className="mt-6">
         <Button variant="primary" full onClick={onStart} className="py-3.5">
           Start
         </Button>
@@ -607,8 +607,8 @@ function Recipe({
 
   if (locked) {
     return (
-      <section className="mt-8">
-        <div className="border-t border-hairline">
+      <section className="mt-8 rounded-lg bg-surface px-5 shadow-sm">
+        <div>
           <Row label="Dose" value={`${round(doseG, 1)} g`} />
           <Row label="Ratio" value={`1:${round(ratio, 1)}`} />
           <Row
@@ -632,7 +632,7 @@ function Recipe({
   }
 
   return (
-    <section className="mt-8 space-y-4">
+    <section className="mt-8 space-y-4 rounded-lg bg-surface p-5 shadow-sm">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Dose">
           <Stepper
@@ -652,7 +652,7 @@ function Recipe({
             min={1}
             max={30}
             prefix="1:"
-            suffix={`${totalWater.toFixed(0)} g`}
+            suffix={`· ${totalWater.toFixed(0)} g`}
           />
         </Field>
       </div>
@@ -685,7 +685,7 @@ function Recipe({
       </div>
 
       {def.supportsIce && (
-        <div className="border-t border-hairline pt-4">
+        <div className="border-t border-hairline pt-5">
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label>Iced</Label>
@@ -712,11 +712,11 @@ function Recipe({
 
               {/* What the percentage actually means on the scale. */}
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <div className="rounded-sm border border-hairline bg-raised px-3 py-2.5">
+                <div className="rounded-sm bg-raised px-4 py-3">
                   <span className="label block">Ice in the vessel</span>
                   <span className="tnum mt-0.5 block text-[1.0625rem]">{iceG} g</span>
                 </div>
-                <div className="rounded-sm border border-accent/40 bg-accent-soft px-3 py-2.5">
+                <div className="rounded-sm bg-accent-soft px-4 py-3">
                   <span className="label block text-accent">Water to pour</span>
                   <span className="tnum mt-0.5 block text-[1.0625rem] text-accent">
                     {brewWater} g

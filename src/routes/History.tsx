@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { Button, Chip, EmptyState, ErrorNote, Label, Loading } from '../components/ui'
+import { Button, Chip, EmptyState, ErrorNote, Label, ListSkeleton } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
 import { IconFilter } from '../components/Icons'
 import { listBags, listBrews } from '../lib/db'
@@ -135,7 +135,7 @@ export function History() {
       )}
 
       {error && <ErrorNote>{error}</ErrorNote>}
-      {loading && <Loading label="Loading brews" />}
+      {loading && <ListSkeleton />}
 
       {brews && filtered.length === 0 && (
         <EmptyState

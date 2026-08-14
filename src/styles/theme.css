@@ -23,6 +23,13 @@
 
   /* Rating ramp, poor to excellent. Earthy rather than signal red and green:
      a traffic-light palette would fight everything else on the page. */
+  /* Elevation carries the warm cast of the ground. A neutral grey shadow on
+     bone reads as dirt rather than as depth. */
+  --elev-xs: 0 1px 2px rgba(58, 42, 30, 0.05);
+  --elev-sm: 0 1px 2px rgba(58, 42, 30, 0.04), 0 3px 8px rgba(58, 42, 30, 0.05);
+  --elev-md: 0 2px 4px rgba(58, 42, 30, 0.04), 0 10px 24px rgba(58, 42, 30, 0.07);
+  --elev-lg: 0 4px 8px rgba(58, 42, 30, 0.05), 0 20px 44px rgba(58, 42, 30, 0.1);
+
   --rating-1: #a8412c;
   --rating-2: #b5652b;
   --rating-3: #b08a2c;
@@ -34,8 +41,8 @@
 
 [data-theme='dark'] {
   --ground: #151311;
-  --surface: #1d1a17;
-  --raised: #262220;
+  --surface: #221e1a;
+  --raised: #2c2724;
   --ink: #ede7de;
   --muted: #a29889;
   --faint: #7a7167;
@@ -45,10 +52,11 @@
   --overrun: #d2913a;
   --danger: #c4574a;
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 3px 8px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.25), 0 10px 24px rgba(0, 0, 0, 0.38);
-  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 20px 44px rgba(0, 0, 0, 0.45);
+  /* Depth in the dark comes from black, not from the warm cast. */
+  --elev-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --elev-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 3px 8px rgba(0, 0, 0, 0.3);
+  --elev-md: 0 2px 4px rgba(0, 0, 0, 0.25), 0 10px 24px rgba(0, 0, 0, 0.38);
+  --elev-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 20px 44px rgba(0, 0, 0, 0.45);
 
   --rating-1: #c4574a;
   --rating-2: #ce7a3e;
@@ -60,10 +68,10 @@
 }
 
 @theme inline {
-  --shadow-xs: var(--shadow-xs);
-  --shadow-sm: var(--shadow-sm);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
+  --shadow-xs: var(--elev-xs);
+  --shadow-sm: var(--elev-sm);
+  --shadow-md: var(--elev-md);
+  --shadow-lg: var(--elev-lg);
 
   --color-ground: var(--ground);
   --color-surface: var(--surface);
@@ -99,13 +107,6 @@
   --radius-md: 1.125rem; /* 18px */
   --radius-lg: 1.25rem; /*  20px — cards, photos */
   --radius-xl: 1.75rem; /*  28px — sheets */
-
-  /* Elevation carries the warm cast of the ground. A neutral grey shadow on
-     bone reads as dirt rather than as depth. */
-  --shadow-xs: 0 1px 2px rgba(58, 42, 30, 0.05);
-  --shadow-sm: 0 1px 2px rgba(58, 42, 30, 0.04), 0 3px 8px rgba(58, 42, 30, 0.05);
-  --shadow-md: 0 2px 4px rgba(58, 42, 30, 0.04), 0 10px 24px rgba(58, 42, 30, 0.07);
-  --shadow-lg: 0 4px 8px rgba(58, 42, 30, 0.05), 0 20px 44px rgba(58, 42, 30, 0.1);
 
   /* One easing vocabulary. `spring` overshoots slightly and settles, which is
      what separates something arriving from something merely fading in. */

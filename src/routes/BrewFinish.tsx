@@ -214,13 +214,13 @@ export function BrewFinish({
         />
 
         {lastGrind?.advice && (
-          <p className="-mb-2 rounded-sm border border-accent/35 bg-accent-soft px-3 py-2 text-[0.8125rem] leading-relaxed text-accent">
+          <p className="-mb-2 rounded-lg bg-accent-soft px-4 py-3 text-[0.8125rem] leading-relaxed text-accent">
             Last time you noted: {adviceShort(lastGrind.advice)} from {lastGrind.setting}.
           </p>
         )}
 
         {iced && (
-          <p className="-mb-2 rounded-sm border border-hairline bg-raised px-3 py-2 text-[0.8125rem] leading-relaxed text-muted">
+          <p className="-mb-2 rounded-lg bg-raised px-4 py-3 text-[0.8125rem] leading-relaxed text-muted">
             Iced at {Math.round(setup.icePct)}% — the figure below is the water poured over the
             grounds, not counting the ice.
           </p>
@@ -303,7 +303,7 @@ export function BrewFinish({
             value={freeNotes}
             onChange={(e) => setFreeNotes(e.target.value)}
             placeholder="Channelled a little; grind one finer next time."
-            className="w-full resize-none rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink placeholder:text-faint"
+            className="w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint"
           />
         </Field>
 
@@ -343,7 +343,7 @@ function Summary({
   const ratio = doseG > 0 && yieldG > 0 ? yieldG / doseG : null
 
   return (
-    <div className="border-y border-hairline py-4 text-center">
+    <div className="rounded-lg bg-surface py-5 text-center shadow-sm">
       <div className="label">{method}</div>
       <div className="tnum mt-1.5 font-display text-[2.5rem] leading-none tracking-tight">
         {elapsed}
@@ -416,11 +416,13 @@ function BagStep({
                 key={bag.id}
                 type="button"
                 onClick={() => onSelect(selected ? null : bag.id)}
-                className={`flex w-full items-center gap-3 rounded-sm border p-2 text-left transition-colors ${
-                  selected ? 'border-accent bg-accent-soft' : 'border-hairline bg-surface'
+                className={`press flex w-full items-center gap-3 rounded-sm border p-2.5 text-left transition-colors ${
+                  selected
+                    ? 'border-accent bg-accent-soft shadow-xs'
+                    : 'border-hairline bg-surface shadow-xs'
                 }`}
               >
-                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xs border border-hairline bg-raised">
+                <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs">
                   {photo ? (
                     <img src={photo} alt="" className="h-full w-full object-cover" />
                   ) : (

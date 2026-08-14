@@ -223,11 +223,13 @@ export function BrewEdit() {
                     key={bag.id}
                     type="button"
                     onClick={() => setBagId(selected ? null : bag.id)}
-                    className={`flex w-full items-center gap-3 rounded-sm border p-2 text-left transition-colors ${
-                      selected ? 'border-accent bg-accent-soft' : 'border-hairline bg-surface'
+                    className={`press flex w-full items-center gap-3 rounded-sm border p-2.5 text-left transition-colors ${
+                      selected
+                        ? 'border-accent bg-accent-soft shadow-xs'
+                        : 'border-hairline bg-surface shadow-xs'
                     }`}
                   >
-                    <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xs border border-hairline bg-raised">
+                    <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs">
                       {url ? (
                         <img src={url} alt="" className="h-full w-full object-cover" />
                       ) : (
@@ -289,7 +291,7 @@ export function BrewEdit() {
             rows={3}
             value={freeNotes}
             onChange={(e) => setFreeNotes(e.target.value)}
-            className="w-full resize-none rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink placeholder:text-faint"
+            className="w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint"
           />
         </Field>
 

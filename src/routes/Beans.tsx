@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { Button, EmptyState, ErrorNote, Loading, TextInput } from '../components/ui'
+import { BagGridSkeleton, Button, EmptyState, ErrorNote, TextInput } from '../components/ui'
 import { IconBeans, IconClose, IconPlus, IconSearch } from '../components/Icons'
 import { listBags } from '../lib/db'
 import { useAsync } from '../lib/useAsync'
@@ -61,7 +61,7 @@ export function Beans() {
       }
     >
       {error && <ErrorNote>{error}</ErrorNote>}
-      {loading && <Loading label="Loading beans" />}
+      {loading && <BagGridSkeleton />}
 
       {bags && bags.length > 0 && (
         <div className="relative mb-6">

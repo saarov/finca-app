@@ -88,7 +88,7 @@ export function BrewDetail() {
         </Link>
       }
     >
-      <section className="border-y border-hairline py-6 text-center">
+      <section className="rise rounded-lg bg-surface py-7 text-center shadow-sm">
         <div className="tnum font-display text-[3rem] leading-none tracking-tight">
           {brew.actual_time_s !== null ? formatElapsed(brew.actual_time_s * 1000) : '—'}
         </div>
@@ -108,7 +108,7 @@ export function BrewDetail() {
         )}
       </section>
 
-      <section className="mt-7 border-t border-hairline">
+      <section className="mt-6 rounded-lg bg-surface px-5 shadow-sm">
         {brew.bag ? (
           <Row
             label="Coffee"
@@ -153,7 +153,7 @@ export function BrewDetail() {
       {brew.stages.length > 0 && (
         <section className="mt-8">
           <SectionHeading>Stages</SectionHeading>
-          <div>
+          <div className="rounded-lg bg-surface px-5 shadow-sm">
             {brew.stages.map((stage) => {
               const water = stageWaterG(stage, totalWater)
               return (
@@ -203,7 +203,7 @@ export function BrewDetail() {
       {photoUrl && (
         <section className="mt-8">
           <SectionHeading>Photo</SectionHeading>
-          <div className="mx-auto max-w-[200px] overflow-hidden rounded-sm border border-hairline bg-raised">
+          <div className="mx-auto max-w-[220px] overflow-hidden rounded-lg bg-raised shadow-md">
             <img src={photoUrl} alt="" className="w-full object-cover" />
           </div>
         </section>
@@ -227,7 +227,7 @@ export function BrewDetail() {
         <Label>Log entry</Label>
         <div className="mt-3">
           {confirming ? (
-            <div className="rounded-sm border border-danger/35 p-3.5">
+            <div className="rounded-lg border border-danger/30 bg-surface p-4 shadow-sm">
               <p className="text-sm leading-relaxed text-muted">
                 Delete this brew? It will not be recoverable.
               </p>

@@ -60,7 +60,7 @@ export function PhotoInput({
       <input ref={libraryRef} type="file" accept="image/*" className="hidden" onChange={onChange} />
 
       {shown ? (
-        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-sm border border-hairline bg-raised">
+        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-raised shadow-sm">
           <img src={shown} alt="Bag" className="h-full w-full object-cover" />
           <button
             type="button"
@@ -90,12 +90,12 @@ export function PhotoInput({
           </div>
         </div>
       ) : (
-        <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-4 rounded-sm border border-dashed border-hairline bg-surface px-3">
+        <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-hairline bg-surface px-3">
           <div className="flex w-full max-w-[150px] flex-col gap-2">
             <button
               type="button"
               onClick={() => cameraRef.current?.click()}
-              className="flex items-center justify-center gap-2 rounded-sm border border-hairline bg-ground py-2.5 text-[0.8125rem] text-muted active:opacity-60"
+              className="press flex items-center justify-center gap-2 rounded-full border border-hairline bg-ground py-2.5 text-[0.8125rem] font-medium text-muted shadow-xs"
             >
               <IconCamera className="h-[18px] w-[18px]" />
               Take photo
@@ -103,7 +103,7 @@ export function PhotoInput({
             <button
               type="button"
               onClick={() => libraryRef.current?.click()}
-              className="flex items-center justify-center gap-2 rounded-sm border border-hairline bg-ground py-2.5 text-[0.8125rem] text-muted active:opacity-60"
+              className="press flex items-center justify-center gap-2 rounded-full border border-hairline bg-ground py-2.5 text-[0.8125rem] font-medium text-muted shadow-xs"
             >
               <IconLibrary className="h-[18px] w-[18px]" />
               Choose from library

@@ -105,7 +105,7 @@ export function Settings() {
 
       <section className="mt-9">
         <SectionHeading>Account</SectionHeading>
-        <div className="border-t border-hairline">
+        <div className="rounded-lg bg-surface px-5 shadow-sm">
           <Row label="Signed in as" value={user?.email ?? '—'} />
         </div>
         <Button variant="danger" full className="mt-4" onClick={signOut}>

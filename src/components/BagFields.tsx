@@ -146,7 +146,7 @@ export function BagFields({
           <select
             value={draft.process}
             onChange={(e) => onChange({ process: e.target.value })}
-            className="w-full min-w-0 rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink"
+            className="w-full min-w-0 rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs"
           >
             <option value="">Not set</option>
             {PROCESSES.map((process) => (
@@ -164,7 +164,7 @@ export function BagFields({
         <select
           value={draft.roast_level}
           onChange={(e) => onChange({ roast_level: e.target.value })}
-          className="w-full min-w-0 rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink"
+          className="w-full min-w-0 rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs"
         >
           <option value="">Not set</option>
           {ROAST_LEVELS.map((level) => (
@@ -190,7 +190,7 @@ export function BagFields({
               rows={3}
               value={draft.notes}
               onChange={(e) => onChange({ notes: e.target.value })}
-              className="w-full resize-none rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink placeholder:text-faint"
+              className="w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint"
               placeholder="What the roaster says it tastes like, where it came from."
             />
           </Field>

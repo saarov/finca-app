@@ -436,6 +436,43 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
   )
 }
 
+/** A pulsing block standing in for content that has not arrived. */
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <div className={`animate-pulse rounded-sm bg-raised ${className}`} />
+}
+
+/** Placeholder matching the shape of the Beans grid. */
+export function BagGridSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-7">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i}>
+          <Skeleton className="aspect-[4/5] w-full rounded-lg" />
+          <Skeleton className="mt-3 h-4 w-3/4" />
+          <Skeleton className="mt-2 h-3 w-1/2" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Placeholder matching the shape of a grouped list of brews. */
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="rounded-lg bg-surface px-4 py-2 shadow-sm">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 py-4">
+          <div className="flex-1">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="mt-2 h-3 w-3/5" />
+          </div>
+          <Skeleton className="h-3 w-10 rounded-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function EmptyState({
   title,
   body,

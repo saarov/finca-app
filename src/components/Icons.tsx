@@ -10,7 +10,7 @@ interface IconProps {
 
 function Svg({
   className = 'h-6 w-6',
-  strokeWidth = 1.4,
+  strokeWidth = 1.6,
   children,
 }: IconProps & { children: React.ReactNode }) {
   return (
@@ -29,13 +29,13 @@ function Svg({
   )
 }
 
-/** A pour-over cone above a carafe. */
+/** A pour-over cone above a cup, with a drop between them. */
 export function IconBrew(props: IconProps) {
   return (
     <Svg {...props}>
-      <path d="M4.5 4.5h15l-5.4 7.2h-4.2z" />
-      <path d="M12 11.7v2.4" />
-      <path d="M8.4 16.2h7.2v1.6a2.6 2.6 0 0 1-2.6 2.6h-2a2.6 2.6 0 0 1-2.6-2.6z" />
+      <path d="M4.6 4.9h14.8a1 1 0 0 1 .8 1.6l-4.7 6.2a1.4 1.4 0 0 1-1.1.5h-3.8a1.4 1.4 0 0 1-1.1-.5L3.8 6.5a1 1 0 0 1 .8-1.6z" />
+      <path d="M12 13.4v1.5" />
+      <path d="M7.9 17.1h8.2v1.2a2.9 2.9 0 0 1-2.9 2.9h-2.4a2.9 2.9 0 0 1-2.9-2.9z" />
     </Svg>
   )
 }
@@ -44,9 +44,9 @@ export function IconBrew(props: IconProps) {
 export function IconBeans(props: IconProps) {
   return (
     <Svg {...props}>
-      <path d="M6.8 7.4h10.4l-.9 12.1a1 1 0 0 1-1 .9H8.7a1 1 0 0 1-1-.9z" />
-      <path d="M6.8 7.4 8.2 4.3a1 1 0 0 1 .9-.6h5.8a1 1 0 0 1 .9.6l1.4 3.1" />
-      <path d="M9.8 11.6h4.4" />
+      <path d="M6.5 7.6h11a0 0 0 0 1 0 0l-.85 11.5a2 2 0 0 1-2 1.85H9.35a2 2 0 0 1-2-1.85z" />
+      <path d="M6.5 7.6 8 4.4a1.2 1.2 0 0 1 1.1-.7h5.8a1.2 1.2 0 0 1 1.1.7l1.5 3.2" />
+      <path d="M9.9 11.9h4.2" />
     </Svg>
   )
 }
