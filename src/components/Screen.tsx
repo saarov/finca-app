@@ -26,20 +26,20 @@ export function Screen({
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[680px]">
-      <header className="safe-t sticky top-0 z-20 border-b border-hairline bg-ground/92 backdrop-blur-md">
-        <div className="flex items-center gap-3 px-5 pb-3 pt-4">
+      <header className="safe-t sticky top-0 z-20 bg-ground/85 backdrop-blur-xl">
+        <div className="flex items-center gap-3 px-6 pb-4 pt-4">
           {back && (
             <button
               type="button"
               aria-label="Back"
               onClick={() => (typeof back === 'string' ? navigate(back) : navigate(-1))}
-              className="-ml-2 shrink-0 p-2 text-muted active:opacity-50"
+              className="press -ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-xs"
             >
               <IconBack className="h-5 w-5" />
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-[1.5rem] leading-tight tracking-tight text-ink">
+            <h1 className="truncate font-display text-[1.75rem] leading-tight tracking-tight text-ink">
               {title}
             </h1>
             {subtitle && <div className="mt-0.5 truncate text-[0.8125rem] text-muted">{subtitle}</div>}
@@ -48,7 +48,7 @@ export function Screen({
         </div>
       </header>
 
-      <main className={`${padded ? 'px-5' : ''} pb-[calc(env(safe-area-inset-bottom,0px)+5.75rem)] pt-5`}>
+      <main className={`${padded ? 'px-6' : ''} pb-[calc(env(safe-area-inset-bottom,0px)+6rem)] pt-5`}>
         {children}
       </main>
     </div>

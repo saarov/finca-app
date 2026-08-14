@@ -97,8 +97,8 @@ export function BagDetail() {
         </Link>
       }
     >
-      <div className="mx-auto mb-7 max-w-[240px]">
-        <div className="aspect-[4/5] w-full overflow-hidden rounded-sm border border-hairline bg-raised">
+      <div className="mx-auto mb-8 max-w-[280px]">
+        <div className="rise aspect-[4/5] w-full overflow-hidden rounded-lg bg-raised shadow-md">
           {photoUrl ? (
             <img src={photoUrl} alt="" className="h-full w-full object-cover" />
           ) : (
@@ -109,7 +109,7 @@ export function BagDetail() {
         </div>
       </div>
 
-      <section className="border-t border-hairline">
+      <section className="rounded-lg bg-surface px-5 shadow-sm">
         <Row label="Off roast" value={formatOffRoast(bag.roast_date)} />
         {bag.region && <Row label="Region" value={bag.region} />}
         {bag.roast_level && <Row label="Roast level" value={bag.roast_level} />}
@@ -127,7 +127,7 @@ export function BagDetail() {
       {best && (
         <section className="mt-9">
           <SectionHeading>Best so far</SectionHeading>
-          <div className="rounded-sm border border-accent/35 bg-accent-soft/45 p-4">
+          <div className="rounded-lg bg-accent-soft p-5 shadow-sm">
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-display text-lg tracking-tight">{methodLabel(best.method)}</span>
               <RatingDial value={best.rating} size="sm" />
@@ -180,7 +180,7 @@ export function BagDetail() {
         <Label>Bag</Label>
         <div className="mt-3">
           {confirmingDelete ? (
-            <div className="rounded-sm border border-danger/35 p-3.5">
+            <div className="rounded-lg border border-danger/30 bg-surface p-4 shadow-sm">
               <p className="text-sm leading-relaxed text-muted">
                 Delete this bag? The {brews.length} brew{brews.length === 1 ? '' : 's'} logged
                 against it stay in your history, but will no longer name a coffee.

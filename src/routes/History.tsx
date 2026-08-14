@@ -156,15 +156,23 @@ export function History() {
       )}
 
       {sort === 'rating'
-        ? ordered.map((brew) => <BrewRow key={brew.id} brew={brew} showDate />)
+        ? (
+            <div className="overflow-hidden rounded-lg bg-surface px-4 shadow-sm">
+              {ordered.map((brew) => (
+                <BrewRow key={brew.id} brew={brew} showDate />
+              ))}
+            </div>
+          )
         : days.map(([heading, rows]) => (
             <section key={heading} className="mb-7">
-              <div className="mb-1 border-b border-hairline pb-2">
+              <div className="mb-2 px-1">
                 <Label>{heading}</Label>
               </div>
-              {rows.map((brew) => (
-                <BrewRow key={brew.id} brew={brew} />
-              ))}
+              <div className="overflow-hidden rounded-lg bg-surface px-4 shadow-sm">
+                {rows.map((brew) => (
+                  <BrewRow key={brew.id} brew={brew} />
+                ))}
+              </div>
             </section>
           ))}
     </Screen>

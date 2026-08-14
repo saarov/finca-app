@@ -28,7 +28,7 @@ export function BrewRow({
   return (
     <Link
       to={`/history/${brew.id}`}
-      className="flex items-center gap-3 border-b border-hairline py-3.5 last:border-b-0"
+      className="press-subtle flex items-center gap-3 border-b border-hairline py-4 last:border-b-0"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">

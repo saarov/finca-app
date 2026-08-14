@@ -9,8 +9,8 @@ import { formatClock, parseDuration, round } from '../lib/format'
 type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger'
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-white border-accent',
-  secondary: 'bg-surface text-ink border-hairline',
+  primary: 'bg-accent text-white border-transparent shadow-sm',
+  secondary: 'bg-surface text-ink border-hairline shadow-xs',
   quiet: 'bg-transparent text-muted border-transparent',
   danger: 'bg-transparent text-danger border-danger/40',
 }
@@ -24,7 +24,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-sm border px-4 py-2.5 text-[0.9375rem] font-medium transition-opacity active:opacity-60 disabled:opacity-40 ${
+      className={`press inline-flex items-center justify-center gap-2 rounded-sm border px-5 py-3 text-[0.9375rem] font-semibold disabled:opacity-40 ${
         BUTTON_STYLES[variant]
       } ${full ? 'w-full' : ''} ${className}`}
     />
@@ -114,7 +114,7 @@ export function TextInput({ className = '', ...props }: InputHTMLAttributes<HTML
   return (
     <input
       {...props}
-      className={`w-full min-w-0 rounded-sm border border-hairline bg-surface px-3 py-2.5 text-ink placeholder:text-faint ${className}`}
+      className={`w-full min-w-0 rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs transition-shadow placeholder:text-faint focus:shadow-sm ${className}`}
     />
   )
 }
@@ -311,23 +311,21 @@ function StepperShell({
   children: ReactNode
 }) {
   return (
-    <div className="flex items-stretch rounded-sm border border-hairline bg-surface">
+    <div className="flex items-stretch gap-1 rounded-sm border border-hairline bg-surface p-1 shadow-xs">
       <button
         type="button"
         onClick={onDecrease}
         aria-label="Decrease"
-        className="w-11 shrink-0 text-lg text-muted active:opacity-50"
+        className="press flex w-10 shrink-0 items-center justify-center rounded-xs text-lg text-muted"
       >
         −
       </button>
-      <div className="flex flex-1 items-baseline justify-center gap-1 border-x border-hairline py-2.5">
-        {children}
-      </div>
+      <div className="flex flex-1 items-baseline justify-center gap-1 py-2">{children}</div>
       <button
         type="button"
         onClick={onIncrease}
         aria-label="Increase"
-        className="w-11 shrink-0 text-lg text-muted active:opacity-50"
+        className="press flex w-10 shrink-0 items-center justify-center rounded-xs text-lg text-muted"
       >
         +
       </button>
@@ -369,13 +367,13 @@ export function Switch({
       className="-m-2 shrink-0 p-2 disabled:opacity-40"
     >
       <span
-        className={`relative flex h-[22px] w-[38px] items-center rounded-full border transition-colors ${
-          checked ? 'border-accent bg-accent' : 'border-hairline bg-raised'
+        className={`relative flex h-[26px] w-[44px] items-center rounded-full border transition-colors duration-200 ${
+          checked ? 'border-accent bg-accent shadow-xs' : 'border-hairline bg-raised'
         }`}
       >
         <span
-          className={`absolute h-[15px] w-[15px] rounded-full transition-transform duration-150 ${
-            checked ? 'translate-x-[20px] bg-white' : 'translate-x-[2px] bg-faint'
+          className={`absolute h-[19px] w-[19px] rounded-full shadow-xs transition-transform duration-200 ${
+            checked ? 'translate-x-[22px] bg-white' : 'translate-x-[3px] bg-surface'
           }`}
         />
       </span>
@@ -403,12 +401,12 @@ export function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`rounded-sm border transition-colors ${
-        size === 'sm' ? 'px-2.5 py-1 text-[0.8125rem]' : 'px-3 py-1.5 text-sm'
+      className={`press rounded-full border font-medium transition-colors ${
+        size === 'sm' ? 'px-3.5 py-1.5 text-[0.8125rem]' : 'px-4 py-2 text-sm'
       } ${
         selected
           ? 'border-accent bg-accent-soft text-accent'
-          : 'border-hairline bg-surface text-muted'
+          : 'border-hairline bg-surface text-muted shadow-xs'
       }`}
     >
       {children}

@@ -51,8 +51,12 @@ export function Beans() {
           : undefined
       }
       action={
-        <Link to="/beans/new" aria-label="Add a bag" className="block p-2 text-accent">
-          <IconPlus className="h-5 w-5" />
+        <Link
+          to="/beans/new"
+          aria-label="Add a bag"
+          className="press flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white shadow-sm"
+        >
+          <IconPlus className="h-5 w-5" strokeWidth={2} />
         </Link>
       }
     >
@@ -104,9 +108,14 @@ export function Beans() {
       )}
 
       {results.length > 0 && (
-        <div className="grid grid-cols-2 gap-x-3.5 gap-y-6">
-          {results.map((bag) => (
-            <BagCard key={bag.id} bag={bag} url={urls.get(bag.photo_path ?? '') ?? null} />
+        <div className="grid grid-cols-2 gap-x-4 gap-y-7">
+          {results.map((bag, index) => (
+            <BagCard
+              key={bag.id}
+              bag={bag}
+              index={index}
+              url={urls.get(bag.photo_path ?? '') ?? null}
+            />
           ))}
         </div>
       )}
@@ -114,27 +123,32 @@ export function Beans() {
   )
 }
 
-function BagCard({ bag, url }: { bag: Bag; url: string | null }) {
+function BagCard({ bag, url, index }: { bag: Bag; url: string | null; index: number }) {
   return (
-    <Link to={`/beans/${bag.id}`} className="block">
-      <div className="aspect-[4/5] w-full overflow-hidden rounded-sm border border-hairline bg-raised">
+    <Link
+      to={`/beans/${bag.id}`}
+      className="press rise block"
+      // Staggered, but capped: past a handful the delay stops reading as
+      // choreography and starts reading as the app being slow.
+      style={{ animationDelay: `${Math.min(index, 7) * 45}ms` }}
+    >
+      <div className="aspect-[4/5] w-full overflow-hidden rounded-lg bg-raised shadow-sm">
         {url ? (
           <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-faint">
-            <IconBeans className="h-8 w-8" />
+            <IconBeans className="h-9 w-9" />
           </div>
         )}
       </div>
-      <div className="mt-2.5">
+      <div className="mt-3 px-0.5">
         <div className="font-display text-[1.0625rem] leading-snug tracking-tight text-ink">
           {bag.name}
         </div>
-        {bag.roaster && (
-          <div className="mt-0.5 truncate text-[0.8125rem] text-muted">{bag.roaster}</div>
-        )}
-        <div className="tnum mt-0.5 text-[0.8125rem] text-faint">
-          {formatOffRoast(bag.roast_date)}
+        {/* Roaster and age on one line: two stacked greys made the cards
+            different heights, which broke the grid's rhythm. */}
+        <div className="tnum mt-1 truncate text-[0.8125rem] text-muted">
+          {[bag.roaster, formatOffRoast(bag.roast_date)].filter(Boolean).join(' · ')}
         </div>
       </div>
     </Link>

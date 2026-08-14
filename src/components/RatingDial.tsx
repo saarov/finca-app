@@ -111,7 +111,8 @@ export function RatingDial({
     </svg>
   )
 
-  if (size === 'sm' || !onChange) {
+  // Compact and read-only: the arc alone, for list rows.
+  if (size === 'sm') {
     return (
       <span
         className="inline-flex items-center"
@@ -119,6 +120,30 @@ export function RatingDial({
       >
         {dial}
       </span>
+    )
+  }
+
+  // Read-only at full size still has to show the score. Returning only the
+  // arc here left the brew page displaying a rating with no number in it.
+  if (!onChange) {
+    return (
+      <div className="relative flex justify-center">
+        {dial}
+        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
+          <span
+            className="tnum font-display text-[2rem] leading-none"
+            style={{ color: value === null ? 'var(--faint)' : `var(--rating-${band(value)})` }}
+          >
+            {value ?? '—'}
+          </span>
+          <span
+            className="mt-0.5 text-[0.8125rem]"
+            style={{ color: value === null ? 'var(--faint)' : `var(--rating-${band(value)})` }}
+          >
+            {value === null ? 'Not rated' : ratingWord(value)}
+          </span>
+        </div>
+      </div>
     )
   }
 
