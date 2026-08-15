@@ -61,7 +61,8 @@ create table if not exists public.bags (
 
 create index if not exists bags_user_roast_idx
   on public.bags (user_id, roast_date desc, created_at desc);
-create index if not exists bags_coffee_idx on public.bags (coffee_id);
+-- bags_coffee_idx is created after the migration, since on an existing
+-- database the column it indexes does not exist until then.
 
 -- ---------------------------------------------------------------------------
 -- brews — the log
@@ -117,8 +118,19 @@ create index if not exists brews_bag_idx on public.brews (bag_id);
 drop index if exists public.bags_user_created_idx;
 alter table public.bags drop column if exists is_finished;
 
--- Roast level, added after the first version.
-alter table public.bags add column if not exists roast_level text;
+-- Roast level, added after the first version — to bags, which is where the
+-- identity columns lived at the time. Guarded on the split below not having
+-- happened yet, or a second run would put a stray empty column back on bags
+-- after the split had moved the real one to coffees.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'bags' and column_name = 'coffee_id'
+  ) then
+    alter table public.bags add column if not exists roast_level text;
+  end if;
+end $$;
 
 -- Brews can carry a photo of their own.
 alter table public.brews add column if not exists photo_path text;
@@ -174,6 +186,10 @@ begin
       drop column if exists notes;
   end if;
 end $$;
+
+-- Safe now: coffee_id exists whether the table was created fresh above or
+-- brought forward by the migration.
+create index if not exists bags_coffee_idx on public.bags (coffee_id);
 
 -- A note to the next brew about the grind.
 alter table public.brews add column if not exists grind_advice text;
