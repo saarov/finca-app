@@ -25,13 +25,6 @@
   --good: #4e8a4a;
   --good-soft: #e7efe3;
 
-  /* Each method has its own cast, so the Brew screen changes character with
-     the method rather than being one shade of terracotta throughout. Earthy
-     rather than saturated: these sit beside bone, not on white. */
-  --method-espresso: #8c3f2b;
-  --method-pourover: #b5552a;
-  --method-aeropress: #3f7480;
-  --method-frenchpress: #6b5178;
 
   /* Tasting notes take the colour of what they taste of. */
   --note-fruit: #b23a4b;
@@ -73,10 +66,6 @@
   --good: #6fae68;
   --good-soft: #1f2b1e;
 
-  --method-espresso: #cf6a4a;
-  --method-pourover: #d07b41;
-  --method-aeropress: #5e9fae;
-  --method-frenchpress: #9b81ab;
 
   --note-fruit: #d76c7c;
   --note-floral: #a98cd0;

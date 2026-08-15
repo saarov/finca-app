@@ -33,7 +33,6 @@ import {
   targetWaterG,
   type Stage,
 } from '../lib/methods'
-import { methodTint } from '../lib/methods'
 import { cueStage, cueTarget, primeAudio } from '../lib/cue'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
@@ -71,7 +70,7 @@ export function Brew() {
   useStageCues(timer.running, staged ? currentIndex : -1, overTarget)
 
   return (
-    <div style={{ '--method': methodTint(setup.method) } as React.CSSProperties}>
+    <>
       <Screen
         title="Finca"
         action={
@@ -252,7 +251,7 @@ export function Brew() {
         onClose={() => setFinishing(false)}
         onSaved={() => setFinishing(false)}
       />
-    </div>
+    </>
   )
 }
 
@@ -318,13 +317,10 @@ function MethodPicker({
               type="button"
               disabled={disabled && !selected}
               onClick={() => onChange(method.id)}
-              style={
-                selected
-                  ? { backgroundColor: methodTint(method.id), borderColor: methodTint(method.id) }
-                  : undefined
-              }
               className={`press shrink-0 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-30 ${
-                selected ? 'text-white shadow-sm' : 'border-hairline bg-surface text-muted shadow-xs'
+                selected
+                  ? 'border-accent bg-accent text-white shadow-sm'
+                  : 'border-hairline bg-surface text-muted shadow-xs'
               }`}
             >
               {method.label}
@@ -378,7 +374,7 @@ function TimerFace({
             style={{
               width: `${progress * 100}%`,
               opacity: running || started ? 1 : 0.4,
-              backgroundColor: overTarget ? 'var(--overrun)' : 'var(--method, var(--accent))',
+              backgroundColor: overTarget ? 'var(--overrun)' : 'var(--accent)',
             }}
           />
         )}

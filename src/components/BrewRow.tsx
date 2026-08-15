@@ -3,10 +3,13 @@ import { RatingDial } from './RatingDial'
 
 import { IconChevron } from './Icons'
 import { methodLabel } from '../lib/methods'
+import { noteTint } from '../lib/tastingNotes'
 import { formatDate, formatElapsed, formatRatio, formatTimeOfDay } from '../lib/format'
 import type { BrewWithBag } from '../lib/types'
 
-/** One line in the History feed or a bag's brew list. */
+const NOTES_SHOWN = 5
+
+/** One line in the History feed or a coffee's brew list. */
 export function BrewRow({
   brew,
   showCoffee = true,
@@ -46,6 +49,24 @@ export function BrewRow({
           </span>
         </div>
         <div className="mt-0.5 truncate text-[0.8125rem] text-faint">{subtitle}</div>
+
+        {/* How a cup tasted is the reason to scan the log at all, so it
+            belongs in the row rather than only behind a tap. Five, then a
+            count: enough to recognise a brew, short enough to stay one line
+            on a phone. */}
+        {brew.tasting_notes.length > 0 && (
+          <div className="mt-1 truncate text-[0.8125rem]">
+            {brew.tasting_notes.slice(0, NOTES_SHOWN).map((note, i) => (
+              <span key={note}>
+                {i > 0 && <span className="text-hairline"> · </span>}
+                <span style={{ color: noteTint(note) }}>{note}</span>
+              </span>
+            ))}
+            {brew.tasting_notes.length > NOTES_SHOWN && (
+              <span className="text-faint"> +{brew.tasting_notes.length - NOTES_SHOWN}</span>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-2.5">

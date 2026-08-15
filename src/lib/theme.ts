@@ -4,9 +4,16 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 
 const STORAGE_KEY = 'brew:theme'
 
+/**
+ * Light unless asked otherwise.
+ *
+ * Defaulting to the device meant a phone left in dark mode opened a coffee
+ * journal in near-black, which is not what the app is for. Matching the
+ * device is still on offer in Settings; it is just no longer assumed.
+ */
 function read(): ThemePreference {
   const stored = localStorage.getItem(STORAGE_KEY)
-  return stored === 'light' || stored === 'dark' ? stored : 'system'
+  return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'light'
 }
 
 function resolve(preference: ThemePreference): 'light' | 'dark' {
