@@ -1,8 +1,17 @@
+/**
+ * Drives the log sheet's drag gesture and checks both outcomes.
+ *
+ * A release short of halfway must travel home rather than jump; a release
+ * past halfway must slide out rather than vanish. "Still moving 60ms after
+ * release" is what distinguishes an animation from an instant change, and is
+ * the assertion that would have caught the sheet unmounting with no exit.
+ */
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
 
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
+const y = (t) => parseFloat(t.match(/,\s*([-\d.]+)\)$/)?.[1] ?? '0')
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ ...devices['iPhone 15 Pro'] })
@@ -14,58 +23,65 @@ if (await page.getByPlaceholder('you@example.com').isVisible().catch(() => false
   await page.waitForSelector('text=Target time')
 }
 
-await page.getByRole('button', { name: 'Start' }).click()
-await page.waitForTimeout(900)
-await page.getByRole('button', { name: 'Stop' }).click()
-await page.waitForSelector('text=Log this brew')
-// The selector resolves as the sheet starts sliding up, so a box measured
-// now points at where the header was, not where it will be.
-await page.waitForTimeout(600)
-console.log('sheet open and settled')
-
-const panel = page.locator("div[role=\"dialog\"] > div").first()
-const header = page.locator('text=Log this brew')
-const box = await header.boundingBox()
-
-// Drag down 80px — under the 120px dismiss threshold, so it must come back.
-await page.mouse.move(box.x + box.width / 2, box.y)
-await page.mouse.down()
-// A deliberate drag: ~80px over half a second, then a pause before letting
-// go, which is what "drag it partway and stop" actually looks like.
-for (const dy of [10, 25, 40, 55, 70, 80]) {
-  await page.mouse.move(box.x + box.width / 2, box.y + dy)
-  await page.waitForTimeout(80)
-  console.log('   move +' + String(dy).padStart(2) + 'px ->', await panel.evaluate((el) => getComputedStyle(el).transform))
+const panel = () => page.locator('div[role="dialog"] > div').first()
+let failures = 0
+const check = (ok, msg) => {
+  if (!ok) failures++
+  console.log((ok ? '  ok   ' : '  FAIL ') + msg)
 }
-await page.waitForTimeout(180)
-const mid = await panel.evaluate((el) => getComputedStyle(el).transform)
-console.log('while dragging      :', mid)
 
-// Sample the moment the transition is armed, before the offset is released.
-await page.mouse.up()
-await page.waitForTimeout(8)
-console.log('8ms after release   :', await panel.evaluate((el) => ({
-  t: getComputedStyle(el).transform, d: getComputedStyle(el).transitionDuration,
-})))
-// One frame after release the transition must be armed and the sheet still
-// displaced; if it jumped, it is already at zero here.
+async function openSheet() {
+  // The brew session survives in storage, so a second run would find a
+  // paused brew offering Resume rather than a fresh one offering Start.
+  await page.evaluate(() => localStorage.removeItem('brew:session'))
+  await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.waitForTimeout(700)
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.waitForSelector('text=Log this brew')
+  // The selector resolves as the sheet starts sliding up, so a box measured
+  // now points at where the header was, not where it will be.
+  await page.waitForTimeout(600)
+  return await page.locator('text=Log this brew').boundingBox()
+}
+
+/** Drags the header down by `distance` over roughly half a second. */
+async function drag(box, distance) {
+  await page.mouse.move(box.x + box.width / 2, box.y)
+  await page.mouse.down()
+  for (let i = 1; i <= 6; i++) {
+    await page.mouse.move(box.x + box.width / 2, box.y + (distance * i) / 6)
+    await page.waitForTimeout(70)
+  }
+  await page.waitForTimeout(160) // hold still, so this is not read as a flick
+  await page.mouse.up()
+}
+
+const height = await (async () => {
+  await openSheet()
+  return await panel().evaluate((el) => el.offsetHeight)
+})()
+console.log(`sheet is ${height}px tall, so halfway is ${Math.round(height / 2)}px\n`)
+
+console.log('released well short of halfway:')
+let box = await openSheet()
+await drag(box, Math.round(height * 0.25))
 await page.waitForTimeout(60)
-const justAfter = await panel.evaluate((el) => ({
-  transform: getComputedStyle(el).transform,
-  transition: getComputedStyle(el).transitionProperty + ' ' + getComputedStyle(el).transitionDuration,
-}))
-console.log('60ms after release  :', justAfter.transform)
-console.log('transition armed    :', justAfter.transition)
+const backMid = y(await panel().evaluate((el) => getComputedStyle(el).transform))
+check(backMid > 5, `still travelling 60ms after release (at ${backMid.toFixed(0)}px), so it animates`)
+await page.waitForTimeout(700)
+check(y(await panel().evaluate((el) => getComputedStyle(el).transform)) === 0, 'settled back at rest')
+check(await page.locator('text=Log this brew').isVisible(), 'sheet stayed open')
 
+console.log('\nreleased past halfway:')
+box = await openSheet()
+await drag(box, Math.round(height * 0.62))
+await page.waitForTimeout(60)
+const outMid = y(await panel().evaluate((el) => getComputedStyle(el).transform).catch(() => 'x(0)'))
+check(outMid > height * 0.62 + 5, `sliding out, not gone (at ${outMid.toFixed(0)}px of ${height})`)
 await page.waitForTimeout(600)
-const settled = await panel.evaluate((el) => getComputedStyle(el).transform)
-console.log('after settling      :', settled)
-const stillOpen = await page.locator('text=Log this brew').isVisible()
-console.log('sheet still open    :', stillOpen)
+check(!(await page.locator('text=Log this brew').isVisible()), 'sheet closed')
 
-const m = justAfter.transform.match(/matrix.*?,\s*([-\d.]+)\)$/)
-const yAfter = m ? parseFloat(m[1]) : 0
-console.log()
-console.log(yAfter > 5 ? 'PASS — still travelling 60ms after release, so it animates' : 'FAIL — already home, it snapped')
-console.log(settled === 'none' || settled.endsWith(', 0)') ? 'PASS — returned to rest' : 'FAIL — did not return')
+console.log(failures === 0 ? '\nall ok' : `\n${failures} failed`)
 await browser.close()
+process.exit(failures === 0 ? 0 : 1)
