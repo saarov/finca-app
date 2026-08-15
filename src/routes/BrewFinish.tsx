@@ -213,45 +213,52 @@ export function BrewFinish({
           yieldG={yieldG}
         />
 
-        {lastGrind?.advice && (
-          <p className="-mb-2 rounded-lg bg-accent-soft px-4 py-3 text-[0.8125rem] leading-relaxed text-accent">
-            Last time you noted: {adviceShort(lastGrind.advice)} from {lastGrind.setting}.
-          </p>
-        )}
+        <div>
+          {/* Grouped with the fields it qualifies rather than floated above
+              them on a negative margin, which crowded the labels. */}
+          {iced && (
+            <p className="mb-3 rounded-lg bg-raised px-4 py-3 text-[0.8125rem] leading-relaxed text-muted">
+              Iced at {Math.round(setup.icePct)}% — the figure below is the water poured over the
+              grounds, not counting the ice.
+            </p>
+          )}
 
-        {iced && (
-          <p className="-mb-2 rounded-lg bg-raised px-4 py-3 text-[0.8125rem] leading-relaxed text-muted">
-            Iced at {Math.round(setup.icePct)}% — the figure below is the water poured over the
-            grounds, not counting the ice.
-          </p>
-        )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={def.yieldLabel}>
-            <Stepper
-              value={yieldG}
-              onChange={setYieldG}
-              step={def.yieldMode === 'weight' ? 0.5 : 5}
-              min={0}
-              max={2000}
-              decimals={1}
-              suffix="g"
-            />
-          </Field>
-          <Field label="Water temp">
-            <OptionalStepper
-              value={tempC}
-              onChange={setTempC}
-              seed={def.suggestedTempC}
-              step={1}
-              min={60}
-              max={100}
-              suffix="°C"
-            />
-          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={def.yieldLabel}>
+              <Stepper
+                value={yieldG}
+                onChange={setYieldG}
+                step={def.yieldMode === 'weight' ? 0.5 : 5}
+                min={0}
+                max={2000}
+                decimals={1}
+                suffix="g"
+              />
+            </Field>
+            <Field label="Water temp">
+              <OptionalStepper
+                value={tempC}
+                onChange={setTempC}
+                seed={def.suggestedTempC}
+                step={1}
+                min={60}
+                max={100}
+                suffix="°C"
+              />
+            </Field>
+          </div>
         </div>
 
         <div>
+          {/* Sits with the field it is about. At the top of the sheet it was
+              a note about grind hovering over the water figures, which read
+              as belonging to them. */}
+          {lastGrind?.advice && (
+            <p className="mb-3 rounded-lg bg-accent-soft px-4 py-3 text-[0.8125rem] leading-relaxed text-accent">
+              Last time: {adviceShort(lastGrind.advice)} from {lastGrind.setting}.
+            </p>
+          )}
+
           <Field label="Grind setting">
             <TextInput
               value={grind}
