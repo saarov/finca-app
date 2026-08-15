@@ -119,7 +119,7 @@ export function Settings() {
 
         <p className="mt-3 flex items-baseline gap-2 font-display text-[1.0625rem] tracking-tight text-ink">
           Finca
-          <FincaMark className="h-[0.79em] shrink-0" />
+          <FincaMark className="h-[0.83em] shrink-0 translate-y-[0.04em]" />
         </p>
         <p className="mt-1 text-[0.875rem] text-muted">
           Made by Saar Ovadia ·{' '}
