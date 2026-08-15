@@ -24,7 +24,7 @@ import {
 import { CoffeePicker } from '../components/CoffeePicker'
 import { useBrewSession } from '../lib/brewSession'
 import { METHODS, iceSplit, targetWaterG } from '../lib/methods'
-import { NOTE_GROUPS } from '../lib/tastingNotes'
+import { NOTE_GROUPS, noteTint } from '../lib/tastingNotes'
 import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
 import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
 import { compressImage } from '../lib/storage'
@@ -416,12 +416,18 @@ function NotesStep({
       <div className="space-y-4">
         {NOTE_GROUPS.map((group) => (
           <div key={group.id}>
-            <div className="mb-2 text-[0.8125rem] text-faint">{group.label}</div>
+            <div
+              className="mb-2 text-[0.8125rem] font-medium"
+              style={{ color: `var(--note-${group.id})` }}
+            >
+              {group.label}
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {group.notes.map((note) => (
                 <Chip
                   key={note}
                   size="sm"
+                  tint={noteTint(note)}
                   selected={selected.includes(note)}
                   onClick={() => onToggle(note)}
                 >

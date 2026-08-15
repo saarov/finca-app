@@ -195,6 +195,14 @@ export function isMethodId(value: string): value is MethodId {
   return (METHOD_IDS as readonly string[]).includes(value)
 }
 
+/**
+ * The CSS colour carrying this method's identity, falling back to the accent
+ * for anything unrecognised in an old saved brew.
+ */
+export function methodTint(id: string): string {
+  return isMethodId(id) ? `var(--method-${id})` : 'var(--accent)'
+}
+
 export function methodLabel(id: string): string {
   return isMethodId(id) ? METHODS[id].label : id
 }

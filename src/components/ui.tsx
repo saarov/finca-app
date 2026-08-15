@@ -399,6 +399,7 @@ export function Chip({
   onClick,
   size = 'md',
   tone = 'accent',
+  tint,
 }: {
   selected?: boolean
   children: ReactNode
@@ -406,19 +407,35 @@ export function Chip({
   size?: 'sm' | 'md'
   /** `good` for a choice that reports nothing is wrong. */
   tone?: 'accent' | 'good'
+  /** An explicit colour, for chips that carry their own meaning. */
+  tint?: string
 }) {
+  // Mixed against the surface rather than pre-defined as a second token per
+  // colour: one value per hue, and the tint follows the theme automatically.
+  const tinted =
+    selected && tint
+      ? {
+          borderColor: tint,
+          color: tint,
+          backgroundColor: `color-mix(in oklab, ${tint} 14%, var(--surface))`,
+        }
+      : undefined
+
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={selected}
+      style={tinted}
       className={`press rounded-full border font-medium transition-colors ${
         size === 'sm' ? 'px-3.5 py-1.5 text-[0.8125rem]' : 'px-4 py-2 text-sm'
       } ${
         selected
-          ? tone === 'good'
-            ? 'border-good bg-good-soft text-good'
-            : 'border-accent bg-accent-soft text-accent'
+          ? tinted
+            ? ''
+            : tone === 'good'
+              ? 'border-good bg-good-soft text-good'
+              : 'border-accent bg-accent-soft text-accent'
           : 'border-hairline bg-surface text-muted shadow-xs'
       }`}
     >

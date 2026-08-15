@@ -33,6 +33,7 @@ import {
   targetWaterG,
   type Stage,
 } from '../lib/methods'
+import { methodTint } from '../lib/methods'
 import { cueStage, cueTarget, primeAudio } from '../lib/cue'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
@@ -70,7 +71,7 @@ export function Brew() {
   useStageCues(timer.running, staged ? currentIndex : -1, overTarget)
 
   return (
-    <>
+    <div style={{ '--method': methodTint(setup.method) } as React.CSSProperties}>
       <Screen
         title="Finca"
         action={
@@ -251,7 +252,7 @@ export function Brew() {
         onClose={() => setFinishing(false)}
         onSaved={() => setFinishing(false)}
       />
-    </>
+    </div>
   )
 }
 
@@ -317,10 +318,13 @@ function MethodPicker({
               type="button"
               disabled={disabled && !selected}
               onClick={() => onChange(method.id)}
-              className={`press shrink-0 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-30 ${
+              style={
                 selected
-                  ? 'border-accent bg-accent text-white shadow-sm'
-                  : 'border-hairline bg-surface text-muted shadow-xs'
+                  ? { backgroundColor: methodTint(method.id), borderColor: methodTint(method.id) }
+                  : undefined
+              }
+              className={`press shrink-0 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-30 ${
+                selected ? 'text-white shadow-sm' : 'border-hairline bg-surface text-muted shadow-xs'
               }`}
             >
               {method.label}
@@ -370,10 +374,12 @@ function TimerFace({
       <div className="mx-auto mt-5 h-1.5 w-full max-w-[260px] overflow-hidden rounded-full bg-hairline">
         {targetS !== null && (
           <div
-            className={`h-full rounded-full transition-[width] duration-150 ease-linear ${
-              overTarget ? 'bg-overrun' : 'bg-accent'
-            }`}
-            style={{ width: `${progress * 100}%`, opacity: running || started ? 1 : 0.4 }}
+            className="h-full rounded-full transition-[width] duration-150 ease-linear"
+            style={{
+              width: `${progress * 100}%`,
+              opacity: running || started ? 1 : 0.4,
+              backgroundColor: overTarget ? 'var(--overrun)' : 'var(--method, var(--accent))',
+            }}
           />
         )}
       </div>

@@ -40,6 +40,21 @@ export const NOTE_GROUPS: NoteGroup[] = [
 
 export const ALL_NOTES: string[] = NOTE_GROUPS.flatMap((g) => g.notes)
 
+const GROUP_OF_NOTE = new Map(
+  NOTE_GROUPS.flatMap((group) => group.notes.map((note) => [note, group.id] as const)),
+)
+
+/**
+ * The colour a note wears, taken from its family.
+ *
+ * Free-typed notes and anything retired from the list fall back to the
+ * accent rather than losing their colour entirely.
+ */
+export function noteTint(note: string): string {
+  const group = GROUP_OF_NOTE.get(note)
+  return group ? `var(--note-${group})` : 'var(--accent)'
+}
+
 /**
  * Roast levels offered in the bag form. Anything outside these three is
  * entered as free text, so a roaster's own wording survives.

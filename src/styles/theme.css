@@ -25,6 +25,21 @@
   --good: #4e8a4a;
   --good-soft: #e7efe3;
 
+  /* Each method has its own cast, so the Brew screen changes character with
+     the method rather than being one shade of terracotta throughout. Earthy
+     rather than saturated: these sit beside bone, not on white. */
+  --method-espresso: #8c3f2b;
+  --method-pourover: #b5552a;
+  --method-aeropress: #3f7480;
+  --method-frenchpress: #6b5178;
+
+  /* Tasting notes take the colour of what they taste of. */
+  --note-fruit: #b23a4b;
+  --note-floral: #7c5aa6;
+  --note-sweet: #a9702a;
+  --note-nutty: #7a5a3c;
+  --note-other: #4e7c5a;
+
   /* Rating ramp, poor to excellent. Earthy rather than signal red and green:
      a traffic-light palette would fight everything else on the page. */
   /* Elevation carries the warm cast of the ground. A neutral grey shadow on
@@ -57,6 +72,17 @@
   --danger: #c4574a;
   --good: #6fae68;
   --good-soft: #1f2b1e;
+
+  --method-espresso: #cf6a4a;
+  --method-pourover: #d07b41;
+  --method-aeropress: #5e9fae;
+  --method-frenchpress: #9b81ab;
+
+  --note-fruit: #d76c7c;
+  --note-floral: #a98cd0;
+  --note-sweet: #cf9a4d;
+  --note-nutty: #a8825e;
+  --note-other: #74ad88;
 
   /* Depth in the dark comes from black, not from the warm cast. */
   --elev-xs: 0 1px 2px rgba(0, 0, 0, 0.3);

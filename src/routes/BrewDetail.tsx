@@ -6,6 +6,7 @@ import { Button, Chip, ErrorNote, Label, Loading, Row, SectionHeading } from '..
 import { deleteBrew, getBrew } from '../lib/db'
 import { signedPhotoUrl } from '../lib/storage'
 import { adviceLabel } from '../lib/grindAdvice'
+import { noteTint } from '../lib/tastingNotes'
 import { useAsync } from '../lib/useAsync'
 import { useBrewSession } from '../lib/brewSession'
 import { METHODS, isMethodId, methodLabel, stageWaterG } from '../lib/methods'
@@ -189,7 +190,7 @@ export function BrewDetail() {
           <SectionHeading>Tasting notes</SectionHeading>
           <div className="flex flex-wrap gap-1.5">
             {brew.tasting_notes.map((note) => (
-              <Chip key={note} size="sm" selected>
+              <Chip key={note} size="sm" tint={noteTint(note)} selected>
                 {note}
               </Chip>
             ))}

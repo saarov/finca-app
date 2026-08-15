@@ -83,7 +83,7 @@ export function SegmentedBar({
                   width: `${width}%`,
                   // A graded ramp rather than distinct hues: the segments are
                   // a sequence, and one accent keeps the palette honest.
-                  backgroundColor: 'var(--accent)',
+                  backgroundColor: 'var(--method, var(--accent))',
                   opacity: Math.max(0.28, 1 - i * 0.22),
                 }}
                 className="flex h-full items-center justify-center overflow-hidden border-r border-ground last:border-r-0"

@@ -20,7 +20,7 @@ import { GRIND_ADVICE, type GrindAdvice } from '../lib/grindAdvice'
 import { getBrew, listCoffees, updateBrew } from '../lib/db'
 import { deleteBagPhoto, signedPhotoUrl, uploadBrewPhoto } from '../lib/storage'
 import { METHODS, isMethodId, methodLabel } from '../lib/methods'
-import { NOTE_GROUPS } from '../lib/tastingNotes'
+import { NOTE_GROUPS, noteTint } from '../lib/tastingNotes'
 import { formatDate } from '../lib/format'
 import type { BrewWithBag, CoffeeWithBags } from '../lib/types'
 
@@ -226,6 +226,7 @@ export function BrewEdit() {
                     <Chip
                       key={note}
                       size="sm"
+                      tint={noteTint(note)}
                       selected={notes.includes(note)}
                       onClick={() =>
                         setNotes((prev) =>
