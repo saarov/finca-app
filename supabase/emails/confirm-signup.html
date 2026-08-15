@@ -1,0 +1,96 @@
+<!--
+  Supabase → Authentication → Emails → "Confirm signup".
+  Paste the body below into the template field; the subject is in README.md.
+
+  Written for mail clients, not browsers, so it breaks the app's own rules on
+  purpose: table layout instead of flex, inline styles instead of tokens, and
+  no custom properties — Gmail strips <style> blocks and understands neither
+  var() nor flexbox. Georgia stands in for the app's Iowan Old Style, which is
+  the same fallback the app itself uses.
+
+  {{ .ConfirmationURL }} is Supabase's; it carries the token and expires.
+-->
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+
+<!-- Inbox preview line. Hidden in the body itself. -->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">
+  One tap and your brewing log is ready.
+</div>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"
+       style="background-color:#f7f4ef;margin:0;padding:32px 16px;
+              -webkit-text-size-adjust:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+  <tr>
+    <td align="center">
+
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="460"
+             style="width:100%;max-width:460px">
+
+        <!-- Wordmark. The carafe is decorative: images are blocked by default
+             in plenty of clients, so the name is live text beside it. -->
+        <tr>
+          <td align="center" style="padding:0 0 26px">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="font-family:Georgia,'Iowan Old Style','Times New Roman',serif;
+                           font-size:30px;line-height:30px;color:#1a1714;letter-spacing:-0.4px;
+                           padding-right:9px">Finca</td>
+                <td>
+                  <img src="https://finca-jet.vercel.app/icon-192.png" width="26" height="26" alt=""
+                       style="display:block;border:0;width:26px;height:26px;border-radius:6px">
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="background-color:#fffdf9;border:1px solid #ddd5c9;border-radius:18px;padding:34px 30px">
+
+            <p style="margin:0 0 10px;font-family:Georgia,'Iowan Old Style','Times New Roman',serif;
+                      font-size:22px;line-height:28px;color:#1a1714">
+              Confirm your email
+            </p>
+
+            <p style="margin:0 0 26px;font-size:15px;line-height:23px;color:#6b6259">
+              One tap and your brewing log is ready — every cup, and the recipe that made it.
+            </p>
+
+            <!-- Outlook ignores padding on <a>, so the cell carries it. -->
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" bgcolor="#b5552a" style="border-radius:12px">
+                  <a href="{{ .ConfirmationURL }}"
+                     style="display:inline-block;padding:14px 30px;font-size:15px;font-weight:600;
+                            line-height:20px;color:#fffdf9;text-decoration:none;border-radius:12px;
+                            mso-line-height-rule:exactly">Confirm email address</a>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:26px 0 6px;font-size:13px;line-height:19px;color:#6b6259">
+              Or paste this into your browser:
+            </p>
+            <p style="margin:0;font-size:12px;line-height:18px;word-break:break-all">
+              <!-- Muted, not accent: four wrapped lines of terracotta outshouted
+                   the button, and anyone reading this line is copying it rather
+                   than clicking it. -->
+              <a href="{{ .ConfirmationURL }}" style="color:#9a9089;text-decoration:underline">{{ .ConfirmationURL }}</a>
+            </p>
+
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:22px 6px 0;font-size:12px;line-height:18px;color:#9a9089">
+            You are getting this because someone used this address to sign up for Finca.
+            If that was not you, ignore this message and nothing will happen.
+          </td>
+        </tr>
+
+      </table>
+
+    </td>
+  </tr>
+</table>
