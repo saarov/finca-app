@@ -157,6 +157,7 @@ export function Stepper({
       <input
         type="text"
         inputMode="decimal"
+        size={Math.max(2, String(round(value, decimals)).length)}
         value={Number.isFinite(value) ? String(round(value, decimals)) : ''}
         onChange={(e) => {
           const parsed = Number(e.target.value.replace(',', '.'))
@@ -169,9 +170,8 @@ export function Stepper({
             round(Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : min)), decimals),
           )
         }}
-        className={`tnum w-full min-w-0 bg-transparent text-[1.0625rem] outline-none ${
-          prefix ? 'text-left' : 'text-center'
-        }`}
+        className="tnum w-auto min-w-0 bg-transparent text-center text-[1.0625rem] outline-none"
+
       />
       {suffix && <span className="shrink-0 pr-1 text-xs text-faint">{suffix}</span>}
     </StepperShell>
@@ -226,7 +226,8 @@ export function DurationStepper({
           if (e.key === 'Enter') e.currentTarget.blur()
         }}
         aria-label="Minutes and seconds"
-        className="tnum w-full min-w-0 bg-transparent text-center text-[1.0625rem] outline-none"
+        size={5}
+        className="tnum w-auto min-w-0 bg-transparent text-center text-[1.0625rem] outline-none"
       />
       <span className="shrink-0 pr-1 text-xs text-faint">min</span>
     </StepperShell>
@@ -270,6 +271,7 @@ export function OptionalStepper({
       <input
         type="text"
         inputMode="decimal"
+        size={Math.max(2, String(value === null ? seed : round(value, decimals)).length)}
         value={value === null ? '' : String(round(value, decimals))}
         placeholder={String(seed)}
         onChange={(e) => {
@@ -294,7 +296,7 @@ export function OptionalStepper({
               : null,
           )
         }}
-        className="tnum w-full min-w-0 bg-transparent text-center text-[1.0625rem] outline-none placeholder:text-faint"
+        className="tnum w-auto min-w-0 bg-transparent text-center text-[1.0625rem] outline-none placeholder:text-faint"
       />
       {suffix && <span className="shrink-0 pr-1 text-xs text-faint">{suffix}</span>}
     </StepperShell>
