@@ -37,7 +37,7 @@ export function BrewRow({
         <div className="flex items-baseline gap-2">
           <span className="truncate text-[0.9375rem] text-ink">{methodLabel(brew.method)}</span>
           {brew.is_iced && (
-            <span className="shrink-0 rounded-xs border border-hairline px-1.5 py-px text-[0.6875rem] tracking-wide text-muted">
+            <span className="shrink-0 rounded-xs border border-water/40 bg-water-soft px-1.5 py-px text-[0.6875rem] tracking-wide text-water">
               Iced
             </span>
           )}

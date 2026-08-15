@@ -18,6 +18,7 @@ import { RatingField } from '../components/RatingDial'
 import { CoffeePicker } from '../components/CoffeePicker'
 import { GRIND_ADVICE, type GrindAdvice } from '../lib/grindAdvice'
 import { getBrew, listCoffees, updateBrew } from '../lib/db'
+import { toast } from '../lib/toast'
 import { deleteBagPhoto, signedPhotoUrl, uploadBrewPhoto } from '../lib/storage'
 import { METHODS, isMethodId, methodLabel } from '../lib/methods'
 import { NOTE_GROUPS, noteTint } from '../lib/tastingNotes'
@@ -113,6 +114,7 @@ export function BrewEdit() {
         await deleteBagPhoto(brew.photo_path)
       }
 
+      toast('Changes saved')
       navigate(`/history/${brew.id}`, { replace: true })
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Could not save that brew.')

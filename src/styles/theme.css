@@ -24,6 +24,10 @@
      flag; "spot on" is the one note that is not asking for anything. */
   --good: #4e8a4a;
   --good-soft: #e7efe3;
+  /* Water. Dusty rather than saturated, so it sits on bone beside the
+     terracotta instead of fighting it. */
+  --water: #3a6b94;
+  --water-soft: #e3ebf2;
 
 
   /* Tasting notes take the colour of what they taste of. */
@@ -65,6 +69,8 @@
   --danger: #c4574a;
   --good: #6fae68;
   --good-soft: #1f2b1e;
+  --water: #6fa6ce;
+  --water-soft: #1b2733;
 
 
   --note-fruit: #d76c7c;
@@ -107,6 +113,8 @@
   --color-danger: var(--danger);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
+  --color-water: var(--water);
+  --color-water-soft: var(--water-soft);
 
   /* Still no webfonts — everything here ships with the OS and paints on the
      first frame.
@@ -309,4 +317,46 @@
   to {
     opacity: 1;
   }
+}
+
+/* The saved confirmation: the pill arrives, then the tick draws itself. */
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes toast-tick {
+  from {
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@utility toast-in {
+  animation:
+    toast-in 320ms var(--ease-spring) both,
+    toast-out 260ms var(--ease-out) 1640ms both;
+}
+
+@utility toast-tick {
+  stroke-dasharray: 22;
+  animation: toast-tick 340ms var(--ease-out) 140ms both;
 }

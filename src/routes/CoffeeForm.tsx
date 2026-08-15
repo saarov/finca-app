@@ -10,6 +10,7 @@ import {
   type CoffeeDraft,
 } from '../components/CoffeeFields'
 import { createBag, getCoffee } from '../lib/db'
+import { toast } from '../lib/toast'
 import { signedPhotoUrl } from '../lib/storage'
 import { todayISODate } from '../lib/format'
 import type { Coffee } from '../lib/types'
@@ -59,6 +60,7 @@ export function CoffeeForm() {
     try {
       const saved = await persistCoffeeDraft(draft, coffee ?? undefined)
       if (!editing) await createBag({ coffee_id: saved.id, roast_date: roastDate || null })
+      toast(editing ? 'Changes saved' : 'Coffee saved')
       navigate(`/beans/${saved.id}`, { replace: true })
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Could not save that coffee.')

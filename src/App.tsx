@@ -4,6 +4,7 @@ import { BrewSessionProvider } from './lib/brewSession'
 import { isConfigured } from './lib/supabase'
 import { BottomNav } from './components/BottomNav'
 import { PendingBanner } from './components/PendingBanner'
+import { Toaster } from './components/Toaster'
 import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
 import { Setup } from './routes/Setup'
@@ -56,6 +57,7 @@ function Gate() {
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <Toaster />
       <PendingBanner />
       <BottomNav />
     </BrewSessionProvider>

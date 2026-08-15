@@ -23,6 +23,7 @@ export function SegmentedBar({
   disabled = false,
   locked,
   marker = null,
+  tint = 'var(--accent)',
   formatValue,
 }: {
   total: number
@@ -40,6 +41,8 @@ export function SegmentedBar({
   locked?: boolean[]
   /** Absolute position of a progress marker, in the same units as `total`. */
   marker?: number | null
+  /** The colour of the segments. */
+  tint?: string
   formatValue: (value: number) => string
 }) {
   const barRef = useRef<HTMLDivElement>(null)
@@ -83,7 +86,7 @@ export function SegmentedBar({
                   width: `${width}%`,
                   // A graded ramp rather than distinct hues: the segments are
                   // a sequence, and one accent keeps the palette honest.
-                  backgroundColor: 'var(--accent)',
+                  backgroundColor: tint,
                   opacity: Math.max(0.28, 1 - i * 0.22),
                 }}
                 className="flex h-full items-center justify-center overflow-hidden border-r border-ground last:border-r-0"
@@ -166,8 +169,9 @@ export function SegmentedBar({
               >
                 <span className="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-ground" />
                 <span
+                  style={dragging === i ? { borderColor: tint } : undefined}
                   className={`pointer-events-none absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border bg-surface transition-transform ${
-                    dragging === i ? 'scale-125 border-accent' : 'border-hairline'
+                    dragging === i ? 'scale-125' : 'border-hairline'
                   }`}
                 />
               </div>

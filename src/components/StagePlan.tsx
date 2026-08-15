@@ -111,7 +111,7 @@ export function StagePlan({
       {pouring.length > 1 && (
         <section>
           <div className="mb-2 flex items-center justify-between gap-3">
-            <Label>Water</Label>
+            <Label className="text-water">Water</Label>
             <div className="flex items-center gap-3">
               <span className="tnum text-[0.8125rem] text-faint">
                 {Math.round(totalWaterG)} g total
@@ -138,6 +138,7 @@ export function StagePlan({
             snap={1}
             disabled={disabled}
             locked={weightLocks}
+            tint="var(--water)"
             formatValue={(g) => `${Math.round(g)} g`}
           />
         </section>

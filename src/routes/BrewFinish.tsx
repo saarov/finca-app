@@ -27,6 +27,7 @@ import { METHODS, iceSplit, targetWaterG } from '../lib/methods'
 import { NOTE_GROUPS, noteTint } from '../lib/tastingNotes'
 import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
 import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
+import { toast } from '../lib/toast'
 import { compressImage } from '../lib/storage'
 import { GRIND_ADVICE, adviceShort, type GrindAdvice } from '../lib/grindAdvice'
 import { formatElapsed, formatOffTarget, round, todayISODate } from '../lib/format'
@@ -151,6 +152,7 @@ export function BrewFinish({
 
       const photo_path = photo ? await uploadBrewPhoto(photo) : null
       await createBrew({ ...row, bag_id: finalBagId, photo_path })
+      toast('Brew saved')
       finish()
     } catch (e: unknown) {
       if (!isNetworkError(e)) {
@@ -174,6 +176,7 @@ export function BrewFinish({
           coffeePhoto: newCoffee?.photoFile ? await compressImage(newCoffee.photoFile) : undefined,
           brewPhoto: photo ? await compressImage(photo) : undefined,
         })
+        toast('Saved on this device')
         finish()
       } catch {
         setError('No connection, and this device would not let the brew be held locally.')
