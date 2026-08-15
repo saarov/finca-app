@@ -6,7 +6,7 @@ import { IconBeans, IconClose, IconPlus, IconSearch } from '../components/Icons'
 import { listCoffees } from '../lib/db'
 import { useAsync } from '../lib/useAsync'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
-import { formatOffRoast } from '../lib/format'
+import { formatOffRoastShort } from '../lib/format'
 import { newestBag, type CoffeeWithBags } from '../lib/types'
 
 /**
@@ -161,7 +161,7 @@ function CoffeeCard({
         <div className="tnum mt-1 truncate text-[0.8125rem] text-muted">
           {[
             coffee.roaster,
-            bagCount === 0 ? 'No bags yet' : formatOffRoast(fresh?.roast_date),
+            bagCount === 0 ? 'No bags yet' : formatOffRoastShort(fresh?.roast_date),
             bagCount > 1 ? `${bagCount} bags` : null,
           ]
             .filter(Boolean)

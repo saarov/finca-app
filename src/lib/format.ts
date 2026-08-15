@@ -103,6 +103,18 @@ export function formatOffRoast(roastDate: string | null | undefined): string {
   return `${days} days off roast`
 }
 
+/**
+ * Days off roast in as few characters as possible, for a grid card where the
+ * roaster, the age and the bag count share one line.
+ */
+export function formatOffRoastShort(roastDate: string | null | undefined): string {
+  const days = daysOffRoast(roastDate)
+  if (days === null) return 'No date'
+  if (days < 0) return 'Not yet roasted'
+  if (days === 0) return 'Today'
+  return `${days}d off roast`
+}
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     day: 'numeric',
