@@ -245,9 +245,13 @@ notify pgrst, 'reload schema';
 -- updated_at maintenance
 -- ---------------------------------------------------------------------------
 
+-- search_path is pinned empty so the function cannot be redirected by whatever
+-- the caller happens to have set. Nothing here needs it: now() lives in
+-- pg_catalog, which is searched implicitly and cannot be shadowed.
 create or replace function public.touch_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
