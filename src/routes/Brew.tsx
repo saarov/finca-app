@@ -17,7 +17,7 @@ import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
 import { useBrewSession } from '../lib/brewSession'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
-import { adviceLabel, adviceShort } from '../lib/grindAdvice'
+import { adviceLabel } from '../lib/grindAdvice'
 import { useAsync } from '../lib/useAsync'
 import { useStartDelay } from '../lib/theme'
 import {
@@ -644,7 +644,7 @@ function Recipe({
             suffix="g"
           />
         </Field>
-        <Field label="Ratio">
+        <Field label="Ratio" trailing={`${totalWater.toFixed(0)} g`}>
           <Stepper
             value={ratio}
             onChange={(ratio) => onPatch({ ratio })}
@@ -652,7 +652,6 @@ function Recipe({
             min={1}
             max={30}
             prefix="1:"
-            suffix={`· ${totalWater.toFixed(0)} g`}
           />
         </Field>
       </div>
@@ -672,13 +671,10 @@ function Recipe({
         <Field label="Grind">
           <TextInput
             value={grind}
-            placeholder={
-              lastGrind
-                ? `Last: ${lastGrind.setting}${
-                    adviceShort(lastGrind.advice) ? ` \u00b7 ${adviceShort(lastGrind.advice)}` : ''
-                  }`
-                : def.grindHint
-            }
+            // Just the setting. The advice has its own note above the timer
+            // now, and appending it here only truncated mid-phrase in a
+            // half-width field.
+            placeholder={lastGrind ? lastGrind.setting : def.grindHint}
             onChange={(e) => onPatch({ grind: e.target.value })}
           />
         </Field>
@@ -710,17 +706,19 @@ function Recipe({
                 />
               </Field>
 
-              {/* What the percentage actually means on the scale. */}
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <div className="rounded-sm bg-raised px-4 py-3">
-                  <span className="label block">Ice in the vessel</span>
-                  <span className="tnum mt-0.5 block text-[1.0625rem]">{iceG} g</span>
+              {/* What the percentage actually means on the scale.
+                  Two side-by-side panels put a wrapping label above one
+                  figure and a single line above the other, so the numbers
+                  never lined up. Stacked rows align them by construction and
+                  give each label the full width it needs. */}
+              <div className="mt-3 overflow-hidden rounded-sm bg-raised">
+                <div className="flex items-baseline justify-between gap-3 px-4 py-3">
+                  <span className="label">Ice in the vessel</span>
+                  <span className="tnum shrink-0 text-[1.0625rem]">{iceG} g</span>
                 </div>
-                <div className="rounded-sm bg-accent-soft px-4 py-3">
-                  <span className="label block text-accent">Water to pour</span>
-                  <span className="tnum mt-0.5 block text-[1.0625rem] text-accent">
-                    {brewWater} g
-                  </span>
+                <div className="flex items-baseline justify-between gap-3 bg-accent-soft px-4 py-3">
+                  <span className="label text-accent">Water to pour</span>
+                  <span className="tnum shrink-0 text-[1.0625rem] text-accent">{brewWater} g</span>
                 </div>
               </div>
             </div>

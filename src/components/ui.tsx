@@ -92,10 +92,13 @@ export function Row({
 export function Field({
   label,
   hint,
+  trailing,
   children,
 }: {
   label: string
   hint?: string
+  /** Sits opposite the label — for a figure the control has no room for. */
+  trailing?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -103,7 +106,10 @@ export function Field({
     // with a wide intrinsic size — a date input on iOS especially — refuses to
     // shrink into its column and overlaps the field beside it.
     <label className="block min-w-0">
-      <span className="label mb-1.5 block">{label}</span>
+      <span className="mb-1.5 flex items-baseline justify-between gap-2">
+        <span className="label">{label}</span>
+        {trailing && <span className="tnum shrink-0 text-[0.6875rem] text-faint">{trailing}</span>}
+      </span>
       {children}
       {hint && <span className="mt-1 block text-xs text-faint">{hint}</span>}
     </label>
@@ -170,10 +176,10 @@ export function Stepper({
             round(Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : min)), decimals),
           )
         }}
-        className="tnum w-auto min-w-0 bg-transparent text-center text-[1.0625rem] outline-none"
+        className="tnum w-auto shrink-0 bg-transparent text-center text-[1.0625rem] outline-none"
 
       />
-      {suffix && <span className="shrink-0 pr-1 text-xs text-faint">{suffix}</span>}
+      {suffix && <span className="min-w-0 truncate pr-1 text-xs text-faint">{suffix}</span>}
     </StepperShell>
   )
 }
@@ -227,7 +233,7 @@ export function DurationStepper({
         }}
         aria-label="Minutes and seconds"
         size={5}
-        className="tnum w-auto min-w-0 bg-transparent text-center text-[1.0625rem] outline-none"
+        className="tnum w-auto shrink-0 bg-transparent text-center text-[1.0625rem] outline-none"
       />
       <span className="shrink-0 pr-1 text-xs text-faint">min</span>
     </StepperShell>
@@ -296,9 +302,9 @@ export function OptionalStepper({
               : null,
           )
         }}
-        className="tnum w-auto min-w-0 bg-transparent text-center text-[1.0625rem] outline-none placeholder:text-faint"
+        className="tnum w-auto shrink-0 bg-transparent text-center text-[1.0625rem] outline-none placeholder:text-faint"
       />
-      {suffix && <span className="shrink-0 pr-1 text-xs text-faint">{suffix}</span>}
+      {suffix && <span className="min-w-0 truncate pr-1 text-xs text-faint">{suffix}</span>}
     </StepperShell>
   )
 }
