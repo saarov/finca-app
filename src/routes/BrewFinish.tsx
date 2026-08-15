@@ -29,7 +29,7 @@ import { createBrew, lastGrindForMethod, listBags, type LastGrind } from '../lib
 import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
 import { compressImage } from '../lib/storage'
 import { GRIND_ADVICE, adviceShort, type GrindAdvice } from '../lib/grindAdvice'
-import { formatElapsed, formatOffRoast, round } from '../lib/format'
+import { formatElapsed, formatOffRoast, formatOffTarget, round } from '../lib/format'
 import type { Bag } from '../lib/types'
 
 /**
@@ -359,11 +359,7 @@ function Summary({
         {round(doseG, 1)} g in
         {ratio && ` · 1:${round(ratio, 1)}`}
         {overrun !== null && Math.abs(overrun) >= 0.1 && (
-          <span className={overrun > 0 ? 'text-overrun' : ''}>
-            {' '}
-            · {overrun > 0 ? '+' : '−'}
-            {Math.abs(overrun).toFixed(1)}s on target
-          </span>
+          <span className={overrun > 0 ? 'text-overrun' : ''}> · {formatOffTarget(overrun)}</span>
         )}
       </div>
     </div>

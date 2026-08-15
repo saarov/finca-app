@@ -49,6 +49,22 @@ export function formatDelta(seconds: number): string {
   return `${sign}${Math.abs(seconds).toFixed(1)}s`
 }
 
+/**
+ * How far a brew landed from its target, in words.
+ *
+ * A signed count of seconds is fine for the second or two a shot runs over,
+ * but reads badly at any scale beyond that: a pour-over stopped at sixteen
+ * seconds against a three minute target came out as "−164.0s on target",
+ * which states an undershoot in the grammar of an overrun. Past a minute the
+ * gap is given as a duration, and the direction is always a word.
+ */
+export function formatOffTarget(deltaS: number): string {
+  const magnitude = Math.abs(deltaS)
+  const direction = deltaS > 0 ? 'over' : 'under'
+  const amount = magnitude < 60 ? `${magnitude.toFixed(1)}s` : formatClock(magnitude)
+  return `${amount} ${direction} target`
+}
+
 /** Derived, never stored: a stored ratio would drift from dose and yield. */
 export function ratioOf(doseG: number, yieldG: number): number | null {
   if (!doseG || doseG <= 0 || !yieldG || yieldG <= 0) return null

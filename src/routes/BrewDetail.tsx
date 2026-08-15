@@ -12,7 +12,7 @@ import { METHODS, isMethodId, methodLabel, stageWaterG } from '../lib/methods'
 import {
   formatClock,
   formatDate,
-  formatDelta,
+  formatOffTarget,
   formatElapsed,
   formatRatio,
   formatTimeOfDay,
@@ -97,7 +97,7 @@ export function BrewDetail() {
           {overrun !== null && Math.abs(overrun) >= 0.1 && (
             <span className={overrun > 0 ? 'text-overrun' : ''}>
               {' · '}
-              {formatDelta(overrun)} on {formatClock(brew.target_time_s ?? 0)}
+              {formatOffTarget(overrun)}
             </span>
           )}
         </div>
