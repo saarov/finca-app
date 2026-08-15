@@ -20,6 +20,10 @@
   --accent-soft: #f4e7dc;
   --overrun: #b4761f;
   --danger: #9e3b2f;
+  /* Nothing to change. The accent is a warm red-brown, which reads as a
+     flag; "spot on" is the one note that is not asking for anything. */
+  --good: #4e8a4a;
+  --good-soft: #e7efe3;
 
   /* Rating ramp, poor to excellent. Earthy rather than signal red and green:
      a traffic-light palette would fight everything else on the page. */
@@ -51,6 +55,8 @@
   --accent-soft: #38271c;
   --overrun: #d2913a;
   --danger: #c4574a;
+  --good: #6fae68;
+  --good-soft: #1f2b1e;
 
   /* Depth in the dark comes from black, not from the warm cast. */
   --elev-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -84,6 +90,8 @@
   --color-accent-soft: var(--accent-soft);
   --color-overrun: var(--overrun);
   --color-danger: var(--danger);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
 
   /* Still no webfonts — everything here ships with the OS and paints on the
      first frame.

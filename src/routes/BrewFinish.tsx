@@ -248,7 +248,13 @@ export function BrewFinish({
               a note about grind hovering over the water figures, which read
               as belonging to them. */}
           {lastGrind?.advice && (
-            <p className="mb-3 rounded-lg bg-accent-soft px-4 py-3 text-[0.8125rem] leading-relaxed text-accent">
+            <p
+              className={`mb-3 rounded-lg px-4 py-3 text-[0.8125rem] leading-relaxed ${
+                lastGrind.advice === 'perfect'
+                  ? 'bg-good-soft text-good'
+                  : 'bg-accent-soft text-accent'
+              }`}
+            >
               Last time: {adviceShort(lastGrind.advice)} from {lastGrind.setting}.
             </p>
           )}
@@ -270,6 +276,7 @@ export function BrewFinish({
                 <Chip
                   key={option.id}
                   size="sm"
+                  tone={option.id === 'perfect' ? 'good' : 'accent'}
                   selected={advice === option.id}
                   onClick={() => setAdvice(advice === option.id ? null : option.id)}
                 >

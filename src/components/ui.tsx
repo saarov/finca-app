@@ -398,11 +398,14 @@ export function Chip({
   children,
   onClick,
   size = 'md',
+  tone = 'accent',
 }: {
   selected?: boolean
   children: ReactNode
   onClick?: () => void
   size?: 'sm' | 'md'
+  /** `good` for a choice that reports nothing is wrong. */
+  tone?: 'accent' | 'good'
 }) {
   return (
     <button
@@ -413,7 +416,9 @@ export function Chip({
         size === 'sm' ? 'px-3.5 py-1.5 text-[0.8125rem]' : 'px-4 py-2 text-sm'
       } ${
         selected
-          ? 'border-accent bg-accent-soft text-accent'
+          ? tone === 'good'
+            ? 'border-good bg-good-soft text-good'
+            : 'border-accent bg-accent-soft text-accent'
           : 'border-hairline bg-surface text-muted shadow-xs'
       }`}
     >

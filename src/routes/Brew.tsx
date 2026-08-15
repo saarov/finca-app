@@ -259,17 +259,26 @@ export function Brew() {
 
 /** What the last brew of this method said to change about the grind. */
 function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
+  // "Spot on" is the one note that asks for nothing, so it should not wear
+  // the same warm red as the two that do.
   const perfect = lastGrind.advice === 'perfect'
+  const tone = perfect ? 'good' : 'accent'
 
   return (
-    <div className="rise mt-5 flex items-start gap-3 rounded-lg bg-accent-soft px-4 py-3.5 shadow-xs">
+    <div
+      className={`rise mt-5 flex items-start gap-3 rounded-lg px-4 py-3.5 shadow-xs ${
+        perfect ? 'bg-good-soft' : 'bg-accent-soft'
+      }`}
+    >
       <span
         aria-hidden="true"
         className="mt-[3px] h-2 w-2 shrink-0 rounded-full"
-        style={{ backgroundColor: 'var(--accent)' }}
+        style={{ backgroundColor: `var(--${tone})` }}
       />
       <div className="min-w-0">
-        <span className="label text-accent">From your last brew</span>
+        <span className={`label ${perfect ? 'text-good' : 'text-accent'}`}>
+          From your last brew
+        </span>
         <p className="mt-1 text-[0.9375rem] leading-snug text-ink">
           {perfect ? (
             <>

@@ -196,6 +196,7 @@ export function BrewEdit() {
               <Chip
                 key={option.id}
                 size="sm"
+                tone={option.id === 'perfect' ? 'good' : 'accent'}
                 selected={advice === option.id}
                 onClick={() => setAdvice(advice === option.id ? null : option.id)}
               >
