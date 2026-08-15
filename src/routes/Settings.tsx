@@ -115,9 +115,23 @@ export function Settings() {
 
       <section className="mt-10 border-t border-hairline pt-6">
         <Label>About</Label>
-        <p className="mt-2.5 text-[0.8125rem] leading-relaxed text-faint">
-          Brews and bags are stored in your own Supabase project and are readable only by this
-          account. Sign in on any device to see the same journal.
+
+        <p className="mt-3 font-display text-[1.0625rem] tracking-tight text-ink">Brew Journal</p>
+        <p className="mt-1 text-[0.875rem] text-muted">
+          Made by Saar Ovadia ·{' '}
+          <a
+            href="https://instagram.com/saar.ov"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="text-accent"
+          >
+            @saar.ov
+          </a>
+        </p>
+
+        <p className="mt-4 text-[0.8125rem] leading-relaxed text-faint">
+          Coffees, bags and brews are stored in your own Supabase project and are readable only by
+          this account. Sign in on any device to see the same journal.
         </p>
       </section>
     </Screen>
