@@ -20,7 +20,7 @@ export function Screen({
   action?: ReactNode
   /** Shows a back chevron; `true` goes up one entry in history. */
   back?: boolean | string
-  /** Sits before the title — the app mark, on the screen that carries the name. */
+  /** Sits after the title — the app mark, on the screen that carries the name. */
   mark?: ReactNode
   children: ReactNode
   padded?: boolean
@@ -42,9 +42,9 @@ export function Screen({
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="flex items-center gap-2 truncate font-display text-[1.75rem] leading-tight tracking-tight text-ink">
-              {mark}
+            <h1 className="flex items-baseline gap-2.5 truncate font-display text-[1.75rem] leading-tight tracking-tight text-ink">
               {title}
+              {mark}
             </h1>
             {subtitle && <div className="mt-0.5 truncate text-[0.8125rem] text-muted">{subtitle}</div>}
           </div>

@@ -17,9 +17,21 @@ export const MARK_OUTER =
 export const MARK_HOLE =
   'M41.9 19.3L49.6 19.3L51.6 21.3L55.9 36.8L54.6 38.8L49 41.8L47.9 40.5L41.5 21.1L41.9 19.3Z'
 
-export function FincaMark({ className = 'h-6 w-6' }: { className?: string }) {
+/**
+ * The viewBox is trimmed to the artwork rather than left at 0 0 64 64.
+ * The path occupies x 5–59 and y 9.7–54.3, so a square box wrapped it in
+ * uneven padding and nothing set beside it could be aligned honestly.
+ * Trimmed, the element's box is the mark, and `height` means what it says.
+ */
+export function FincaMark({ className = 'h-6' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" className={className} fill="currentColor" aria-hidden="true">
+    <svg
+      viewBox="5 9.7 54 44.6"
+      className={className}
+      style={{ width: 'auto' }}
+      fill="currentColor"
+      aria-hidden="true"
+    >
       <path fillRule="evenodd" d={`${MARK_OUTER} ${MARK_HOLE}`} />
     </svg>
   )

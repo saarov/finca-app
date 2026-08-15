@@ -74,7 +74,7 @@ export function Brew() {
     <>
       <Screen
         title="Finca"
-        mark={<FincaMark className="h-[26px] w-[26px] shrink-0" />}
+        mark={<FincaMark className="h-[0.79em] shrink-0" />}
         action={
           <Link to="/settings" aria-label="Settings" className="block p-2 text-muted">
             <IconSettings className="h-5 w-5" />
