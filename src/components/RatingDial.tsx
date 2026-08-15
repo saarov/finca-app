@@ -80,7 +80,7 @@ export function RatingDial({
     <svg
       ref={svgRef}
       viewBox="0 0 100 58"
-      className={size === 'lg' ? 'w-full max-w-[190px]' : 'w-11'}
+      className={size === 'lg' ? 'w-full max-w-[190px]' : 'w-14'}
       aria-hidden={onChange ? undefined : true}
     >
       <defs>
@@ -111,14 +111,22 @@ export function RatingDial({
     </svg>
   )
 
-  // Compact and read-only: the arc alone, for list rows.
+  // Compact and read-only, for list rows. The score sits in the arc's mouth:
+  // a sweep alone tells you roughly how good a brew was, and a row of brews
+  // is exactly where you want to know precisely.
   if (size === 'sm') {
     return (
       <span
-        className="inline-flex items-center"
-        aria-label={value === null ? 'Not rated' : ratingWord(value)}
+        className="relative inline-flex items-center"
+        aria-label={value === null ? 'Not rated' : `${value} of 10, ${ratingWord(value)}`}
       >
         {dial}
+        <span
+          className="tnum absolute inset-x-0 bottom-[6%] text-center text-[0.75rem] font-semibold leading-none"
+          style={{ color: value === null ? 'var(--faint)' : `var(--rating-${band(value)})` }}
+        >
+          {value ?? '—'}
+        </span>
       </span>
     )
   }

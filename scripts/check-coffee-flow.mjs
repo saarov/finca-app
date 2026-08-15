@@ -76,6 +76,13 @@ await page.waitForSelector('text=Coffee')
 check(await page.getByText('Brazil Daterra').first().isVisible(), 'brew page names the coffee')
 check(await page.getByText('Bag roasted').isVisible(), 'and which bag it came from')
 
+// Tidy up, or every run leaves another identical brew behind and the
+// seeded account slowly fills with test residue.
+await page.getByRole('button', { name: 'Delete brew' }).click()
+await page.getByRole('button', { name: 'Delete', exact: true }).click()
+await page.waitForURL(/\/history$/)
+check(true, 'test brew removed')
+
 console.log(failures === 0 ? '\nall ok' : `\n${failures} failed`)
 await browser.close()
 process.exit(failures === 0 ? 0 : 1)
