@@ -1,5 +1,5 @@
 import { randomUUID } from './id'
-import type { BagInput, BrewInput } from './types'
+import type { BagInput, BrewInput, CoffeeInput } from './types'
 
 /**
  * A holding pen for brews that could not reach the server.
@@ -25,13 +25,15 @@ export interface PendingBrew {
   /** Also the brew's primary key, which is what makes replay idempotent. */
   id: string
   brew: BrewInput & { id: string }
-  /** A bag created inline during the same save, queued alongside its brew. */
+  /** A coffee created inline during the same save, queued with its brew. */
+  coffee?: CoffeeInput & { id: string }
+  /** The bag of that coffee the brew belongs to. */
   bag?: BagInput & { id: string }
-  bagPhoto?: Blob
+  coffeePhoto?: Blob
   brewPhoto?: Blob
   /** Set once the photo has been uploaded, so a retry does not upload twice. */
   uploadedBrewPhotoPath?: string | null
-  uploadedBagPhotoPath?: string | null
+  uploadedCoffeePhotoPath?: string | null
   queuedAt: number
 }
 

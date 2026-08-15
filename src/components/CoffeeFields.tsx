@@ -1,24 +1,27 @@
 import { Field, TextInput } from './ui'
 import { PhotoInput } from './PhotoInput'
 import { PROCESSES, ROAST_LEVELS } from '../lib/tastingNotes'
-import { createBag, updateBag } from '../lib/db'
+import { createCoffee, updateCoffee } from '../lib/db'
 import { deleteBagPhoto, uploadBagPhoto } from '../lib/storage'
-import { todayISODate } from '../lib/format'
-import type { Bag } from '../lib/types'
+import type { Coffee } from '../lib/types'
 
 /**
- * The bag form, shared by the Beans tab and the inline "new bag" step inside
- * the post-brew sheet, so a bag created either way has identical fields.
+ * The coffee form — what the beans are, entered once.
+ *
+ * No roast date here: that belongs to a bag, one of which is created
+ * alongside the coffee the first time and added on its own thereafter.
+ *
+ * Shared by the Beans tab and the inline "new coffee" step inside the
+ * post-brew sheet, so a coffee added either way has identical fields.
  */
 
-export interface BagDraft {
+export interface CoffeeDraft {
   name: string
   roaster: string
   region: string
   process: string
   variety: string
   roast_level: string
-  roast_date: string
   notes: string
   photoFile: File | null
   /** Path of a photo already in storage, when editing. */
@@ -26,7 +29,7 @@ export interface BagDraft {
   removePhoto: boolean
 }
 
-export function emptyBagDraft(): BagDraft {
+export function emptyCoffeeDraft(): CoffeeDraft {
   return {
     name: '',
     roaster: '',
@@ -34,7 +37,6 @@ export function emptyBagDraft(): BagDraft {
     process: '',
     variety: '',
     roast_level: '',
-    roast_date: todayISODate(),
     notes: '',
     photoFile: null,
     photoPath: null,
@@ -42,61 +44,63 @@ export function emptyBagDraft(): BagDraft {
   }
 }
 
-export function draftFromBag(bag: Bag): BagDraft {
+export function draftFromCoffee(coffee: Coffee): CoffeeDraft {
   return {
-    name: bag.name,
-    roaster: bag.roaster ?? '',
-    region: bag.region ?? '',
-    process: bag.process ?? '',
-    variety: bag.variety ?? '',
-    roast_level: bag.roast_level ?? '',
-    roast_date: bag.roast_date ?? '',
-    notes: bag.notes ?? '',
+    name: coffee.name,
+    roaster: coffee.roaster ?? '',
+    region: coffee.region ?? '',
+    process: coffee.process ?? '',
+    variety: coffee.variety ?? '',
+    roast_level: coffee.roast_level ?? '',
+    notes: coffee.notes ?? '',
     photoFile: null,
-    photoPath: bag.photo_path,
+    photoPath: coffee.photo_path,
     removePhoto: false,
   }
 }
 
-/** Uploads the photo if one was picked, then writes the row. */
-export async function persistBagDraft(draft: BagDraft, existing?: Bag): Promise<Bag> {
-  let photo_path = draft.photoPath
-
-  if (draft.photoFile) {
-    photo_path = await uploadBagPhoto(draft.photoFile)
-  } else if (draft.removePhoto) {
-    photo_path = null
-  }
-
-  const fields = {
+export function coffeeFields(draft: CoffeeDraft, photo_path: string | null) {
+  return {
     name: draft.name.trim(),
     roaster: draft.roaster.trim() || null,
     region: draft.region.trim() || null,
     process: draft.process.trim() || null,
     variety: draft.variety.trim() || null,
     roast_level: draft.roast_level.trim() || null,
-    roast_date: draft.roast_date || null,
     notes: draft.notes.trim() || null,
     photo_path,
   }
+}
 
-  const saved = existing ? await updateBag(existing.id, fields) : await createBag(fields)
+/** Uploads the photo if one was picked, then writes the row. */
+export async function persistCoffeeDraft(
+  draft: CoffeeDraft,
+  existing?: Coffee,
+): Promise<Coffee> {
+  let photo_path = draft.photoPath
+
+  if (draft.photoFile) photo_path = await uploadBagPhoto(draft.photoFile)
+  else if (draft.removePhoto) photo_path = null
+
+  const fields = coffeeFields(draft, photo_path)
+  const saved = existing ? await updateCoffee(existing.id, fields) : await createCoffee(fields)
 
   // Only once the row points somewhere else is the old object safe to drop.
-  const replaced = existing?.photo_path && existing.photo_path !== photo_path
-  if (replaced) await deleteBagPhoto(existing.photo_path)
+  if (existing?.photo_path && existing.photo_path !== photo_path) {
+    await deleteBagPhoto(existing.photo_path)
+  }
 
   return saved
 }
 
-export function BagFields({
+export function CoffeeFields({
   draft,
   onChange,
   existingPhotoUrl,
   compact = false,
 }: {
-  draft: BagDraft
-  onChange: (patch: Partial<BagDraft>) => void
+  draft: CoffeeDraft
+  onChange: (patch: Partial<CoffeeDraft>) => void
   existingPhotoUrl?: string | null
   /** Hides the less-used fields, for the inline version inside the brew sheet. */
   compact?: boolean
@@ -123,10 +127,7 @@ export function BagFields({
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Roaster">
-          <TextInput
-            value={draft.roaster}
-            onChange={(e) => onChange({ roaster: e.target.value })}
-          />
+          <TextInput value={draft.roaster} onChange={(e) => onChange({ roaster: e.target.value })} />
         </Field>
         <Field label="Region">
           <TextInput value={draft.region} onChange={(e) => onChange({ region: e.target.value })} />
@@ -134,14 +135,6 @@ export function BagFields({
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Roast date">
-          <TextInput
-            type="date"
-            value={draft.roast_date}
-            max={todayISODate()}
-            onChange={(e) => onChange({ roast_date: e.target.value })}
-          />
-        </Field>
         <Field label="Process">
           <select
             value={draft.process}
@@ -156,25 +149,23 @@ export function BagFields({
             ))}
           </select>
         </Field>
+        {/* Three fixed levels, no free text: keeping the vocabulary closed is
+            what will let beans be sorted and compared by roast later. */}
+        <Field label="Roast level">
+          <select
+            value={draft.roast_level}
+            onChange={(e) => onChange({ roast_level: e.target.value })}
+            className="w-full min-w-0 rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs"
+          >
+            <option value="">Not set</option>
+            {ROAST_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {level}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
-
-      {/* Three fixed levels, no free text: keeping the vocabulary closed is
-          what will let beans be sorted and compared by roast later. */}
-      <Field label="Roast level">
-        <select
-          value={draft.roast_level}
-          onChange={(e) => onChange({ roast_level: e.target.value })}
-          className="w-full min-w-0 rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs"
-        >
-          <option value="">Not set</option>
-          {ROAST_LEVELS.map((level) => (
-            <option key={level} value={level}>
-              {level}
-            </option>
-          ))}
-        </select>
-      </Field>
-
 
       {!compact && (
         <>

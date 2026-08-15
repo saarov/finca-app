@@ -11,26 +11,26 @@ import {
   Stepper,
   TextInput,
 } from '../components/ui'
-import { IconBeans } from '../components/Icons'
 import { RatingField } from '../components/RatingDial'
 import { PhotoInput } from '../components/PhotoInput'
-import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { uploadBrewPhoto } from '../lib/storage'
 import {
-  BagFields,
-  emptyBagDraft,
-  persistBagDraft,
-  type BagDraft,
-} from '../components/BagFields'
+  CoffeeFields,
+  coffeeFields,
+  emptyCoffeeDraft,
+  persistCoffeeDraft,
+  type CoffeeDraft,
+} from '../components/CoffeeFields'
+import { CoffeePicker } from '../components/CoffeePicker'
 import { useBrewSession } from '../lib/brewSession'
 import { METHODS, iceSplit, targetWaterG } from '../lib/methods'
 import { NOTE_GROUPS } from '../lib/tastingNotes'
-import { createBrew, lastGrindForMethod, listBags, type LastGrind } from '../lib/db'
+import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
 import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
 import { compressImage } from '../lib/storage'
 import { GRIND_ADVICE, adviceShort, type GrindAdvice } from '../lib/grindAdvice'
-import { formatElapsed, formatOffRoast, formatOffTarget, round } from '../lib/format'
-import type { Bag } from '../lib/types'
+import { formatElapsed, formatOffTarget, round, todayISODate } from '../lib/format'
+import { newestBag, type CoffeeWithBags } from '../lib/types'
 
 /**
  * Everything that happens between stopping the timer and writing the row.
@@ -54,16 +54,18 @@ export function BrewFinish({
   const [yieldG, setYieldG] = useState(0)
   const [tempC, setTempC] = useState<number | null>(setup.tempC)
   const [grind, setGrind] = useState(setup.grind)
-  const [bags, setBags] = useState<Bag[] | null>(null)
+  const [coffees, setCoffees] = useState<CoffeeWithBags[] | null>(null)
   const [lastGrind, setLastGrind] = useState<LastGrind | null>(null)
   const [bagId, setBagId] = useState<string | null>(null)
-  const [newBag, setNewBag] = useState<BagDraft | null>(null)
+  const [newCoffee, setNewCoffee] = useState<CoffeeDraft | null>(null)
+  const [newRoastDate, setNewRoastDate] = useState(todayISODate)
   const [notes, setNotes] = useState<string[]>([])
   const [freeNotes, setFreeNotes] = useState('')
   const [rating, setRating] = useState<number | null>(null)
   const [photo, setPhoto] = useState<File | null>(null)
   const [advice, setAdvice] = useState<GrindAdvice | null>(null)
   // Fixed for the life of the sheet so a queued brew and its queued bag agree.
+  const [newCoffeeId] = useState(newBrewId)
   const [newBagId] = useState(newBrewId)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -81,20 +83,21 @@ export function BrewFinish({
     setGrind(setup.grind)
     setError(null)
     lastGrindForMethod(setup.method).then(setLastGrind)
-    listBags()
+    listCoffees()
       .then((rows) => {
-        setBags(rows)
-        // Freshest roast first, so rows[0] is nearly always what is in the grinder.
-        setBagId((prev) => prev ?? rows[0]?.id ?? null)
+        setCoffees(rows)
+        // Default to the freshest bag of the most recently added coffee,
+        // which is nearly always what is in the grinder.
+        setBagId((prev) => prev ?? newestBag(rows[0]?.bags ?? [])?.id ?? null)
       })
-      .catch(() => setBags([]))
+      .catch(() => setCoffees([]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   const toggleNote = (note: string) =>
     setNotes((prev) => (prev.includes(note) ? prev.filter((n) => n !== note) : [...prev, note]))
 
-  const canSave = !saving && (newBag === null || newBag.name.trim().length > 0)
+  const canSave = !saving && (newCoffee === null || newCoffee.name.trim().length > 0)
 
   const save = async () => {
     setSaving(true)
@@ -133,16 +136,17 @@ export function BrewFinish({
       setRating(null)
       setPhoto(null)
       setAdvice(null)
-      setNewBag(null)
+      setNewCoffee(null)
       clear()
       onSaved()
     }
 
     try {
       let finalBagId = bagId
-      if (newBag) {
-        const created = await persistBagDraft(newBag)
-        finalBagId = created.id
+      if (newCoffee) {
+        const coffee = await persistCoffeeDraft(newCoffee)
+        const bag = await createBag({ coffee_id: coffee.id, roast_date: newRoastDate || null })
+        finalBagId = bag.id
       }
 
       const photo_path = photo ? await uploadBrewPhoto(photo) : null
@@ -160,24 +164,14 @@ export function BrewFinish({
       try {
         await enqueue({
           id: brewId,
-          brew: { ...row, bag_id: newBag ? newBagId : bagId },
-          bag: newBag
-            ? {
-                id: newBagId,
-                name: newBag.name.trim(),
-                roaster: newBag.roaster.trim() || null,
-                region: newBag.region.trim() || null,
-                process: newBag.process.trim() || null,
-                variety: newBag.variety.trim() || null,
-                roast_level: newBag.roast_level.trim() || null,
-                roast_date: newBag.roast_date || null,
-                notes: newBag.notes.trim() || null,
-                photo_path: null,
-              }
+          brew: { ...row, bag_id: newCoffee ? newBagId : bagId },
+          coffee: newCoffee ? { id: newCoffeeId, ...coffeeFields(newCoffee, null) } : undefined,
+          bag: newCoffee
+            ? { id: newBagId, coffee_id: newCoffeeId, roast_date: newRoastDate || null }
             : undefined,
           // Compress now: the queue should hold what would have been sent,
           // not a 4MB original waiting to be processed on some later run.
-          bagPhoto: newBag?.photoFile ? await compressImage(newBag.photoFile) : undefined,
+          coffeePhoto: newCoffee?.photoFile ? await compressImage(newCoffee.photoFile) : undefined,
           brewPhoto: photo ? await compressImage(photo) : undefined,
         })
         finish()
@@ -286,21 +280,51 @@ export function BrewFinish({
           </div>
         </div>
 
-        <BagStep
-          bags={bags}
-          bagId={bagId}
-          newBag={newBag}
-          onSelect={(id) => {
-            setBagId(id)
-            setNewBag(null)
-          }}
-          onStartNew={() => {
-            setNewBag(emptyBagDraft())
-            setBagId(null)
-          }}
-          onCancelNew={() => setNewBag(null)}
-          onPatchNew={(patch) => setNewBag((prev) => (prev ? { ...prev, ...patch } : prev))}
-        />
+        <div>
+          <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
+            <Label>Coffee</Label>
+            {newCoffee ? (
+              <button
+                type="button"
+                className="text-[0.8125rem] text-muted"
+                onClick={() => setNewCoffee(null)}
+              >
+                Cancel
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="text-[0.8125rem] text-accent"
+                onClick={() => {
+                  setNewCoffee(emptyCoffeeDraft())
+                  setBagId(null)
+                }}
+              >
+                New coffee
+              </button>
+            )}
+          </div>
+
+          {newCoffee ? (
+            <div className="space-y-4">
+              <CoffeeFields
+                draft={newCoffee}
+                compact
+                onChange={(patch) => setNewCoffee((prev) => (prev ? { ...prev, ...patch } : prev))}
+              />
+              <Field label="Roast date">
+                <TextInput
+                  type="date"
+                  value={newRoastDate}
+                  max={todayISODate()}
+                  onChange={(e) => setNewRoastDate(e.target.value)}
+                />
+              </Field>
+            </div>
+          ) : (
+            <CoffeePicker coffees={coffees} bagId={bagId} onSelect={setBagId} />
+          )}
+        </div>
 
         <NotesStep selected={notes} onToggle={toggleNote} />
 
@@ -362,95 +386,6 @@ function Summary({
           <span className={overrun > 0 ? 'text-overrun' : ''}> · {formatOffTarget(overrun)}</span>
         )}
       </div>
-    </div>
-  )
-}
-
-function BagStep({
-  bags,
-  bagId,
-  newBag,
-  onSelect,
-  onStartNew,
-  onCancelNew,
-  onPatchNew,
-}: {
-  bags: Bag[] | null
-  bagId: string | null
-  newBag: BagDraft | null
-  onSelect: (id: string | null) => void
-  onStartNew: () => void
-  onCancelNew: () => void
-  onPatchNew: (patch: Partial<BagDraft>) => void
-}) {
-  const options = bags ?? []
-  const photos = usePhotoUrls(options.map((bag) => bag.photo_path))
-
-  return (
-    <div>
-      <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
-        <Label>Coffee</Label>
-        {newBag ? (
-          <button type="button" className="text-[0.8125rem] text-muted" onClick={onCancelNew}>
-            Cancel
-          </button>
-        ) : (
-          <button type="button" className="text-[0.8125rem] text-accent" onClick={onStartNew}>
-            New bag
-          </button>
-        )}
-      </div>
-
-      {newBag ? (
-        <BagFields draft={newBag} onChange={onPatchNew} compact />
-      ) : bags === null ? (
-        <div className="py-3 text-sm text-faint">Loading bags…</div>
-      ) : options.length === 0 ? (
-        <p className="py-2 text-sm text-muted">
-          No coffees yet. Add one so this brew has somewhere to live.
-        </p>
-      ) : (
-        <div className="space-y-2">
-          {options.map((bag) => {
-            const selected = bag.id === bagId
-            const photo = photos.get(bag.photo_path ?? '') ?? null
-            return (
-              <button
-                key={bag.id}
-                type="button"
-                onClick={() => onSelect(selected ? null : bag.id)}
-                className={`press flex w-full items-center gap-3 rounded-sm border p-2.5 text-left transition-colors ${
-                  selected
-                    ? 'border-accent bg-accent-soft shadow-xs'
-                    : 'border-hairline bg-surface shadow-xs'
-                }`}
-              >
-                <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs">
-                  {photo ? (
-                    <img src={photo} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center text-faint">
-                      <IconBeans className="h-5 w-5" />
-                    </span>
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span
-                    className={`block truncate text-[0.9375rem] ${
-                      selected ? 'text-accent' : 'text-ink'
-                    }`}
-                  >
-                    {bag.name}
-                  </span>
-                  <span className="block truncate text-[0.8125rem] text-faint">
-                    {[bag.roaster, formatOffRoast(bag.roast_date)].filter(Boolean).join(' · ')}
-                  </span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
     </div>
   )
 }

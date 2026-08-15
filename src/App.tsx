@@ -9,8 +9,8 @@ import { Auth } from './routes/Auth'
 import { Setup } from './routes/Setup'
 import { Brew } from './routes/Brew'
 import { Beans } from './routes/Beans'
-import { BagForm } from './routes/BagForm'
-import { BagDetail } from './routes/BagDetail'
+import { CoffeeForm } from './routes/CoffeeForm'
+import { CoffeeDetail } from './routes/CoffeeDetail'
 import { History } from './routes/History'
 import { BrewDetail } from './routes/BrewDetail'
 import { BrewEdit } from './routes/BrewEdit'
@@ -47,9 +47,9 @@ function Gate() {
       <Routes>
         <Route path="/" element={<Brew />} />
         <Route path="/beans" element={<Beans />} />
-        <Route path="/beans/new" element={<BagForm />} />
-        <Route path="/beans/:id" element={<BagDetail />} />
-        <Route path="/beans/:id/edit" element={<BagForm />} />
+        <Route path="/beans/new" element={<CoffeeForm />} />
+        <Route path="/beans/:id" element={<CoffeeDetail />} />
+        <Route path="/beans/:id/edit" element={<CoffeeForm />} />
         <Route path="/history" element={<History />} />
         <Route path="/history/:id" element={<BrewDetail />} />
         <Route path="/history/:id/edit" element={<BrewEdit />} />

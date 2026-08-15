@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { upsertBagIgnoringDuplicate, upsertBrewIgnoringDuplicate } from './db'
+import {
+  upsertBagIgnoringDuplicate,
+  upsertBrewIgnoringDuplicate,
+  upsertCoffeeIgnoringDuplicate,
+} from './db'
 import { uploadBagPhotoBlob, uploadBrewPhotoBlob } from './storage'
 import {
   countPending,
@@ -22,18 +26,21 @@ import {
 async function syncOne(item: PendingBrew): Promise<void> {
   let record = item
 
-  const bag = record.bag
-  if (bag) {
-    if (record.bagPhoto && record.uploadedBagPhotoPath === undefined) {
-      const path = await uploadBagPhotoBlob(record.bagPhoto)
-      record = { ...record, uploadedBagPhotoPath: path }
+  const coffee = record.coffee
+  if (coffee) {
+    if (record.coffeePhoto && record.uploadedCoffeePhotoPath === undefined) {
+      const path = await uploadBagPhotoBlob(record.coffeePhoto)
+      record = { ...record, uploadedCoffeePhotoPath: path }
       await updatePending(record)
     }
-    await upsertBagIgnoringDuplicate({
-      ...bag,
-      photo_path: record.uploadedBagPhotoPath ?? bag.photo_path ?? null,
+    await upsertCoffeeIgnoringDuplicate({
+      ...coffee,
+      photo_path: record.uploadedCoffeePhotoPath ?? coffee.photo_path ?? null,
     })
   }
+
+  // The bag comes after the coffee it points at.
+  if (record.bag) await upsertBagIgnoringDuplicate(record.bag)
 
   if (record.brewPhoto && record.uploadedBrewPhotoPath === undefined) {
     const path = await uploadBrewPhotoBlob(record.brewPhoto)

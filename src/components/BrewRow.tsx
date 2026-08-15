@@ -9,16 +9,16 @@ import type { BrewWithBag } from '../lib/types'
 /** One line in the History feed or a bag's brew list. */
 export function BrewRow({
   brew,
-  showBag = true,
+  showCoffee = true,
   showDate = false,
 }: {
   brew: BrewWithBag
-  showBag?: boolean
+  showCoffee?: boolean
   /** For lists not grouped by day, where the heading no longer says when. */
   showDate?: boolean
 }) {
   const subtitle = [
-    showBag ? (brew.bag?.name ?? 'No bag') : null,
+    showCoffee ? (brew.bag?.coffee?.name ?? 'No coffee') : null,
     brew.grind_setting ? `Grind ${brew.grind_setting}` : null,
     showDate ? formatDate(brew.brewed_at) : formatTimeOfDay(brew.brewed_at),
   ]

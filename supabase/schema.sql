@@ -20,12 +20,18 @@ create table if not exists public.profiles (
 );
 
 -- ---------------------------------------------------------------------------
--- bags — the bean inventory
+-- coffees and bags
+--
+-- A coffee is what the beans are: the roaster, the origin, the process, the
+-- photograph. A bag is one purchase of that coffee, and carries nothing but
+-- its roast date. Buying the same coffee again adds a bag, not a second copy
+-- of everything already known about it.
+--
+-- Brews attach to a bag rather than to a coffee, so days off roast stays
+-- accurate; which coffee it was is read through the bag.
 -- ---------------------------------------------------------------------------
 
--- A collection of every coffee, not an inventory of what is on the shelf:
--- bags are never marked finished, they just stop being brewed from.
-create table if not exists public.bags (
+create table if not exists public.coffees (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references auth.users (id) on delete cascade,
   name        text not null,
@@ -36,15 +42,26 @@ create table if not exists public.bags (
   -- Free text, not an enum: Light/Medium/Dark are offered in the form, but a
   -- roaster's own wording ("Omni", "Filter roast") should survive as typed.
   roast_level text,
-  roast_date  date,
   photo_path  text,
   notes       text,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
 
+create index if not exists coffees_user_idx on public.coffees (user_id, created_at desc);
+
+create table if not exists public.bags (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  coffee_id  uuid references public.coffees (id) on delete cascade,
+  roast_date date,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create index if not exists bags_user_roast_idx
   on public.bags (user_id, roast_date desc, created_at desc);
+create index if not exists bags_coffee_idx on public.bags (coffee_id);
 
 -- ---------------------------------------------------------------------------
 -- brews — the log
@@ -110,6 +127,54 @@ alter table public.brews add column if not exists photo_path text;
 alter table public.brews add column if not exists is_iced boolean not null default false;
 alter table public.brews add column if not exists ice_pct numeric(5, 2);
 
+-- Splitting a bag into the coffee it is and the purchase it was.
+--
+-- Every existing bag becomes a coffee with one bag beneath it. Bag ids are
+-- left alone, so every brew keeps pointing at the row it already pointed at
+-- and no history moves. The identity columns are then dropped from bags.
+--
+-- The link between the two is carried on a temporary column rather than
+-- matched on name and timestamp: rows inserted in one statement all share
+-- `now()`, so a name-and-time match could tie a coffee to the wrong bag.
+--
+-- Guarded on coffee_id not existing, so it runs exactly once.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'bags' and column_name = 'coffee_id'
+  ) then
+    alter table public.bags
+      add column coffee_id uuid references public.coffees (id) on delete cascade;
+
+    alter table public.coffees add column migrated_from_bag uuid;
+
+    insert into public.coffees
+      (user_id, name, roaster, region, process, variety, roast_level, photo_path, notes,
+       created_at, migrated_from_bag)
+    select user_id, name, roaster, region, process, variety, roast_level, photo_path, notes,
+           created_at, id
+      from public.bags;
+
+    update public.bags b
+       set coffee_id = c.id
+      from public.coffees c
+     where c.migrated_from_bag = b.id;
+
+    alter table public.coffees drop column migrated_from_bag;
+
+    alter table public.bags
+      drop column if exists name,
+      drop column if exists roaster,
+      drop column if exists region,
+      drop column if exists process,
+      drop column if exists variety,
+      drop column if exists roast_level,
+      drop column if exists photo_path,
+      drop column if exists notes;
+  end if;
+end $$;
+
 -- A note to the next brew about the grind.
 alter table public.brews add column if not exists grind_advice text;
 do $$
@@ -174,6 +239,11 @@ begin
 end;
 $$;
 
+drop trigger if exists coffees_touch_updated_at on public.coffees;
+create trigger coffees_touch_updated_at
+  before update on public.coffees
+  for each row execute function public.touch_updated_at();
+
 drop trigger if exists bags_touch_updated_at on public.bags;
 create trigger bags_touch_updated_at
   before update on public.bags
@@ -189,11 +259,18 @@ create trigger profiles_touch_updated_at
 -- ---------------------------------------------------------------------------
 
 alter table public.profiles enable row level security;
+alter table public.coffees  enable row level security;
 alter table public.bags     enable row level security;
 alter table public.brews    enable row level security;
 
 drop policy if exists "profiles are private" on public.profiles;
 create policy "profiles are private" on public.profiles
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "coffees are private" on public.coffees;
+create policy "coffees are private" on public.coffees
   for all to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);

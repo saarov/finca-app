@@ -15,15 +15,14 @@ import {
 } from '../components/ui'
 import { PhotoInput } from '../components/PhotoInput'
 import { RatingField } from '../components/RatingDial'
+import { CoffeePicker } from '../components/CoffeePicker'
 import { GRIND_ADVICE, type GrindAdvice } from '../lib/grindAdvice'
-import { IconBeans } from '../components/Icons'
-import { getBrew, listBags, updateBrew } from '../lib/db'
+import { getBrew, listCoffees, updateBrew } from '../lib/db'
 import { deleteBagPhoto, signedPhotoUrl, uploadBrewPhoto } from '../lib/storage'
-import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { METHODS, isMethodId, methodLabel } from '../lib/methods'
 import { NOTE_GROUPS } from '../lib/tastingNotes'
-import { formatDate, formatOffRoast } from '../lib/format'
-import type { Bag, BrewWithBag } from '../lib/types'
+import { formatDate } from '../lib/format'
+import type { BrewWithBag, CoffeeWithBags } from '../lib/types'
 
 /**
  * Editing a logged brew.
@@ -37,7 +36,7 @@ export function BrewEdit() {
   const navigate = useNavigate()
 
   const [brew, setBrew] = useState<BrewWithBag | null>(null)
-  const [bags, setBags] = useState<Bag[]>([])
+  const [coffees, setCoffees] = useState<CoffeeWithBags[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -55,16 +54,15 @@ export function BrewEdit() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [removePhoto, setRemovePhoto] = useState(false)
 
-  const bagPhotos = usePhotoUrls(bags.map((bag) => bag.photo_path))
 
   useEffect(() => {
     if (!id) return
     let active = true
-    Promise.all([getBrew(id), listBags()])
-      .then(async ([row, bagRows]) => {
+    Promise.all([getBrew(id), listCoffees()])
+      .then(async ([row, coffeeRows]) => {
         if (!active) return
         setBrew(row)
-        setBags(bagRows)
+        setCoffees(coffeeRows)
         setDoseG(row.dose_g ?? 0)
         setYieldG(row.yield_g)
         setTempC(row.water_temp_c)
@@ -211,50 +209,7 @@ export function BrewEdit() {
           <div className="mb-3 border-b border-hairline pb-2">
             <Label>Coffee</Label>
           </div>
-          {bags.length === 0 ? (
-            <p className="text-sm text-muted">No coffees saved yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {bags.map((bag) => {
-                const selected = bag.id === bagId
-                const url = bagPhotos.get(bag.photo_path ?? '') ?? null
-                return (
-                  <button
-                    key={bag.id}
-                    type="button"
-                    onClick={() => setBagId(selected ? null : bag.id)}
-                    className={`press flex w-full items-center gap-3 rounded-sm border p-2.5 text-left transition-colors ${
-                      selected
-                        ? 'border-accent bg-accent-soft shadow-xs'
-                        : 'border-hairline bg-surface shadow-xs'
-                    }`}
-                  >
-                    <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs">
-                      {url ? (
-                        <img src={url} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center text-faint">
-                          <IconBeans className="h-5 w-5" />
-                        </span>
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className={`block truncate text-[0.9375rem] ${
-                          selected ? 'text-accent' : 'text-ink'
-                        }`}
-                      >
-                        {bag.name}
-                      </span>
-                      <span className="block truncate text-[0.8125rem] text-faint">
-                        {[bag.roaster, formatOffRoast(bag.roast_date)].filter(Boolean).join(' · ')}
-                      </span>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
+          <CoffeePicker coffees={coffees} bagId={bagId} onSelect={setBagId} />
         </div>
 
         <div>

@@ -113,13 +113,20 @@ export function BrewDetail() {
           <Row
             label="Coffee"
             value={
-              <Link to={`/beans/${brew.bag.id}`} className="text-accent">
-                {brew.bag.name}
-              </Link>
+              brew.bag.coffee ? (
+                <Link to={`/beans/${brew.bag.coffee.id}`} className="text-accent">
+                  {brew.bag.coffee.name}
+                </Link>
+              ) : (
+                <span className="text-faint">Coffee deleted</span>
+              )
             }
           />
         ) : (
-          <Row label="Coffee" value={<span className="text-faint">Not attached to a bag</span>} />
+          <Row label="Coffee" value={<span className="text-faint">Not attached to a coffee</span>} />
+        )}
+        {brew.bag?.roast_date && (
+          <Row label="Bag roasted" value={formatDate(brew.bag.roast_date)} />
         )}
         <Row label="Dose" value={brew.dose_g !== null ? `${round(brew.dose_g, 1)} g` : '—'} />
         <Row

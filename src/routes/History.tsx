@@ -4,7 +4,7 @@ import { Screen } from '../components/Screen'
 import { Button, Chip, EmptyState, ErrorNote, Label, ListSkeleton } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
 import { IconFilter } from '../components/Icons'
-import { listBags, listBrews } from '../lib/db'
+import { listBrews, listCoffees } from '../lib/db'
 import { useAsync } from '../lib/useAsync'
 import { METHOD_LIST } from '../lib/methods'
 import { formatDayHeading } from '../lib/format'
@@ -12,10 +12,10 @@ import type { BrewWithBag } from '../lib/types'
 
 export function History() {
   const { data: brews, loading, error } = useAsync(listBrews)
-  const { data: bags } = useAsync(listBags)
+  const { data: coffees } = useAsync(listCoffees)
 
   const [method, setMethod] = useState<string | null>(null)
-  const [bagId, setBagId] = useState<string | null>(null)
+  const [coffeeId, setCoffeeId] = useState<string | null>(null)
   const [icedOnly, setIcedOnly] = useState(false)
   const [sort, setSort] = useState<'recent' | 'rating'>('recent')
   const [showFilters, setShowFilters] = useState(false)
@@ -24,10 +24,10 @@ export function History() {
     return (brews ?? []).filter(
       (brew) =>
         (!method || brew.method === method) &&
-        (!bagId || brew.bag_id === bagId) &&
+        (!coffeeId || brew.bag?.coffee?.id === coffeeId) &&
         (!icedOnly || brew.is_iced),
     )
-  }, [brews, method, bagId, icedOnly])
+  }, [brews, method, coffeeId, icedOnly])
 
   // Unrated brews sink to the bottom rather than sorting as zero: not having
   // judged a cup is not the same as having thought it poor. Ties break on
@@ -43,7 +43,7 @@ export function History() {
   }, [filtered, sort])
 
   const days = useMemo(() => groupByDay(ordered), [ordered])
-  const filtering = method !== null || bagId !== null || icedOnly
+  const filtering = method !== null || coffeeId !== null || icedOnly
 
   return (
     <Screen
@@ -99,18 +99,18 @@ export function History() {
             </div>
           </div>
 
-          {bags && bags.length > 0 && (
+          {coffees && coffees.length > 0 && (
             <div>
               <Label>Coffee</Label>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {bags.map((bag) => (
+                {coffees.map((coffee) => (
                   <Chip
-                    key={bag.id}
+                    key={coffee.id}
                     size="sm"
-                    selected={bagId === bag.id}
-                    onClick={() => setBagId(bagId === bag.id ? null : bag.id)}
+                    selected={coffeeId === coffee.id}
+                    onClick={() => setCoffeeId(coffeeId === coffee.id ? null : coffee.id)}
                   >
-                    {bag.name}
+                    {coffee.name}
                   </Chip>
                 ))}
               </div>
@@ -123,7 +123,7 @@ export function History() {
               className="text-[0.8125rem] text-accent"
               onClick={() => {
                 setMethod(null)
-                setBagId(null)
+                setCoffeeId(null)
                 setIcedOnly(false)
                 setSort('recent')
               }}

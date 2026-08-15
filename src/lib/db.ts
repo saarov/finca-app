@@ -1,7 +1,19 @@
 import { supabase } from './supabase'
-import type { Bag, BagInput, Brew, BrewInput, BrewWithBag, Profile } from './types'
+import type {
+  Bag,
+  BagInput,
+  Brew,
+  BrewInput,
+  BrewWithBag,
+  Coffee,
+  CoffeeInput,
+  CoffeeWithBags,
+  Profile,
+} from './types'
 
-const BREW_WITH_BAG = '*, bag:bags(id, name, roaster, photo_path)'
+/** A brew reaches its coffee through the bag it was made from. */
+const BREW_WITH_BAG =
+  '*, bag:bags(id, roast_date, coffee:coffees(id, name, roaster, photo_path))'
 
 async function requireUserId(): Promise<string> {
   const { data, error } = await supabase.auth.getUser()
@@ -16,33 +28,59 @@ function unwrap<T>(result: { data: T | null; error: { message: string } | null }
   return result.data
 }
 
-// --- bags ------------------------------------------------------------------
+// --- coffees ---------------------------------------------------------------
 
-/** The whole collection, freshest roast first. */
-export async function listBags(): Promise<Bag[]> {
+export async function listCoffees(): Promise<CoffeeWithBags[]> {
   return unwrap(
     await supabase
-      .from('bags')
-      .select('*')
-      .order('roast_date', { ascending: false, nullsFirst: false })
+      .from('coffees')
+      .select('*, bags(id, user_id, coffee_id, roast_date, created_at, updated_at)')
       .order('created_at', { ascending: false }),
-  )
+  ) as unknown as CoffeeWithBags[]
 }
 
-export async function getBag(id: string): Promise<Bag> {
-  return unwrap(await supabase.from('bags').select('*').eq('id', id).single())
+export async function getCoffee(id: string): Promise<CoffeeWithBags> {
+  return unwrap(
+    await supabase
+      .from('coffees')
+      .select('*, bags(id, user_id, coffee_id, roast_date, created_at, updated_at)')
+      .eq('id', id)
+      .single(),
+  ) as unknown as CoffeeWithBags
 }
+
+export async function createCoffee(input: CoffeeInput & { id?: string }): Promise<Coffee> {
+  const user_id = await requireUserId()
+  return unwrap(await supabase.from('coffees').insert({ ...input, user_id }).select('*').single())
+}
+
+/** See the queue: replay must not duplicate a coffee that already arrived. */
+export async function upsertCoffeeIgnoringDuplicate(
+  input: CoffeeInput & { id: string },
+): Promise<void> {
+  const user_id = await requireUserId()
+  const { error } = await supabase
+    .from('coffees')
+    .upsert({ ...input, user_id }, { onConflict: 'id', ignoreDuplicates: true })
+  if (error) throw new Error(error.message)
+}
+
+export async function updateCoffee(id: string, patch: Partial<CoffeeInput>): Promise<Coffee> {
+  return unwrap(await supabase.from('coffees').update(patch).eq('id', id).select('*').single())
+}
+
+export async function deleteCoffee(id: string): Promise<void> {
+  const { error } = await supabase.from('coffees').delete().eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+// --- bags ------------------------------------------------------------------
 
 export async function createBag(input: BagInput & { id?: string }): Promise<Bag> {
   const user_id = await requireUserId()
   return unwrap(await supabase.from('bags').insert({ ...input, user_id }).select('*').single())
 }
 
-/**
- * Replay path for a queued row: inserts under a client-generated id and does
- * nothing if that id is already there, so a retry cannot duplicate a bag that
- * in fact reached the server the first time.
- */
 export async function upsertBagIgnoringDuplicate(input: BagInput & { id: string }): Promise<void> {
   const user_id = await requireUserId()
   const { error } = await supabase
@@ -72,12 +110,17 @@ export async function listBrews(limit = 200): Promise<BrewWithBag[]> {
   ) as unknown as BrewWithBag[]
 }
 
-export async function listBrewsForBag(bagId: string): Promise<BrewWithBag[]> {
+/** Every brew of a coffee, across all the bags of it that have been bought. */
+export async function listBrewsForCoffee(coffeeId: string): Promise<BrewWithBag[]> {
+  const bagIds = unwrap(await supabase.from('bags').select('id').eq('coffee_id', coffeeId)).map(
+    (row: { id: string }) => row.id,
+  )
+  if (bagIds.length === 0) return []
   return unwrap(
     await supabase
       .from('brews')
       .select(BREW_WITH_BAG)
-      .eq('bag_id', bagId)
+      .in('bag_id', bagIds)
       .order('brewed_at', { ascending: false }),
   ) as unknown as BrewWithBag[]
 }
@@ -93,7 +136,6 @@ export async function createBrew(input: BrewInput & { id?: string }): Promise<Br
   return unwrap(await supabase.from('brews').insert({ ...input, user_id }).select('*').single())
 }
 
-/** See upsertBagIgnoringDuplicate — same idempotent replay, for brews. */
 export async function upsertBrewIgnoringDuplicate(input: BrewInput & { id: string }): Promise<void> {
   const user_id = await requireUserId()
   const { error } = await supabase

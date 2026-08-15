@@ -1,6 +1,14 @@
 import type { MethodId, Stage } from './methods'
 
-export interface Bag {
+/**
+ * A coffee is what the beans are; a bag is one purchase of it.
+ *
+ * Everything that describes the beans — roaster, origin, process, the
+ * photograph — belongs to the coffee and is entered once. A bag carries only
+ * its roast date, so buying the same coffee again is a date rather than a
+ * second copy of everything already known about it.
+ */
+export interface Coffee {
   id: string
   user_id: string
   name: string
@@ -9,11 +17,24 @@ export interface Bag {
   process: string | null
   variety: string | null
   roast_level: string | null
-  roast_date: string | null
   photo_path: string | null
   notes: string | null
   created_at: string
   updated_at: string
+}
+
+export interface Bag {
+  id: string
+  user_id: string
+  coffee_id: string | null
+  roast_date: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** The shape the pickers and the Beans grid work with. */
+export interface CoffeeWithBags extends Coffee {
+  bags: Bag[]
 }
 
 export interface Brew {
@@ -42,9 +63,13 @@ export interface Brew {
   created_at: string
 }
 
-/** A brew joined to the bag it was made from, for the History feed. */
+/** A brew joined through its bag to the coffee it was made from. */
 export interface BrewWithBag extends Brew {
-  bag: Pick<Bag, 'id' | 'name' | 'roaster' | 'photo_path'> | null
+  bag:
+    | (Pick<Bag, 'id' | 'roast_date'> & {
+        coffee: Pick<Coffee, 'id' | 'name' | 'roaster' | 'photo_path'> | null
+      })
+    | null
 }
 
 export interface Profile {
@@ -55,5 +80,19 @@ export interface Profile {
   updated_at: string
 }
 
+export type CoffeeInput = Omit<Coffee, 'id' | 'user_id' | 'created_at' | 'updated_at'>
 export type BagInput = Omit<Bag, 'id' | 'user_id' | 'created_at' | 'updated_at'>
 export type BrewInput = Omit<Brew, 'id' | 'user_id' | 'created_at'>
+
+/** The bag a brew should attach to: the most recently roasted one. */
+export function newestBag(bags: Bag[]): Bag | null {
+  if (bags.length === 0) return null
+  return [...bags].sort((a, b) => {
+    // A bag with no roast date sorts below one that has a date, since it
+    // says less about freshness than any actual date does.
+    if (a.roast_date && b.roast_date) return b.roast_date.localeCompare(a.roast_date)
+    if (a.roast_date) return -1
+    if (b.roast_date) return 1
+    return b.created_at.localeCompare(a.created_at)
+  })[0]
+}

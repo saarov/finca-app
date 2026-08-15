@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { BagGridSkeleton, Button, EmptyState, ErrorNote, TextInput } from '../components/ui'
 import { IconBeans, IconClose, IconPlus, IconSearch } from '../components/Icons'
-import { listBags } from '../lib/db'
+import { listCoffees } from '../lib/db'
 import { useAsync } from '../lib/useAsync'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { formatOffRoast } from '../lib/format'
-import type { Bag } from '../lib/types'
+import { newestBag, type CoffeeWithBags } from '../lib/types'
 
 /**
  * The bean collection — every bag ever logged, newest roast first. Bags are
@@ -15,45 +15,45 @@ import type { Bag } from '../lib/types'
  * not an inventory of what is on the shelf.
  */
 /** Every field worth matching a typed query against. */
-function haystack(bag: Bag): string {
-  return [bag.name, bag.roaster, bag.region, bag.process, bag.variety, bag.roast_level, bag.notes]
+function haystack(coffee: CoffeeWithBags): string {
+  return [coffee.name, coffee.roaster, coffee.region, coffee.process, coffee.variety, coffee.roast_level, coffee.notes]
     .filter(Boolean)
     .join(' ')
     .toLowerCase()
 }
 
 export function Beans() {
-  const { data: bags, loading, error } = useAsync(listBags)
+  const { data: coffees, loading, error } = useAsync(listCoffees)
   const [query, setQuery] = useState('')
 
   // Every term has to match somewhere, in any order, so "guji washed" finds
   // the bag regardless of which field holds which word.
   const results = useMemo(() => {
     const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
-    if (terms.length === 0) return bags ?? []
-    return (bags ?? []).filter((bag) => {
-      const text = haystack(bag)
+    if (terms.length === 0) return coffees ?? []
+    return (coffees ?? []).filter((coffee) => {
+      const text = haystack(coffee)
       return terms.every((term) => text.includes(term))
     })
-  }, [bags, query])
+  }, [coffees, query])
 
-  const urls = usePhotoUrls(results.map((bag) => bag.photo_path))
+  const urls = usePhotoUrls(results.map((coffee) => coffee.photo_path))
   const searching = query.trim().length > 0
 
   return (
     <Screen
       title="Beans"
       subtitle={
-        bags
+        coffees
           ? searching
-            ? `${results.length} of ${bags.length}`
-            : `${bags.length} coffee${bags.length === 1 ? '' : 's'}`
+            ? `${results.length} of ${coffees.length}`
+            : `${coffees.length} coffee${coffees.length === 1 ? '' : 's'}`
           : undefined
       }
       action={
         <Link
           to="/beans/new"
-          aria-label="Add a bag"
+          aria-label="Add a coffee"
           className="press flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white shadow-sm"
         >
           <IconPlus className="h-5 w-5" strokeWidth={2} />
@@ -63,7 +63,7 @@ export function Beans() {
       {error && <ErrorNote>{error}</ErrorNote>}
       {loading && <BagGridSkeleton />}
 
-      {bags && bags.length > 0 && (
+      {coffees && coffees.length > 0 && (
         <div className="relative mb-6">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">
             <IconSearch className="h-4 w-4" />
@@ -91,30 +91,30 @@ export function Beans() {
         </div>
       )}
 
-      {bags && bags.length === 0 && (
+      {coffees && coffees.length === 0 && (
         <EmptyState
           title="No coffee yet"
-          body="Add the bag on your counter. Roast date, roaster, process — enough to tell one from another later."
+          body="Add the coffee on your counter. Roaster, origin, process — entered once, however many bags of it you buy."
           action={
             <Link to="/beans/new">
-              <Button variant="primary">Add a bag</Button>
+              <Button variant="primary">Add a coffee</Button>
             </Link>
           }
         />
       )}
 
-      {bags && bags.length > 0 && results.length === 0 && (
+      {coffees && coffees.length > 0 && results.length === 0 && (
         <EmptyState title="Nothing matches" body={`No coffee here mentions “${query.trim()}”.`} />
       )}
 
       {results.length > 0 && (
         <div className="grid grid-cols-2 gap-x-4 gap-y-7">
-          {results.map((bag, index) => (
-            <BagCard
-              key={bag.id}
-              bag={bag}
+          {results.map((coffee, index) => (
+            <CoffeeCard
+              key={coffee.id}
+              coffee={coffee}
               index={index}
-              url={urls.get(bag.photo_path ?? '') ?? null}
+              url={urls.get(coffee.photo_path ?? '') ?? null}
             />
           ))}
         </div>
@@ -123,10 +123,21 @@ export function Beans() {
   )
 }
 
-function BagCard({ bag, url, index }: { bag: Bag; url: string | null; index: number }) {
+function CoffeeCard({
+  coffee,
+  url,
+  index,
+}: {
+  coffee: CoffeeWithBags
+  url: string | null
+  index: number
+}) {
+  const fresh = newestBag(coffee.bags ?? [])
+  const bagCount = coffee.bags?.length ?? 0
+
   return (
     <Link
-      to={`/beans/${bag.id}`}
+      to={`/beans/${coffee.id}`}
       className="press rise block"
       // Staggered, but capped: past a handful the delay stops reading as
       // choreography and starts reading as the app being slow.
@@ -143,12 +154,18 @@ function BagCard({ bag, url, index }: { bag: Bag; url: string | null; index: num
       </div>
       <div className="mt-3 px-0.5">
         <div className="font-display text-[1.0625rem] leading-snug tracking-tight text-ink">
-          {bag.name}
+          {coffee.name}
         </div>
-        {/* Roaster and age on one line: two stacked greys made the cards
-            different heights, which broke the grid's rhythm. */}
+        {/* Roaster and the freshest bag on one line: two stacked greys made
+            the cards different heights, which broke the grid's rhythm. */}
         <div className="tnum mt-1 truncate text-[0.8125rem] text-muted">
-          {[bag.roaster, formatOffRoast(bag.roast_date)].filter(Boolean).join(' · ')}
+          {[
+            coffee.roaster,
+            bagCount === 0 ? 'No bags yet' : formatOffRoast(fresh?.roast_date),
+            bagCount > 1 ? `${bagCount} bags` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </div>
       </div>
     </Link>
