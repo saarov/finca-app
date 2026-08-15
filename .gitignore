@@ -15,6 +15,7 @@ dev-dist
 .shots
 shots
 
-# Logo drafts (working files, not shipped)
+# Logo drafts and phone screenshots (working files, not shipped)
 logo/
+betapics/
 .env*
