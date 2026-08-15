@@ -1,0 +1,9 @@
+# Vercel builds from source, so only what the build reads needs uploading.
+# .gitignore is honoured too, which is what keeps .env.local and .e2e.local out.
+
+betapics
+shots
+scripts
+supabase
+appguidelines.pages
+furtherfixes.md

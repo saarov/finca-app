@@ -16,3 +16,4 @@ dev-dist
 
 # Logo drafts (working files, not shipped)
 logo/
+.env*

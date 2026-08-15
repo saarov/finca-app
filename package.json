@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "shots": "node scripts/shots.mjs",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "check:prod": "node scripts/check-prod.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.58.0",
