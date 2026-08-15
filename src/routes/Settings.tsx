@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Screen } from '../components/Screen'
+import { FincaMark } from '../components/FincaMark'
 import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { getProfile, saveProfile } from '../lib/db'
@@ -116,7 +117,10 @@ export function Settings() {
       <section className="mt-10 border-t border-hairline pt-6">
         <Label>About</Label>
 
-        <p className="mt-3 font-display text-[1.0625rem] tracking-tight text-ink">Finca</p>
+        <p className="mt-3 flex items-center gap-2 font-display text-[1.0625rem] tracking-tight text-ink">
+          <FincaMark className="h-5 w-5 shrink-0" />
+          Finca
+        </p>
         <p className="mt-1 text-[0.875rem] text-muted">
           Made by Saar Ovadia ·{' '}
           <a
