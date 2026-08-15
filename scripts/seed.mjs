@@ -1,11 +1,12 @@
 /**
  * Fills the end-to-end account with enough coffee to photograph.
  *
- *   node scripts/seed.mjs           add the fixtures if they are missing
- *   node scripts/seed.mjs --reset   delete everything first
+ *   node scripts/seed.mjs                    add the fixtures if they are missing
+ *   node scripts/seed.mjs --reset            delete everything first
+ *   node scripts/seed.mjs --account .test.local   seed a different test account
  *
- * Only ever touches the account in .e2e.local, never the real one. Rows carry
- * fixed ids so re-running replaces rather than accumulates.
+ * Only ever touches the account named by the credentials file, never the real
+ * one. Rows carry fixed ids so re-running replaces rather than accumulates.
  */
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -17,8 +18,13 @@ const env = async (file) => {
   return (key) => raw.match(new RegExp(`^${key}=(.*)$`, 'm'))?.[1]?.trim()
 }
 
+// The automated checks write and delete on the .e2e.local account, so manual
+// testing wants its own; --account points the same fixtures at another one.
+const accountFlag = process.argv.indexOf('--account')
+const ACCOUNT_FILE = accountFlag === -1 ? '.e2e.local' : process.argv[accountFlag + 1]
+
 const app = await env('.env.local')
-const e2e = await env('.e2e.local')
+const e2e = await env(ACCOUNT_FILE)
 const URL = app('VITE_SUPABASE_URL')
 const ANON = app('VITE_SUPABASE_ANON_KEY')
 
@@ -28,7 +34,12 @@ const auth = await fetch(`${URL}/auth/v1/token?grant_type=password`, {
   body: JSON.stringify({ email: e2e('E2E_EMAIL'), password: e2e('E2E_PASSWORD') }),
 }).then((r) => r.json())
 
-if (!auth.access_token) throw new Error(`Could not sign in: ${auth.msg ?? 'unknown'}`)
+if (!auth.access_token) {
+  const hint = /not confirmed/i.test(auth.msg ?? '')
+    ? ' — open the confirmation mail Supabase sent to that address first'
+    : ''
+  throw new Error(`Could not sign in as ${e2e('E2E_EMAIL')}: ${auth.msg ?? 'unknown'}${hint}`)
+}
 const uid = auth.user.id
 
 const headers = {
@@ -65,7 +76,12 @@ if (process.argv.includes('--reset')) {
   console.log('cleared')
 }
 
-const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+// Fixture ids are fixed so re-running replaces rather than accumulates, but
+// they must differ per account: a shared id belongs to whoever inserted it
+// first, and the second account's upsert is refused by RLS rather than
+// creating its own row. Seeding the user id into the first block keeps both
+// properties.
+const id = (n) => `${uid.slice(0, 8)}-0000-4000-8000-${String(n).padStart(12, '0')}`
 const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString()
 const dateAgo = (n) => daysAgo(n).slice(0, 10)
 
