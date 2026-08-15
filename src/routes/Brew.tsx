@@ -725,9 +725,9 @@ function Recipe({
                   never lined up. Stacked rows align them by construction and
                   give each label the full width it needs. */}
               <div className="mt-3 overflow-hidden rounded-sm bg-raised">
-                <div className="flex items-baseline justify-between gap-3 px-4 py-3">
-                  <span className="label">Ice in the vessel</span>
-                  <span className="tnum shrink-0 text-[1.0625rem]">{iceG} g</span>
+                <div className="flex items-baseline justify-between gap-3 bg-water-soft px-4 py-3">
+                  <span className="label text-water">Ice in the vessel</span>
+                  <span className="tnum shrink-0 text-[1.0625rem] text-water">{iceG} g</span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 bg-accent-soft px-4 py-3">
                   <span className="label text-accent">Water to pour</span>
