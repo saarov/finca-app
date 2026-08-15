@@ -116,7 +116,7 @@ export function Settings() {
       <section className="mt-10 border-t border-hairline pt-6">
         <Label>About</Label>
 
-        <p className="mt-3 font-display text-[1.0625rem] tracking-tight text-ink">Brew Journal</p>
+        <p className="mt-3 font-display text-[1.0625rem] tracking-tight text-ink">Finca</p>
         <p className="mt-1 text-[0.875rem] text-muted">
           Made by Saar Ovadia ·{' '}
           <a

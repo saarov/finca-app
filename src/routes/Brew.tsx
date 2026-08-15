@@ -72,7 +72,7 @@ export function Brew() {
   return (
     <>
       <Screen
-        title="Brew"
+        title="Finca"
         action={
           <Link to="/settings" aria-label="Settings" className="block p-2 text-muted">
             <IconSettings className="h-5 w-5" />

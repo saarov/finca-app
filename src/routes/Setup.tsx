@@ -5,7 +5,7 @@
 export function Setup() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[520px] flex-col justify-center px-6 py-12">
-      <h1 className="font-display text-3xl tracking-tight">Brew Journal</h1>
+      <h1 className="font-display text-3xl tracking-tight">Finca</h1>
       <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">
         The app is built but not yet connected to a database. Two steps:
       </p>

@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Brew Journal',
-        short_name: 'Brew',
+        name: 'Finca',
+        short_name: 'Finca',
         description: 'A personal coffee brewing assistant and journal.',
         start_url: '/',
         scope: '/',

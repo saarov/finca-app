@@ -1,4 +1,6 @@
-# Brew Journal
+# Finca
+
+Finca — Spanish for the farm or estate a coffee comes from.
 
 A mobile-first PWA for dialling in coffee: method-specific brew timers, and a log of
 every brew tied to the bag it came from.
