@@ -216,12 +216,15 @@ export function RatingDial({
         </div>
       </div>
 
-      {/* Ten ticks, all tappable, numbered only at the ends and the middle:
-          ten numerals across this width would be a wall of digits. */}
+      {/* Ten ticks, all tappable, numbered only at the ends: ten numerals
+          across this width would be a wall of digits. The midpoint used to be
+          numbered too, but the scale already carries the value's own numeral,
+          and a fixed 5 sitting a tick or two from it read as a lopsided pair
+          rather than a scale. */}
       <div className="mx-auto mt-3 flex max-w-[190px] items-end justify-between">
         {Array.from({ length: RATING_MAX }, (_, i) => i + 1).map((n) => {
           const on = value !== null && n <= value
-          const labelled = n === 1 || n === 5 || n === RATING_MAX
+          const labelled = n === 1 || n === RATING_MAX
           return (
             <button
               key={n}

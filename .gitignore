@@ -13,6 +13,7 @@ dev-dist
 
 # Playwright output and e2e credentials
 .shots
+shots
 
 # Logo drafts (working files, not shipped)
 logo/
