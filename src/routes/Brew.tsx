@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import {
   Button,
+  Collapse,
   DurationStepper,
   Field,
   Label,
@@ -87,8 +88,14 @@ export function Brew() {
             before the brew starts — a placeholder inside the grind field
             disappears the moment anything is typed there, and is gone
             entirely by the time it matters. Retired once the timer runs:
-            the coffee is already ground by then. */}
-        {lastGrind?.advice && !timer.started && <GrindNote lastGrind={lastGrind} />}
+            the coffee is already ground by then — but on a height, so the
+            timer rises into the space instead of the page snapping shut
+            underneath it. */}
+        {lastGrind?.advice && (
+          <Collapse open={!timer.started}>
+            <GrindNote lastGrind={lastGrind} />
+          </Collapse>
+        )}
 
         <TimerFace
           elapsedMs={timer.elapsedMs}

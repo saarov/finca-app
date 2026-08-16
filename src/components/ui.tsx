@@ -467,6 +467,53 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 }
 
 /**
+ * Gives its child a height to leave by.
+ *
+ * Unmounting on a condition drops the layout instantly, which is fine on its
+ * own but reads as a glitch next to anything animated. The grid `0fr`/`1fr`
+ * pair animates to the content's real height without anyone having to measure
+ * it, and the child stays mounted until the transition has run.
+ */
+export function Collapse({
+  open,
+  durationMs = 320,
+  children,
+}: {
+  open: boolean
+  durationMs?: number
+  children: ReactNode
+}) {
+  const [mounted, setMounted] = useState(open)
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      return
+    }
+    const timer = window.setTimeout(() => setMounted(false), durationMs)
+    return () => window.clearTimeout(timer)
+  }, [open, durationMs])
+
+  if (!mounted) return null
+
+  return (
+    <div
+      style={{ transitionDuration: `${durationMs}ms` }}
+      // Symmetric rather than ease-out. An out curve spends more than half its
+      // distance in the first fifth of its time, which for something leaving
+      // still reads as a drop that then decelerates; easing both ends keeps
+      // the space closing at a rate the eye can follow.
+      className={`grid transition-[grid-template-rows,opacity] ease-[var(--ease-in-out)] ${
+        open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+      }`}
+    >
+      {/* The clip is what makes 0fr mean "gone" rather than "squashed". */}
+      <div className="overflow-hidden">{children}</div>
+    </div>
+  )
+}
+
+/**
  * An image that arrives rather than appears.
  *
  * Photos decode at whatever moment the network and the decoder agree on, so
