@@ -14,11 +14,14 @@ export function BrewRow({
   brew,
   showCoffee = true,
   showDate = false,
+  enterDelayMs,
 }: {
   brew: BrewWithBag
   showCoffee?: boolean
   /** For lists not grouped by day, where the heading no longer says when. */
   showDate?: boolean
+  /** Set to stagger this row in; omitted, the row simply exists. */
+  enterDelayMs?: number
 }) {
   const subtitle = [
     showCoffee ? (brew.bag?.coffee?.name ?? 'No coffee') : null,
@@ -31,7 +34,10 @@ export function BrewRow({
   return (
     <Link
       to={`/history/${brew.id}`}
-      className="press-subtle flex items-center gap-3 border-b border-hairline py-4 last:border-b-0"
+      style={enterDelayMs === undefined ? undefined : { animationDelay: `${enterDelayMs}ms` }}
+      className={`press-subtle flex items-center gap-3 border-b border-hairline py-4 last:border-b-0${
+        enterDelayMs === undefined ? '' : ' rise'
+      }`}
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">

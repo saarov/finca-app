@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { RatingDial } from '../components/RatingDial'
-import { Button, Chip, ErrorNote, Label, Loading, Row, SectionHeading } from '../components/ui'
+import { Button, Chip, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '../components/ui'
 import { deleteBrew, getBrew } from '../lib/db'
 import { signedPhotoUrl } from '../lib/storage'
 import { adviceLabel } from '../lib/grindAdvice'
@@ -212,7 +212,7 @@ export function BrewDetail() {
         <section className="mt-8">
           <SectionHeading>Photo</SectionHeading>
           <div className="mx-auto max-w-[220px] overflow-hidden rounded-lg bg-raised shadow-md">
-            <img src={photoUrl} alt="" className="w-full object-cover" />
+            <Photo src={photoUrl} eager className="w-full object-cover" />
           </div>
         </section>
       )}

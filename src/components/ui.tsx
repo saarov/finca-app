@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, InputHTMLAttributes, ButtonHTMLAttributes } from 'react'
 import { formatClock, parseDuration, round } from '../lib/format'
 
@@ -466,9 +466,57 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
   )
 }
 
-/** A pulsing block standing in for content that has not arrived. */
+/**
+ * An image that arrives rather than appears.
+ *
+ * Photos decode at whatever moment the network and the decoder agree on, so
+ * without this they punch into the layout mid-scroll. Fading up from a hair
+ * over full size lets the frame settle instead — the same gesture a photo
+ * makes when it is placed on a surface rather than switched on.
+ *
+ * A cached image can be complete before React ever attaches the load handler,
+ * which is why `complete` is checked on mount too; without it a revisit shows
+ * a permanently invisible photo.
+ */
+export function Photo({
+  src,
+  alt = '',
+  className = '',
+  eager = false,
+}: {
+  src: string
+  alt?: string
+  className?: string
+  /** For the one photo already on screen, where lazy loading only delays it. */
+  eager?: boolean
+}) {
+  const ref = useRef<HTMLImageElement>(null)
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    setLoaded(false)
+    if (ref.current?.complete) setLoaded(true)
+  }, [src])
+
+  return (
+    <img
+      ref={ref}
+      src={src}
+      alt={alt}
+      loading={eager ? 'eager' : 'lazy'}
+      onLoad={() => setLoaded(true)}
+      // A broken image should not stay invisible: better a missing picture
+      // than a hole where one was promised.
+      onError={() => setLoaded(true)}
+      style={{ transitionProperty: 'opacity, transform' }}
+      className={`duration-500 ease-out ${loaded ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0'} ${className}`}
+    />
+  )
+}
+
+/** A block standing in for content that has not arrived, lit by a slow sweep. */
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-sm bg-raised ${className}`} />
+  return <div className={`shimmer rounded-sm bg-raised ${className}`} />
 }
 
 /** Placeholder matching the shape of the Beans grid. */

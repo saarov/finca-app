@@ -319,6 +319,34 @@
   }
 }
 
+/* Skeletons sweep rather than blink. A whole block fading in and out reads as
+   a placeholder flashing at you; a highlight travelling across it reads as
+   something being drawn. */
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@utility shimmer {
+  position: relative;
+  overflow: hidden;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--surface) 75%, transparent),
+      transparent
+    );
+    animation: shimmer 1.5s var(--ease-in-out) infinite;
+  }
+}
+
 /* The saved confirmation: the pill arrives, then the tick draws itself. */
 @keyframes toast-in {
   0% {

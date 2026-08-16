@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { BagGridSkeleton, Button, EmptyState, ErrorNote, TextInput } from '../components/ui'
+import { BagGridSkeleton, Button, EmptyState, ErrorNote, Photo, TextInput } from '../components/ui'
+import { useFirstPaint } from '../lib/firstPaint'
 import { IconBeans, IconClose, IconPlus, IconSearch } from '../components/Icons'
 import { listCoffees } from '../lib/db'
 import { useAsync } from '../lib/useAsync'
@@ -38,6 +39,9 @@ export function Beans() {
   }, [coffees, query])
 
   const urls = usePhotoUrls(results.map((coffee) => coffee.photo_path))
+
+  // The grid introduces itself once per session, not on every tab switch.
+  const staggering = useFirstPaint('beans', !loading)
   const searching = query.trim().length > 0
 
   return (
@@ -113,7 +117,7 @@ export function Beans() {
             <CoffeeCard
               key={coffee.id}
               coffee={coffee}
-              index={index}
+              index={staggering ? index : null}
               url={urls.get(coffee.photo_path ?? '') ?? null}
             />
           ))}
@@ -130,7 +134,8 @@ function CoffeeCard({
 }: {
   coffee: CoffeeWithBags
   url: string | null
-  index: number
+  /** Position in the cascade, or null once the grid has already introduced itself. */
+  index: number | null
 }) {
   const fresh = newestBag(coffee.bags ?? [])
   const bagCount = coffee.bags?.length ?? 0
@@ -138,14 +143,14 @@ function CoffeeCard({
   return (
     <Link
       to={`/beans/${coffee.id}`}
-      className="press rise block"
+      className={`press block${index === null ? '' : ' rise'}`}
       // Staggered, but capped: past a handful the delay stops reading as
       // choreography and starts reading as the app being slow.
-      style={{ animationDelay: `${Math.min(index, 7) * 45}ms` }}
+      style={index === null ? undefined : { animationDelay: `${Math.min(index, 7) * 45}ms` }}
     >
       <div className="aspect-[4/5] w-full overflow-hidden rounded-lg bg-raised shadow-sm">
         {url ? (
-          <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+          <Photo src={url} className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-faint">
             <IconBeans className="h-9 w-9" />

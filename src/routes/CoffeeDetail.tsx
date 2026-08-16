@@ -8,6 +8,7 @@ import {
   ErrorNote,
   Label,
   Loading,
+  Photo,
   Row,
   SectionHeading,
   TextInput,
@@ -160,7 +161,7 @@ export function CoffeeDetail() {
       <div className="mx-auto mb-8 max-w-[280px]">
         <div className="rise aspect-[4/5] w-full overflow-hidden rounded-lg bg-raised shadow-md">
           {photoUrl ? (
-            <img src={photoUrl} alt="" className="h-full w-full object-cover" />
+            <Photo src={photoUrl} eager className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-faint">
               <IconBeans className="h-9 w-9" />

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Label } from './ui'
+import { Label, Photo } from './ui'
 import { IconBeans } from './Icons'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { formatDate, formatOffRoast } from '../lib/format'
@@ -63,7 +63,7 @@ export function CoffeePicker({
             >
               <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs">
                 {photo ? (
-                  <img src={photo} alt="" className="h-full w-full object-cover" />
+                  <Photo src={photo} className="h-full w-full object-cover" />
                 ) : (
                   <span className="flex h-full w-full items-center justify-center text-faint">
                     <IconBeans className="h-5 w-5" />

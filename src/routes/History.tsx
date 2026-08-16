@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { Button, Chip, EmptyState, ErrorNote, Label, ListSkeleton } from '../components/ui'
+import { useFirstPaint } from '../lib/firstPaint'
 import { BrewRow } from '../components/BrewRow'
 import { IconFilter } from '../components/Icons'
 import { listBrews, listCoffees } from '../lib/db'
@@ -44,6 +45,24 @@ export function History() {
 
   const days = useMemo(() => groupByDay(ordered), [ordered])
   const filtering = method !== null || coffeeId !== null || icedOnly
+
+  // Rows cascade once, on the first arrival of this session. Re-running it on
+  // every visit to the tab would make the user wait to read their own history.
+  const staggering = useFirstPaint('history', !loading)
+
+  /** Capped: past a handful the delay stops reading as choreography. */
+  const enterDelay = (i: number) => (staggering ? Math.min(i, 7) * 30 : undefined)
+
+  // Day groups are separate lists, so the index has to carry across them or
+  // every heading would restart the cascade from zero.
+  const rowsBefore = useMemo(() => {
+    let running = 0
+    return days.map(([, rows]) => {
+      const start = running
+      running += rows.length
+      return start
+    })
+  }, [days])
 
   return (
     <Screen
@@ -158,19 +177,19 @@ export function History() {
       {sort === 'rating'
         ? (
             <div className="overflow-hidden rounded-lg bg-surface px-4 shadow-sm">
-              {ordered.map((brew) => (
-                <BrewRow key={brew.id} brew={brew} showDate />
+              {ordered.map((brew, i) => (
+                <BrewRow key={brew.id} brew={brew} showDate enterDelayMs={enterDelay(i)} />
               ))}
             </div>
           )
-        : days.map(([heading, rows]) => (
+        : days.map(([heading, rows], group) => (
             <section key={heading} className="mb-7">
               <div className="mb-2 px-1">
                 <Label>{heading}</Label>
               </div>
               <div className="overflow-hidden rounded-lg bg-surface px-4 shadow-sm">
-                {rows.map((brew) => (
-                  <BrewRow key={brew.id} brew={brew} />
+                {rows.map((brew, i) => (
+                  <BrewRow key={brew.id} brew={brew} enterDelayMs={enterDelay(rowsBefore[group] + i)} />
                 ))}
               </div>
             </section>
