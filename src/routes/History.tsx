@@ -5,14 +5,19 @@ import { Button, Chip, EmptyState, ErrorNote, Label, ListSkeleton } from '../com
 import { useFirstPaint } from '../lib/firstPaint'
 import { BrewRow } from '../components/BrewRow'
 import { IconFilter } from '../components/Icons'
-import { listBrews, listCoffees } from '../lib/db'
+import { deleteBrews, listBrews, listCoffees } from '../lib/db'
 import { useAsync } from '../lib/useAsync'
 import { METHOD_LIST } from '../lib/methods'
 import { formatDayHeading } from '../lib/format'
 import type { BrewWithBag } from '../lib/types'
 
 export function History() {
-  const { data: brews, loading, error } = useAsync(listBrews)
+  const { data: brews, loading, error, reload } = useAsync(listBrews)
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const { data: coffees } = useAsync(listCoffees)
 
   const [method, setMethod] = useState<string | null>(null)
@@ -64,25 +69,96 @@ export function History() {
     })
   }, [days])
 
+  const leaveSelection = () => {
+    setSelecting(false)
+    setPicked(new Set())
+    setConfirming(false)
+    setDeleteError(null)
+  }
+
+  const toggle = (id: string) =>
+    setPicked((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      // Backing out of the last one drops the confirmation with it: there is
+      // nothing left to confirm.
+      if (next.size === 0) setConfirming(false)
+      return next
+    })
+
+  // Only what is on screen. Selecting rows hidden behind a filter would delete
+  // brews the user cannot see.
+  const allShown = filtered.map((brew) => brew.id)
+  const everyShownPicked = allShown.length > 0 && allShown.every((id) => picked.has(id))
+
+  const removePicked = async () => {
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await deleteBrews([...picked])
+      leaveSelection()
+      reload()
+    } catch (e: unknown) {
+      setDeleteError(e instanceof Error ? e.message : 'Could not delete those brews.')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
     <Screen
-      title="History"
+      title={selecting ? `${picked.size} selected` : 'History'}
       subtitle={
-        brews
-          ? `${filtered.length} brew${filtered.length === 1 ? '' : 's'}${
-              sort === 'rating' ? ' · highest rated' : ''
-            }`
-          : undefined
+        selecting
+          ? 'Tap brews to choose them'
+          : brews
+            ? `${filtered.length} brew${filtered.length === 1 ? '' : 's'}${
+                sort === 'rating' ? ' · highest rated' : ''
+              }`
+            : undefined
       }
       action={
-        <button
-          type="button"
-          aria-label="Filter"
-          onClick={() => setShowFilters((v) => !v)}
-          className={`block p-2 ${filtering || sort !== 'recent' ? 'text-accent' : 'text-muted'}`}
-        >
-          <IconFilter className="h-5 w-5" />
-        </button>
+        selecting ? (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                setPicked(everyShownPicked ? new Set() : new Set(allShown))
+              }
+              className="press-subtle rounded-full px-2.5 py-2 text-[0.875rem] text-accent"
+            >
+              {everyShownPicked ? 'None' : 'All'}
+            </button>
+            <button
+              type="button"
+              onClick={leaveSelection}
+              className="press-subtle rounded-full px-2.5 py-2 text-[0.875rem] text-muted"
+            >
+              Done
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-0.5">
+            {filtered.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelecting(true)}
+                className="press-subtle rounded-full px-2.5 py-2 text-[0.875rem] text-muted"
+              >
+                Select
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Filter"
+              onClick={() => setShowFilters((v) => !v)}
+              className={`block p-2 ${filtering || sort !== 'recent' ? 'text-accent' : 'text-muted'}`}
+            >
+              <IconFilter className="h-5 w-5" />
+            </button>
+          </div>
+        )
       }
     >
       {showFilters && (
@@ -178,7 +254,15 @@ export function History() {
         ? (
             <div className="overflow-hidden rounded-lg bg-surface px-4 shadow-sm">
               {ordered.map((brew, i) => (
-                <BrewRow key={brew.id} brew={brew} showDate enterDelayMs={enterDelay(i)} />
+                <BrewRow
+                  key={brew.id}
+                  brew={brew}
+                  showDate
+                  enterDelayMs={enterDelay(i)}
+                  selecting={selecting}
+                  selected={picked.has(brew.id)}
+                  onToggle={() => toggle(brew.id)}
+                />
               ))}
             </div>
           )
@@ -189,11 +273,49 @@ export function History() {
               </div>
               <div className="overflow-hidden rounded-lg bg-surface px-4 shadow-sm">
                 {rows.map((brew, i) => (
-                  <BrewRow key={brew.id} brew={brew} enterDelayMs={enterDelay(rowsBefore[group] + i)} />
+                  <BrewRow
+                    key={brew.id}
+                    brew={brew}
+                    enterDelayMs={enterDelay(rowsBefore[group] + i)}
+                    selecting={selecting}
+                    selected={picked.has(brew.id)}
+                    onToggle={() => toggle(brew.id)}
+                  />
                 ))}
               </div>
             </section>
           ))}
+
+      {selecting && picked.size > 0 && (
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] z-30 px-6">
+          <div className="mx-auto max-w-[680px] rounded-lg border border-hairline bg-surface p-3 shadow-lg">
+            {deleteError && (
+              <div className="mb-3">
+                <ErrorNote>{deleteError}</ErrorNote>
+              </div>
+            )}
+            {confirming ? (
+              <>
+                <p className="px-1 pb-3 pt-1 text-center text-sm text-muted">
+                  Delete {picked.size} brew{picked.size === 1 ? '' : 's'}? This cannot be undone.
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button onClick={() => setConfirming(false)} disabled={deleting}>
+                    Keep
+                  </Button>
+                  <Button variant="danger" onClick={removePicked} disabled={deleting}>
+                    {deleting ? 'Deleting…' : 'Delete'}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <Button variant="danger" full onClick={() => setConfirming(true)}>
+                Delete {picked.size} brew{picked.size === 1 ? '' : 's'}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </Screen>
   )
 }

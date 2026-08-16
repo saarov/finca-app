@@ -179,6 +179,17 @@ export async function deleteBrew(id: string): Promise<void> {
   if (error) throw new Error(error.message)
 }
 
+/**
+ * One request rather than one per brew, so a bulk delete either happens or
+ * does not — a loop would leave the list half cleared if the connection went
+ * during it. RLS still scopes the match to the signed-in user.
+ */
+export async function deleteBrews(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+  const { error } = await supabase.from('brews').delete().in('id', ids)
+  if (error) throw new Error(error.message)
+}
+
 // --- profile ---------------------------------------------------------------
 
 /** Rows are created lazily: a user who never opens Settings has no profile. */

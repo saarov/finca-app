@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { RatingDial } from './RatingDial'
 
-import { IconChevron } from './Icons'
+import { IconCheck, IconChevron } from './Icons'
 import { methodLabel } from '../lib/methods'
 import { noteTint } from '../lib/tastingNotes'
 import { formatDate, formatElapsed, formatRatio, formatTimeOfDay } from '../lib/format'
@@ -15,6 +15,9 @@ export function BrewRow({
   showCoffee = true,
   showDate = false,
   enterDelayMs,
+  selecting = false,
+  selected = false,
+  onToggle,
 }: {
   brew: BrewWithBag
   showCoffee?: boolean
@@ -22,6 +25,10 @@ export function BrewRow({
   showDate?: boolean
   /** Set to stagger this row in; omitted, the row simply exists. */
   enterDelayMs?: number
+  /** While choosing brews to act on, the row picks instead of opening. */
+  selecting?: boolean
+  selected?: boolean
+  onToggle?: () => void
 }) {
   const subtitle = [
     showCoffee ? (brew.bag?.coffee?.name ?? 'No coffee') : null,
@@ -31,14 +38,13 @@ export function BrewRow({
     .filter(Boolean)
     .join(' · ')
 
-  return (
-    <Link
-      to={`/history/${brew.id}`}
-      style={enterDelayMs === undefined ? undefined : { animationDelay: `${enterDelayMs}ms` }}
-      className={`press-subtle flex items-center gap-3 border-b border-hairline py-4 last:border-b-0${
-        enterDelayMs === undefined ? '' : ' rise'
-      }`}
-    >
+  const shell = `press-subtle flex w-full items-center gap-3 border-b border-hairline py-4 text-left last:border-b-0${
+    enterDelayMs === undefined ? '' : ' rise'
+  }`
+  const style = enterDelayMs === undefined ? undefined : { animationDelay: `${enterDelayMs}ms` }
+
+  const body = (
+    <>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="truncate text-[0.9375rem] text-ink">{methodLabel(brew.method)}</span>
@@ -77,8 +83,39 @@ export function BrewRow({
 
       <div className="flex shrink-0 items-center gap-2.5">
         {brew.rating !== null && <RatingDial value={brew.rating} size="sm" />}
-        <IconChevron className="h-4 w-4 text-faint" />
+        {selecting ? (
+          <span
+            aria-hidden="true"
+            className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border transition-colors ${
+              selected ? 'border-accent bg-accent text-white' : 'border-hairline'
+            }`}
+          >
+            {selected && <IconCheck className="h-3.5 w-3.5" strokeWidth={3} />}
+          </span>
+        ) : (
+          <IconChevron className="h-4 w-4 text-faint" />
+        )}
       </div>
-    </Link>
+    </>
+  )
+
+  if (!selecting) {
+    return (
+      <Link to={`/history/${brew.id}`} style={style} className={shell}>
+        {body}
+      </Link>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onToggle}
+      style={style}
+      className={shell}
+    >
+      {body}
+    </button>
   )
 }
