@@ -332,7 +332,11 @@
 }
 
 @utility route-in {
-  animation: route-in 200ms var(--ease-out) both;
+  /* Not `both`. A filling opacity animation stays in effect forever, and an
+     element with an opacity animation in effect gets a stacking context — which
+     trapped the log sheet underneath the tab bar's z-30. `backwards` covers the
+     frame before the animation starts and then lets go. */
+  animation: route-in 200ms var(--ease-out) backwards;
 }
 
 /* Starting a brew, in three beats that run top to bottom: the numerals wake,
