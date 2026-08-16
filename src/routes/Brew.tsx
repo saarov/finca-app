@@ -276,7 +276,7 @@ function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
 
   return (
     <div
-      className={`rise mt-5 flex items-start gap-3 rounded-lg px-4 py-3.5 shadow-xs ${
+      className={`mt-5 flex items-start gap-3 rounded-lg px-4 py-3.5 shadow-xs ${
         perfect ? 'bg-good-soft' : 'bg-accent-soft'
       }`}
     >

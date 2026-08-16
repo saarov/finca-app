@@ -473,16 +473,22 @@ export function Ticker({ value, decimals = 0 }: { value: number; decimals?: numb
 }
 
 /**
- * Gives its child a height to leave by.
+ * Gives its child a height to arrive and leave by.
  *
- * Unmounting on a condition drops the layout instantly, which is fine on its
- * own but reads as a glitch next to anything animated. The grid `0fr`/`1fr`
- * pair animates to the content's real height without anyone having to measure
- * it, and the child stays mounted until the transition has run.
+ * Appearing and disappearing on a condition changes the layout instantly,
+ * which is fine on its own but reads as a glitch next to anything animated.
+ * The grid `0fr`/`1fr` pair animates to the content's real height without
+ * anyone having to measure it, and the child stays mounted until the
+ * transition has run.
+ *
+ * It opens from closed even when it mounts already open, because the common
+ * case is content that arrives late — a query resolving after the screen has
+ * settled. Rendering that at full height is what makes it look spawned rather
+ * than delivered.
  */
 export function Collapse({
   open,
-  durationMs = 320,
+  durationMs = 340,
   children,
 }: {
   open: boolean
@@ -490,12 +496,26 @@ export function Collapse({
   children: ReactNode
 }) {
   const [mounted, setMounted] = useState(open)
+  // Separate from `open` so there is always a closed frame to transition out
+  // of, including the very first one.
+  const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
     if (open) {
       setMounted(true)
-      return
+      // Two frames: one for the browser to take the closed state as the
+      // starting style, the next to change it. A single frame can land inside
+      // the same style recalculation and skip the transition entirely.
+      let second = 0
+      const first = requestAnimationFrame(() => {
+        second = requestAnimationFrame(() => setExpanded(true))
+      })
+      return () => {
+        cancelAnimationFrame(first)
+        cancelAnimationFrame(second)
+      }
     }
+    setExpanded(false)
     const timer = window.setTimeout(() => setMounted(false), durationMs)
     return () => window.clearTimeout(timer)
   }, [open, durationMs])
@@ -510,7 +530,7 @@ export function Collapse({
       // still reads as a drop that then decelerates; easing both ends keeps
       // the space closing at a rate the eye can follow.
       className={`grid transition-[grid-template-rows,opacity] ease-[var(--ease-in-out)] ${
-        open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+        expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
       }`}
     >
       {/* The clip is what makes 0fr mean "gone" rather than "squashed". */}
