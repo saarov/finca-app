@@ -319,6 +319,53 @@
   }
 }
 
+/* Starting a brew, in three beats that run top to bottom: the numerals wake,
+   the track draws itself under them, and the controls arrive last. One
+   sequence for the app's primary action — everything else stays quiet so this
+   is the moment that reads. */
+@keyframes timer-wake {
+  from {
+    transform: scale(0.96);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes track-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes controls-in {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility timer-wake {
+  animation: timer-wake 420ms var(--ease-spring) both;
+}
+
+@utility track-draw {
+  animation: track-draw 460ms var(--ease-out) both;
+}
+
+@utility controls-in {
+  /* Last in, and only just — the delay is what makes it read as a sequence
+     rather than three things happening at once. */
+  animation: controls-in 300ms var(--ease-out) 90ms both;
+}
+
 /* Skeletons sweep rather than blink. A whole block fading in and out reads as
    a placeholder flashing at you; a highlight travelling across it reads as
    something being drawn. */

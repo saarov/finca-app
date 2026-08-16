@@ -334,6 +334,30 @@ function MethodPicker({
   )
 }
 
+/**
+ * True for a beat after `value` turns true, then false until it turns off and
+ * on again. Lets a one-shot animation key off a state change without the
+ * component having to remember whether it already fired.
+ *
+ * Seeded with the current value, so a brew restored from a locked phone
+ * arrives already running rather than replaying its own start.
+ */
+function useJustBecame(value: boolean, ms: number): boolean {
+  const [fresh, setFresh] = useState(false)
+  const previous = useRef(value)
+
+  useEffect(() => {
+    const rose = value && !previous.current
+    previous.current = value
+    if (!rose) return
+    setFresh(true)
+    const timer = window.setTimeout(() => setFresh(false), ms)
+    return () => window.clearTimeout(timer)
+  }, [value, ms])
+
+  return fresh
+}
+
 /* -------------------------------------------------------------------------- */
 
 function TimerFace({
@@ -355,13 +379,14 @@ function TimerFace({
   children: React.ReactNode
 }) {
   const progress = targetS === null ? 0 : Math.min(1, elapsedMs / 1000 / Math.max(1, targetS))
+  const waking = useJustBecame(started, 460)
 
   return (
     <section className="mt-7 text-center">
       <div
         className={`tnum font-display leading-none tracking-tight transition-colors ${
           overTarget ? 'text-overrun' : leadIn !== null ? 'text-accent' : 'text-ink'
-        } ${started || leadIn !== null ? '' : 'text-faint'}`}
+        } ${started || leadIn !== null ? '' : 'text-faint'} ${waking ? 'timer-wake' : ''}`}
         style={{ fontSize: 'clamp(3.75rem, 22vw, 5.5rem)' }}
       >
         {leadIn !== null ? leadIn : formatElapsed(elapsedMs)}
@@ -369,7 +394,11 @@ function TimerFace({
 
       {/* A hairline that fills to the target, then holds. With no target
           there is nothing to fill toward, so only the rule is drawn. */}
-      <div className="mx-auto mt-5 h-1.5 w-full max-w-[260px] overflow-hidden rounded-full bg-hairline">
+      <div
+        className={`mx-auto mt-5 h-1.5 w-full max-w-[260px] overflow-hidden rounded-full bg-hairline ${
+          waking ? 'track-draw' : ''
+        }`}
+      >
         {targetS !== null && (
           <div
             className="h-full rounded-full transition-[width] duration-150 ease-linear"
@@ -495,6 +524,7 @@ function Controls({
   onFinish: () => void
 }) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const waking = useJustBecame(timer.started, 400)
 
   if (leadIn.remaining !== null) {
     return (
@@ -518,7 +548,7 @@ function Controls({
 
   if (timer.running) {
     return (
-      <div className="mt-7 grid grid-cols-2 gap-3">
+      <div className={`mt-7 grid grid-cols-2 gap-3 ${waking ? 'controls-in' : ''}`}>
         <Button onClick={timer.pause} className="py-3.5">
           Pause
         </Button>
