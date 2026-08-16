@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { BrewSessionProvider } from './lib/brewSession'
 import { isConfigured } from './lib/supabase'
@@ -32,6 +32,7 @@ export function App() {
 /** Auth is all-or-nothing here: there is no useful signed-out view of a journal. */
 function Gate() {
   const { session, loading } = useAuth()
+  const { pathname } = useLocation()
 
   if (loading) {
     return (
@@ -45,18 +46,23 @@ function Gate() {
 
   return (
     <BrewSessionProvider>
-      <Routes>
-        <Route path="/" element={<Brew />} />
-        <Route path="/beans" element={<Beans />} />
-        <Route path="/beans/new" element={<CoffeeForm />} />
-        <Route path="/beans/:id" element={<CoffeeDetail />} />
-        <Route path="/beans/:id/edit" element={<CoffeeForm />} />
-        <Route path="/history" element={<History />} />
-        <Route path="/history/:id" element={<BrewDetail />} />
-        <Route path="/history/:id/edit" element={<BrewEdit />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      {/* Keyed on the path so each screen plays its entrance. The chrome —
+          tab bar, toaster and pending banner — sits outside and stays put, so
+          what moves is the content and only the content. */}
+      <div key={pathname} className="route-in">
+        <Routes>
+          <Route path="/" element={<Brew />} />
+          <Route path="/beans" element={<Beans />} />
+          <Route path="/beans/new" element={<CoffeeForm />} />
+          <Route path="/beans/:id" element={<CoffeeDetail />} />
+          <Route path="/beans/:id/edit" element={<CoffeeForm />} />
+          <Route path="/history" element={<History />} />
+          <Route path="/history/:id" element={<BrewDetail />} />
+          <Route path="/history/:id/edit" element={<BrewEdit />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </div>
       <Toaster />
       <PendingBanner />
       <BottomNav />

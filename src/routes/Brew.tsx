@@ -12,6 +12,7 @@ import {
   Stepper,
   Switch,
   TextInput,
+  Ticker,
 } from '../components/ui'
 import { IconSettings } from '../components/Icons'
 import { FincaMark } from '../components/FincaMark'
@@ -452,7 +453,7 @@ function PlainReadout({
         </div>
       ) : (
         <div className="tnum text-sm text-muted">
-          {totalWater.toFixed(yieldMode === 'weight' ? 1 : 0)} g{' '}
+          <Ticker value={totalWater} decimals={yieldMode === 'weight' ? 1 : 0} /> g{' '}
           {yieldMode === 'weight' ? 'out' : 'water'}
           {targetS !== null && ` · ${formatClock(targetS)} target`}
         </div>
@@ -483,7 +484,7 @@ function StageReadout({
   if (!started) {
     return (
       <div className="tnum text-sm text-muted">
-        {totalWater.toFixed(0)} g water
+        <Ticker value={totalWater} /> g water
         {targetS !== null && ` · ${formatClock(targetS)} target`}
       </div>
     )
@@ -694,7 +695,7 @@ function Recipe({
             suffix="g"
           />
         </Field>
-        <Field label="Ratio" trailing={`${totalWater.toFixed(0)} g`}>
+        <Field label="Ratio" trailing={<><Ticker value={totalWater} /> g</>}>
           <Stepper
             value={ratio}
             onChange={(ratio) => onPatch({ ratio })}

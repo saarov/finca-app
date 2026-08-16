@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, InputHTMLAttributes, ButtonHTMLAttributes } from 'react'
 import { formatClock, parseDuration, round } from '../lib/format'
+import { useTicker } from '../lib/useTicker'
 
 /* -------------------------------------------------------------------------- */
 /* Buttons                                                                     */
@@ -464,6 +465,11 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
       {label}
     </div>
   )
+}
+
+/** A number that travels to its new value. See {@link useTicker}. */
+export function Ticker({ value, decimals = 0 }: { value: number; decimals?: number }) {
+  return <>{useTicker(value).toFixed(decimals)}</>
 }
 
 /**

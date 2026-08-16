@@ -319,6 +319,22 @@
   }
 }
 
+/* Moving between screens. Opacity only, deliberately: the lists that arrive
+   on these screens rise into place, and a wrapper that also translated would
+   compound with them into one vague drift. Different axes, no collision. */
+@keyframes route-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@utility route-in {
+  animation: route-in 200ms var(--ease-out) both;
+}
+
 /* Starting a brew, in three beats that run top to bottom: the numerals wake,
    the track draws itself under them, and the controls arrive last. One
    sequence for the app's primary action — everything else stays quiet so this
