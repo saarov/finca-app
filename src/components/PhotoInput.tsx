@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { IconCamera, IconClose, IconLibrary } from './Icons'
 
 /**
- * Photo picker for a bag, offering the camera and the photo library as
- * separate choices.
+ * Photo picker, offering the camera and the photo library as separate choices.
  *
  * Two inputs rather than one: `capture="environment"` opens the rear camera
  * directly, but it also *suppresses* the library option, so an input carrying
@@ -12,6 +11,10 @@ import { IconCamera, IconClose, IconLibrary } from './Icons'
  *
  * The File is held in memory and previewed through an object URL; the upload
  * happens on save, so an abandoned form leaves nothing in storage.
+ *
+ * The empty state is deliberately short rather than the photo's own 4:5. A box
+ * the size of the picture that isn't there yet reads as something missing; a
+ * band reads as somewhere to put one.
  */
 export function PhotoInput({
   file,
@@ -47,6 +50,9 @@ export function PhotoInput({
     e.target.value = ''
   }
 
+  const openCamera = () => cameraRef.current?.click()
+  const openLibrary = () => libraryRef.current?.click()
+
   return (
     <div>
       <input
@@ -60,57 +66,71 @@ export function PhotoInput({
       <input ref={libraryRef} type="file" accept="image/*" className="hidden" onChange={onChange} />
 
       {shown ? (
-        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-raised shadow-sm">
-          <img src={shown} alt="Bag" className="h-full w-full object-cover" />
-          <button
-            type="button"
-            aria-label="Remove photo"
-            onClick={onClear}
-            className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-white active:opacity-60"
-          >
-            <IconClose className="h-4 w-4" />
-          </button>
-          <div className="absolute inset-x-0 bottom-0 flex divide-x divide-white/25 bg-black/45 text-[0.8125rem] text-white">
+        <div className="overflow-hidden rounded-lg bg-surface shadow-sm">
+          <div className="relative aspect-[4/5] w-full bg-raised">
+            <img src={shown} alt="Selected photo" className="h-full w-full object-cover" />
+            {/* Light rather than the usual black scrim: the app is bone and
+                paper everywhere else, and a black disc on top of a photo is
+                the one thing here that looked borrowed from another app. */}
             <button
               type="button"
-              onClick={() => cameraRef.current?.click()}
-              className="flex flex-1 items-center justify-center gap-1.5 py-2 active:opacity-70"
+              aria-label="Remove photo"
+              onClick={onClear}
+              // The ring is what keeps it findable on a pale photo, where the
+              // disc alone is nearly the same colour as what is behind it.
+              className="press absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-surface/90 text-ink shadow-sm ring-1 ring-black/10 backdrop-blur-md"
             >
-              <IconCamera className="h-4 w-4" />
-              Camera
+              <IconClose className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => libraryRef.current?.click()}
-              className="flex flex-1 items-center justify-center gap-1.5 py-2 active:opacity-70"
-            >
-              <IconLibrary className="h-4 w-4" />
-              Library
-            </button>
+          </div>
+
+          {/* Actions sit under the picture, not over it. Nothing is hidden and
+              the photo is the only thing in its own frame. */}
+          <div className="flex divide-x divide-hairline border-t border-hairline">
+            <PhotoAction icon={<IconCamera className="h-4 w-4" />} label="Camera" onClick={openCamera} />
+            <PhotoAction icon={<IconLibrary className="h-4 w-4" />} label="Library" onClick={openLibrary} />
           </div>
         </div>
       ) : (
-        <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-hairline bg-surface px-3">
-          <div className="flex w-full max-w-[150px] flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => cameraRef.current?.click()}
-              className="press flex items-center justify-center gap-2 rounded-full border border-hairline bg-ground py-2.5 text-[0.8125rem] font-medium text-muted shadow-xs"
-            >
-              <IconCamera className="h-[18px] w-[18px]" />
-              Take photo
-            </button>
-            <button
-              type="button"
-              onClick={() => libraryRef.current?.click()}
-              className="press flex items-center justify-center gap-2 rounded-full border border-hairline bg-ground py-2.5 text-[0.8125rem] font-medium text-muted shadow-xs"
-            >
-              <IconLibrary className="h-[18px] w-[18px]" />
-              Choose from library
-            </button>
+        <div className="overflow-hidden rounded-lg border border-hairline bg-surface shadow-xs">
+          <div className="flex flex-col items-center gap-1 px-4 pb-4 pt-7">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <IconCamera className="h-5 w-5" />
+            </span>
+            <span className="mt-2 text-[0.9375rem] text-ink">Add a photo</span>
+            <span className="text-[0.8125rem] text-faint">Optional</span>
+          </div>
+          <div className="flex divide-x divide-hairline border-t border-hairline">
+            <PhotoAction icon={<IconCamera className="h-4 w-4" />} label="Camera" onClick={openCamera} />
+            <PhotoAction icon={<IconLibrary className="h-4 w-4" />} label="Library" onClick={openLibrary} />
           </div>
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * One half of the action strip. Labels are single words on purpose — the old
+ * "Choose from library" wrapped to two lines and left the pair ragged.
+ */
+function PhotoAction({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: React.ReactNode
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="press-subtle flex flex-1 items-center justify-center gap-2 py-3 text-[0.875rem] font-medium text-muted"
+    >
+      {icon}
+      {label}
+    </button>
   )
 }
