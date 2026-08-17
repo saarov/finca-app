@@ -5,6 +5,17 @@ import { InstallHint } from "../components/InstallHint";
 
 type Mode = "signin" | "signup" | "magic";
 
+/**
+ * Magic links are hidden, not removed.
+ *
+ * They draw on the same email budget as everything else, and on Supabase's
+ * built-in sender that budget is two messages an hour across the whole
+ * project — so offering the option to twenty people means most of them press
+ * it and get a 429 instead of a link. Everything behind this flag still
+ * works; turn it back on once custom SMTP is wired up.
+ */
+const OFFER_MAGIC_LINK = false;
+
 const COPY: Record<Mode, { action: string; alt: string; altMode: Mode }> = {
   signin: { action: "Sign in", alt: "Create an account", altMode: "signup" },
   signup: {
@@ -138,7 +149,7 @@ export function Auth() {
           >
             {copy.alt}
           </button>
-          {mode !== "magic" && (
+          {OFFER_MAGIC_LINK && mode !== "magic" && (
             <button
               type="button"
               className="text-muted"
