@@ -759,9 +759,15 @@ function Recipe({
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label>Iced</Label>
-              <p className="mt-1 text-[0.8125rem] leading-relaxed text-faint">
-                Ice waits in the vessel and comes out of the water you pour.
-              </p>
+              {/* Only while it is off. Once ice is on, the blue warning below
+                  says the same thing and says it about numbers that have
+                  already moved; keeping both leaves the switch explaining
+                  itself twice, the quieter copy first. */}
+              <Collapse open={!iced} animateOnMount={false}>
+                <p className="mt-1 text-[0.8125rem] leading-relaxed text-faint">
+                  Ice waits in the vessel and comes out of the water you pour.
+                </p>
+              </Collapse>
             </div>
             <Switch checked={iced} label="Brew onto ice" onChange={(iced) => onPatch({ iced })} />
           </div>
