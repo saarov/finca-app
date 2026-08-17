@@ -127,11 +127,14 @@ export const METHODS: Record<MethodId, MethodDef> = {
         countdown: true,
         hint: 'Saturate the bed, swirl',
       },
-      { id: 'pour1', label: 'First pour', short: '1', atS: 45, waterPct: 0.6, hint: 'Steady spiral' },
-      { id: 'pour2', label: 'Second pour', short: '2', atS: 90, waterPct: 1, hint: 'Finish to full weight' },
+      // A minute on the bloom, and the remaining two split evenly across the
+      // three phases that follow. The target stays at 3:00: a longer bloom is
+      // a different way to spend the same brew, not a longer one.
+      { id: 'pour1', label: 'First pour', short: '1', atS: 60, waterPct: 0.6, hint: 'Steady spiral' },
+      { id: 'pour2', label: 'Second pour', short: '2', atS: 100, waterPct: 1, hint: 'Finish to full weight' },
       // Drawdown pours nothing; it is the tail of the bar between the last
       // pour and the target time.
-      { id: 'drawdown', label: 'Drawdown', short: 'D', atS: 135, waterPct: null, hint: 'Let the bed drain' },
+      { id: 'drawdown', label: 'Drawdown', short: 'D', atS: 140, waterPct: null, hint: 'Let the bed drain' },
     ],
   },
   aeropress: {
