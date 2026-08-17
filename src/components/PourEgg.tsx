@@ -1,0 +1,130 @@
+import { useCallback, useState } from 'react'
+import { FincaMark } from './FincaMark'
+import { Collapse } from './ui'
+import { brewFacts, type BrewFacts } from '../lib/db'
+
+/**
+ * The carafe pours when you tap it.
+ *
+ * What it pours is a fact about your own log — the app never volunteers these
+ * anywhere else. That is the point: Finca exists to accumulate a record, so
+ * the reward for finding this is the record itself, and it is worth more the
+ * longer somebody has been keeping it.
+ *
+ * Deliberately not confetti. The app is restrained everywhere else and an
+ * easter egg that shouts would belong to a different one.
+ *
+ * The mark sits in the header and the line sits under it, which is two places
+ * at once — hence a hook handing back two nodes rather than a component. The
+ * facts are fetched on the first tap, so a screen nobody prods costs nothing.
+ */
+export function usePourEgg() {
+  // -1 is closed. Each tap moves on, and stepping off the end closes it again,
+  // so the way out is the same gesture as the way in.
+  const [index, setIndex] = useState(-1)
+  const [pouring, setPouring] = useState(false)
+  const [facts, setFacts] = useState<BrewFacts | null>(null)
+
+  const lines = facts ? factLines(facts) : []
+
+  const tap = useCallback(() => {
+    setPouring(true)
+    window.setTimeout(() => setPouring(false), 1100)
+
+    if (!facts) {
+      brewFacts()
+        .then((next) => {
+          setFacts(next)
+          setIndex(0)
+        })
+        .catch(() => {
+          // Nothing to say and no reason to make a fuss about it.
+          setIndex(-1)
+        })
+      return
+    }
+    setIndex((current) => (current + 1 >= factLines(facts).length ? -1 : current + 1))
+  }, [facts])
+
+  const mark = (
+    <button
+      type="button"
+      onClick={tap}
+      // No aria-label naming it as a surprise, and nothing in the tab order
+      // suggesting it matters: it is decoration that happens to answer back.
+      aria-label="Finca"
+      className="-m-2 shrink-0 p-2"
+    >
+      <FincaMark
+        className={`h-[0.83em] shrink-0 translate-y-[0.04em] ${pouring ? 'mark-pour' : ''}`}
+      />
+    </button>
+  )
+
+  const line = (
+    <Collapse open={index >= 0 && lines.length > 0} animateOnMount={false}>
+      <div className="mb-5 rounded-lg bg-surface px-4 py-3 shadow-xs">
+        <p className="text-[0.875rem] leading-relaxed text-muted">{lines[Math.max(0, index)]}</p>
+      </div>
+    </Collapse>
+  )
+
+  return { mark, line }
+}
+
+/**
+ * The facts, in the order they are worth reading.
+ *
+ * The first is the one that lands: two numbers nobody tracks about themselves.
+ * The rest reward a second and third tap, and any that would read as nothing —
+ * a streak of one, no ratings yet — are left out rather than padded.
+ */
+function factLines(facts: BrewFacts): string[] {
+  if (facts.count === 0) {
+    return ['Nothing logged yet. The first cup is the interesting one.']
+  }
+
+  const lines = [
+    `You have ground ${grams(facts.doseG)} of coffee and spent ${duration(facts.seconds)} making it.`,
+  ]
+
+  if (facts.firstAt) {
+    const since = new Date(facts.firstAt).toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'long',
+    })
+    lines.push(
+      `${facts.count} brew${facts.count === 1 ? '' : 's'} logged, the first on ${since}.`,
+    )
+  }
+
+  if (facts.streak > 1) {
+    lines.push(`Your longest run is ${facts.streak} days in a row.`)
+  }
+
+  if (facts.best) {
+    lines.push(`${facts.best.name} is the best you have made, at ${facts.best.rating}.`)
+  }
+
+  return lines
+}
+
+/** Grams under a kilo, kilos over it — nobody reads 1240 g as a quantity. */
+function grams(value: number): string {
+  const rounded = Math.round(value)
+  if (rounded < 1000) return `${rounded} g`
+  return `${(rounded / 1000).toFixed(rounded < 10_000 ? 1 : 0)} kg`
+}
+
+/** `8420` -> `2 hours and 20 minutes`. Rounded: this is a remark, not a total. */
+function duration(seconds: number): string {
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 1) return 'under a minute'
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`
+
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  const hoursText = `${hours} hour${hours === 1 ? '' : 's'}`
+  if (rest === 0) return hoursText
+  return `${hoursText} and ${rest} minute${rest === 1 ? '' : 's'}`
+}

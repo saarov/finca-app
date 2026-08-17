@@ -255,3 +255,88 @@ export async function deleteAccount(): Promise<void> {
   const { error } = await supabase.rpc('delete_account')
   if (error) throw new Error(error.message)
 }
+
+// --- the pour ---------------------------------------------------------------
+
+export interface BrewFacts {
+  count: number
+  /** Coffee ground, in grams. */
+  doseG: number
+  /** Time spent brewing, in seconds. */
+  seconds: number
+  /** ISO date of the first brew, or null. */
+  firstAt: string | null
+  /** Longest run of consecutive days with at least one brew. */
+  streak: number
+  best: { name: string; rating: number } | null
+}
+
+/**
+ * The numbers behind the mark.
+ *
+ * Deliberately built from `dose_g` and `actual_time_s` rather than `yield_g`:
+ * yield means water in for a pour-over and liquid out for a shot, so summing
+ * it across methods produces a total that is quietly wrong. Coffee ground and
+ * time spent are the same quantity whatever was brewed.
+ *
+ * A slim select and a client-side fold rather than an RPC — at the size a
+ * personal log reaches, the round trip costs more than the arithmetic.
+ */
+export async function brewFacts(): Promise<BrewFacts> {
+  const { data, error } = await supabase
+    .from('brews')
+    .select('dose_g, actual_time_s, rating, brewed_at, bag:bags(coffee:coffees(name))')
+    .order('brewed_at', { ascending: true })
+  if (error) throw new Error(error.message)
+
+  const rows = data ?? []
+  const facts: BrewFacts = {
+    count: rows.length,
+    doseG: 0,
+    seconds: 0,
+    firstAt: rows[0]?.brewed_at ?? null,
+    streak: 0,
+    best: null,
+  }
+
+  // Local days, not UTC: a brew at eleven at night belongs to the evening it
+  // was made, not to tomorrow morning somewhere else.
+  const days = new Set<string>()
+  let bestRating = -1
+
+  for (const row of rows as unknown as {
+    dose_g: number | null
+    actual_time_s: number | null
+    rating: number | null
+    brewed_at: string
+    bag: { coffee: { name: string } | null } | null
+  }[]) {
+    facts.doseG += row.dose_g ?? 0
+    facts.seconds += row.actual_time_s ?? 0
+    days.add(new Date(row.brewed_at).toLocaleDateString('en-CA'))
+
+    const name = row.bag?.coffee?.name
+    // Ties go to the later brew, which is the one still in the cupboard.
+    if (name && row.rating !== null && row.rating >= bestRating) {
+      bestRating = row.rating
+      facts.best = { name, rating: row.rating }
+    }
+  }
+
+  facts.streak = longestRun([...days].sort())
+  return facts
+}
+
+/** Longest run of consecutive dates in a sorted list of `YYYY-MM-DD`. */
+function longestRun(sorted: string[]): number {
+  let best = 0
+  let run = 0
+  let previous: number | null = null
+  for (const day of sorted) {
+    const at = Date.parse(`${day}T00:00:00`)
+    run = previous !== null && at - previous === 86_400_000 ? run + 1 : 1
+    previous = at
+    if (run > best) best = run
+  }
+  return best
+}

@@ -16,7 +16,7 @@ import {
   revealAfterOpening,
 } from '../components/ui'
 import { IconSettings } from '../components/Icons'
-import { FincaMark } from '../components/FincaMark'
+import { usePourEgg } from '../components/PourEgg'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
 import { useBrewSession } from '../lib/brewSession'
@@ -50,6 +50,7 @@ export function Brew() {
     () => lastGrindForMethod(setup.method),
     [setup.method],
   )
+  const egg = usePourEgg()
 
   const def = METHODS[setup.method]
   const elapsedS = timer.elapsedMs / 1000
@@ -82,13 +83,15 @@ export function Brew() {
     <>
       <Screen
         title="Finca"
-        mark={<FincaMark className="h-[0.83em] shrink-0 translate-y-[0.04em]" />}
+        mark={egg.mark}
         action={
           <Link to="/settings" aria-label="Settings" className="block p-2 text-muted">
             <IconSettings className="h-5 w-5" />
           </Link>
         }
       >
+        {egg.line}
+
         <MethodPicker value={setup.method} disabled={timer.started} onChange={selectMethod} />
 
         {/* The note is an instruction for the grinder, so it has to be read

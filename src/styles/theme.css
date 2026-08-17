@@ -455,3 +455,32 @@
   stroke-dasharray: 22;
   animation: toast-tick 340ms var(--ease-out) 140ms both;
 }
+
+/* The mark tipping to pour. Held at the bottom of the arc rather than
+   snapped back, because a carafe that returns the instant it arrives has not
+   poured anything — the pause is the whole gesture.
+
+   Origin near the foot of the spout, so it pivots where a carafe actually
+   pivots in a hand rather than spinning about its middle. */
+@keyframes mark-pour {
+  0% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-24deg);
+  }
+  60% {
+    transform: rotate(-24deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@utility mark-pour {
+  transform-origin: 24% 88%;
+  /* No fill mode: a filling transform stays in effect forever and gives the
+     element a permanent stacking context, which is what once trapped the log
+     sheet under the tab bar. */
+  animation: mark-pour 1100ms var(--ease-in-out);
+}
