@@ -301,6 +301,18 @@ export function rescaleStages(stages: Stage[], fromTargetS: number, toTargetS: n
 }
 
 /**
+ * The same plan with its clock removed, for a brew run by the scale alone.
+ *
+ * A saved brew is a record of how it was actually made, so a plan that never
+ * counted down to anything should not come back claiming it did. `atS: null`
+ * already means "untimed" everywhere that reads a stage, so nothing else has
+ * to learn a new shape.
+ */
+export function stripStageTimes(stages: Stage[]): Stage[] {
+  return stages.map((stage) => ({ ...stage, atS: null, countdown: false }))
+}
+
+/**
  * The timed stage in effect at `elapsedS`, plus the next timed one.
  *
  * Untimed stages are skipped rather than filtered out, so the returned index

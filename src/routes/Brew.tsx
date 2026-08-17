@@ -61,16 +61,21 @@ export function Brew() {
   const { iceG, brewWaterG: brewWater } = iceSplit(recipeWater, iced, setup.icePct)
 
   const staged = setup.useStages && setup.stages.length > 0
-  // A staged plan divides the target time, so staging implies a target. The
-  // switch to run without one is only offered when stages are off.
-  const targetS = staged || setup.useTarget ? setup.targetS : null
+  // Two different questions. `staged` is whether there is a plan at all —
+  // which decides whether the list of weights is shown. `timedStaged` is
+  // whether that plan divides the clock, which is what everything driven by
+  // elapsed time hangs off: the readout, the cues, the implied target.
+  const timedStaged = staged && setup.timedStages
+  // A timed plan divides the target time, so it implies a target. Untimed,
+  // there is nothing dividing anything, and the brew can run without one.
+  const targetS = timedStaged || setup.useTarget ? setup.targetS : null
   const overTarget = timer.started && targetS !== null && elapsedS >= targetS
   const { current: stage, currentIndex, next: nextStage } = stageAt(
-    staged ? setup.stages : [],
+    timedStaged ? setup.stages : [],
     elapsedS,
   )
 
-  useStageCues(timer.running, staged ? currentIndex : -1, overTarget)
+  useStageCues(timer.running, timedStaged ? currentIndex : -1, overTarget)
 
   return (
     <>
@@ -108,7 +113,7 @@ export function Brew() {
         >
           {leadIn.remaining !== null ? (
             <div className="text-sm text-muted">Get the kettle ready</div>
-          ) : staged ? (
+          ) : timedStaged ? (
             <StageReadout
               stage={stage}
               nextStage={nextStage}
@@ -141,6 +146,7 @@ export function Brew() {
             totalWaterG={brewWater}
             elapsedS={elapsedS}
             currentIndex={currentIndex}
+            timed={setup.timedStages}
           />
         )}
 
@@ -158,9 +164,9 @@ export function Brew() {
         <section className="mt-8 rounded-lg bg-surface p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <Label>Target time</Label>
-            {/* Without stages a pour-over can run untimed. With them the bar
-                divides the target, so there has to be one. */}
-            {def.timeFormat === 'clock' && !staged && (
+            {/* A pour-over can run untimed unless the stage bar is dividing
+                the target, in which case there has to be one. */}
+            {def.timeFormat === 'clock' && !timedStaged && (
               <Switch
                 checked={setup.useTarget}
                 disabled={timer.started}
@@ -225,6 +231,8 @@ export function Brew() {
                 targetS={setup.targetS}
                 totalWaterG={brewWater}
                 onChange={(stages) => patchSetup({ stages })}
+                timed={setup.timedStages}
+                onTimed={(timedStages) => patchSetup({ timedStages })}
                 linkPours={setup.linkPours}
                 onLinkPours={(linkPours) =>
                   patchSetup({

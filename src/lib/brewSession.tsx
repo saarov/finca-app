@@ -34,6 +34,16 @@ export interface BrewSetup {
    * on restores whatever was last set up rather than the factory defaults.
    */
   useStages: boolean
+  /**
+   * Whether the stages divide the clock as well as the water.
+   *
+   * Off, the plan is a list of weights to pour to and nothing counts down to
+   * the next one — which is how a pour-over is often actually run, by the
+   * scale rather than by the timer. Kept separate from `useStages` so the
+   * times survive being switched off, and so turning them back on restores
+   * the plan rather than the factory one.
+   */
+  timedStages: boolean
   /** Keep the pours after the bloom equal — see linkPourWeights. */
   linkPours: boolean
   /** Brewing onto ice: the ice comes out of the water you pour. */
@@ -58,6 +68,7 @@ export function setupForMethod(method: MethodId): BrewSetup {
     tempC: null,
     grind: '',
     useStages: false,
+    timedStages: true,
     linkPours: false,
     iced: false,
     icePct: DEFAULT_ICE_PCT,
@@ -78,6 +89,10 @@ function load(): Persisted | null {
     const parsed = JSON.parse(raw) as Persisted
     if (!parsed?.setup || !isMethodId(parsed.setup.method)) return null
     if (Date.now() - (parsed.savedAt ?? 0) > MAX_RESTORE_AGE_MS) return null
+    // A session written before stage timing could be switched off has no
+    // opinion about it. Absent has to mean timed, or every plan already saved
+    // would come back stripped of its clock.
+    parsed.setup.timedStages = parsed.setup.timedStages ?? true
     return parsed
   } catch {
     return null
@@ -148,6 +163,9 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         tempC: brew.water_temp_c,
         grind: brew.grind_setting ?? '',
         useStages: hadStages,
+        // A brew run by the scale alone saved its stages without times, so
+        // repeating it comes back in the same mode.
+        timedStages: hadStages ? brew.stages.some((s) => s.atS !== null) : true,
         linkPours: false,
         iced: brew.is_iced,
         icePct: brew.ice_pct ?? DEFAULT_ICE_PCT,
@@ -165,6 +183,7 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
       ...setupForMethod(prev.method),
       grind: prev.grind,
       useStages: prev.useStages,
+      timedStages: prev.timedStages,
       linkPours: prev.linkPours,
       iced: prev.iced,
       icePct: prev.icePct,

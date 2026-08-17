@@ -1,5 +1,5 @@
 import { SegmentedBar } from './SegmentedBar'
-import { Label, Switch } from './ui'
+import { Collapse, Label, Switch } from './ui'
 import { MIN_STAGE_S, linkPourWeights, stageWaterG, type Stage } from '../lib/methods'
 import { formatClock } from '../lib/format'
 
@@ -26,6 +26,8 @@ export function StagePlan({
   elapsedS = null,
   linkPours = false,
   onLinkPours,
+  timed = true,
+  onTimed,
 }: {
   stages: Stage[]
   targetS: number
@@ -36,6 +38,9 @@ export function StagePlan({
   elapsedS?: number | null
   linkPours?: boolean
   onLinkPours?: (linked: boolean) => void
+  /** Whether the stages divide the clock as well as the water. */
+  timed?: boolean
+  onTimed?: (timed: boolean) => void
 }) {
   if (stages.length === 0) return null
 
@@ -72,6 +77,12 @@ export function StagePlan({
   // draggable.
   const weightLocks = linkPours ? weightBoundaries.map((_, i) => i > 0) : undefined
 
+  // Written out rather than composed, because Tailwind only ships the classes
+  // it can see spelled in full.
+  const columns = timed
+    ? 'grid-cols-[1fr_auto_auto_auto]'
+    : 'grid-cols-[1fr_auto_auto]'
+
   const durationOf = (index: number) =>
     (index === stages.length - 1 ? targetS : startTimes[index + 1]) - startTimes[index]
 
@@ -88,45 +99,35 @@ export function StagePlan({
   }
 
   return (
-    <div className="space-y-6">
-      <section>
-        <div className="mb-2 flex items-baseline justify-between">
-          <Label>Time</Label>
-          <span className="tnum text-[0.8125rem] text-faint">{formatClock(targetS)} total</span>
-        </div>
-        <SegmentedBar
-          total={targetS}
-          boundaries={timeBoundaries}
-          onChange={setTimeBoundaries}
-          labels={stages.map((s) => s.label)}
-          shortLabels={stages.map((s) => s.short ?? s.label.slice(0, 1).toUpperCase())}
-          minSegment={MIN_STAGE_S}
-          snap={1}
-          disabled={disabled}
-          marker={elapsedS !== null ? Math.min(elapsedS, targetS) : null}
-          formatValue={formatClock}
-        />
-      </section>
+    <div>
+      <Collapse open={timed} animateOnMount={false}>
+        <section className="pb-6">
+          <div className="mb-2 flex items-baseline justify-between">
+            <Label>Time</Label>
+            <span className="tnum text-[0.8125rem] text-faint">{formatClock(targetS)} total</span>
+          </div>
+          <SegmentedBar
+            total={targetS}
+            boundaries={timeBoundaries}
+            onChange={setTimeBoundaries}
+            labels={stages.map((s) => s.label)}
+            shortLabels={stages.map((s) => s.short ?? s.label.slice(0, 1).toUpperCase())}
+            minSegment={MIN_STAGE_S}
+            snap={1}
+            disabled={disabled}
+            marker={elapsedS !== null ? Math.min(elapsedS, targetS) : null}
+            formatValue={formatClock}
+          />
+        </section>
+      </Collapse>
 
       {pouring.length > 1 && (
-        <section>
-          <div className="mb-2 flex items-center justify-between gap-3">
+        <section className="pb-6">
+          <div className="mb-2 flex items-baseline justify-between gap-3">
             <Label className="text-water">Water</Label>
-            <div className="flex items-center gap-3">
-              <span className="tnum text-[0.8125rem] text-faint">
-                {Math.round(totalWaterG)} g total
-              </span>
-              {!disabled && onLinkPours && pouring.length > 2 && (
-                <>
-                  <span className="text-[0.8125rem] text-muted">Equal pours</span>
-                  <Switch
-                    checked={linkPours}
-                    label="Keep the pours after the bloom equal"
-                    onChange={onLinkPours}
-                  />
-                </>
-              )}
-            </div>
+            <span className="tnum text-[0.8125rem] text-faint">
+              {Math.round(totalWaterG)} g total
+            </span>
           </div>
           <SegmentedBar
             total={totalWaterG}
@@ -141,13 +142,45 @@ export function StagePlan({
             tint="var(--water)"
             formatValue={(g) => `${Math.round(g)} g`}
           />
+
+          {/* Both toggles sit under the bar rather than beside the label:
+              two of them plus the total will not fit across a phone, and a
+              switch reads as belonging to the bar it is under. `Timed` lives
+              here because the water bar is what is left when it is off — and
+              only where there is more than one pour to weigh, since for a
+              method whose stages are nothing but a clock, untiming them
+              would leave no plan at all. */}
+          {!disabled && (onLinkPours || onTimed) && (
+            <div className="mt-3 flex items-center justify-end gap-x-5 gap-y-2">
+              {onTimed && (
+                <label className="flex items-center gap-2">
+                  <span className="text-[0.8125rem] text-muted">Timed</span>
+                  <Switch
+                    checked={timed}
+                    label="Count the stages against the clock"
+                    onChange={onTimed}
+                  />
+                </label>
+              )}
+              {onLinkPours && pouring.length > 2 && (
+                <label className="flex items-center gap-2">
+                  <span className="text-[0.8125rem] text-muted">Equal pours</span>
+                  <Switch
+                    checked={linkPours}
+                    label="Keep the pours after the bloom equal"
+                    onChange={onLinkPours}
+                  />
+                </label>
+              )}
+            </div>
+          )}
         </section>
       )}
 
       <section>
-        <div className="mb-1 grid grid-cols-[1fr_auto_auto_auto] items-baseline gap-x-3 border-b border-hairline pb-2">
+        <div className={`mb-1 grid ${columns} items-baseline gap-x-3 border-b border-hairline pb-2`}>
           <Label>Stage</Label>
-          <span className="label w-12 text-right">Time</span>
+          {timed && <span className="label w-12 text-right">Time</span>}
           <span className="label w-14 text-right">Pours</span>
           <span className="label w-14 text-right">Total</span>
         </div>
@@ -155,7 +188,10 @@ export function StagePlan({
         {stages.map((stage, i) => {
           const added = addedGramsOf(i)
           const cumulative = stageWaterG(stage, totalWaterG)
+          // Untimed, nothing is "now": the brew is being run by the scale,
+          // and the app has no way to know which pour is in progress.
           const active =
+            timed &&
             elapsedS !== null &&
             elapsedS >= startTimes[i] &&
             (i === stages.length - 1 || elapsedS < startTimes[i + 1])
@@ -163,14 +199,16 @@ export function StagePlan({
           return (
             <div
               key={stage.id}
-              className={`grid grid-cols-[1fr_auto_auto_auto] items-baseline gap-x-3 border-b border-hairline py-2.5 last:border-b-0 ${
+              className={`grid ${columns} items-baseline gap-x-3 border-b border-hairline py-2.5 last:border-b-0 ${
                 active ? 'text-accent' : ''
               }`}
             >
               <span className="truncate text-[0.9375rem]">{stage.label}</span>
-              <span className="tnum w-12 text-right text-[0.875rem]">
-                {formatClock(durationOf(i))}
-              </span>
+              {timed && (
+                <span className="tnum w-12 text-right text-[0.875rem]">
+                  {formatClock(durationOf(i))}
+                </span>
+              )}
               <span className={`tnum w-14 text-right text-[0.875rem] ${active ? '' : 'text-muted'}`}>
                 {added === null ? '—' : `${added} g`}
               </span>

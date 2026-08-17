@@ -14,12 +14,20 @@ export function StageTicker({
   totalWaterG,
   elapsedS,
   currentIndex,
+  timed = true,
 }: {
   stages: Stage[]
   targetS: number
   totalWaterG: number
   elapsedS: number
   currentIndex: number
+  /**
+   * Untimed, the same list is shown with the clock taken out of it: no start
+   * time, no countdown, and nothing marked as current — run by the scale,
+   * the app cannot know which pour is in progress, and guessing would be
+   * worse than saying nothing.
+   */
+  timed?: boolean
 }) {
   if (stages.length === 0) return null
 
@@ -27,8 +35,8 @@ export function StageTicker({
     <ol className="mt-6 border-t border-hairline">
       {stages.map((stage, i) => {
         const cumulative = stageWaterG(stage, totalWaterG)
-        const isCurrent = i === currentIndex
-        const isPast = i < currentIndex
+        const isCurrent = timed && i === currentIndex
+        const isPast = timed && i < currentIndex
         const endsAt = i === stages.length - 1 ? targetS : (stages[i + 1]?.atS ?? targetS)
         const remaining = isCurrent ? Math.max(0, Math.ceil(endsAt - elapsedS)) : null
 
@@ -39,9 +47,13 @@ export function StageTicker({
               isPast ? 'opacity-40' : ''
             } ${isCurrent ? 'text-accent' : ''}`}
           >
-            <span className={`tnum w-10 shrink-0 text-[0.8125rem] ${isCurrent ? '' : 'text-faint'}`}>
-              {stage.atS === null ? '—' : formatClock(stage.atS)}
-            </span>
+            {timed && (
+              <span
+                className={`tnum w-10 shrink-0 text-[0.8125rem] ${isCurrent ? '' : 'text-faint'}`}
+              >
+                {stage.atS === null ? '—' : formatClock(stage.atS)}
+              </span>
+            )}
 
             <span className="min-w-0 flex-1 truncate text-[0.9375rem]">{stage.label}</span>
 

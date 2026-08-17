@@ -26,7 +26,7 @@ import {
 } from '../components/CoffeeFields'
 import { CoffeePicker } from '../components/CoffeePicker'
 import { useBrewSession } from '../lib/brewSession'
-import { METHODS, iceSplit, targetWaterG } from '../lib/methods'
+import { METHODS, iceSplit, stripStageTimes, targetWaterG } from '../lib/methods'
 import { NOTE_GROUPS, noteTint } from '../lib/tastingNotes'
 import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
 import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
@@ -130,8 +130,13 @@ export function BrewFinish({
       actual_time_s: elapsedS,
       // Empty unless the brew was actually run staged, so the saved row is
       // an honest record of how it was made — and so repeating it comes
-      // back in the same mode.
-      stages: setup.useStages ? setup.stages : [],
+      // back in the same mode. Run by the scale alone, the plan is saved
+      // without the clock it never counted against.
+      stages: setup.useStages
+        ? setup.timedStages
+          ? setup.stages
+          : stripStageTimes(setup.stages)
+        : [],
       rating,
       tasting_notes: notes,
       notes: freeNotes.trim() || null,
