@@ -214,7 +214,12 @@ export function Brew() {
               />
             </div>
 
-            {staged ? (
+            {/* Two collapses rather than a swap. Both run the same duration
+                and the same curve, so the closing one gives up exactly as much
+                height as the opening one takes: the section interpolates
+                between the two heights instead of jumping to the new one and
+                the plan dissolves into the sentence it replaces. */}
+            <Collapse open={staged} animateOnMount={false}>
               <StagePlan
                 stages={setup.stages}
                 targetS={setup.targetS}
@@ -230,12 +235,13 @@ export function Brew() {
                   })
                 }
               />
-            ) : (
+            </Collapse>
+            <Collapse open={!staged} animateOnMount={false}>
               <p className="text-[0.8125rem] leading-relaxed text-faint">
                 Just a target time. Turn stages on to split it into a bloom and pours, each with a
                 weight to hit.
               </p>
-            )}
+            </Collapse>
           </section>
         )}
 
@@ -743,7 +749,7 @@ function Recipe({
             <Switch checked={iced} label="Brew onto ice" onChange={(iced) => onPatch({ iced })} />
           </div>
 
-          {iced && (
+          <Collapse open={iced} animateOnMount={false}>
             <div className="mt-4">
               <Field label="Ice share of the water">
                 <Stepper
@@ -773,7 +779,7 @@ function Recipe({
                 </div>
               </div>
             </div>
-          )}
+          </Collapse>
         </div>
       )}
     </section>

@@ -489,16 +489,25 @@ export function Ticker({ value, decimals = 0 }: { value: number; decimals?: numb
 export function Collapse({
   open,
   durationMs = 340,
+  animateOnMount = true,
   children,
 }: {
   open: boolean
   durationMs?: number
+  /**
+   * Whether something already open when it first renders should animate open
+   * anyway. True suits content that arrives late — a note waiting on a query
+   * has to be seen opening or it reads as having spawned. False suits a
+   * section the user themselves left open, which should simply be open when
+   * they come back to the screen rather than unfolding at them every visit.
+   */
+  animateOnMount?: boolean
   children: ReactNode
 }) {
   const [mounted, setMounted] = useState(open)
   // Separate from `open` so there is always a closed frame to transition out
   // of, including the very first one.
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(open && !animateOnMount)
 
   useEffect(() => {
     if (open) {
