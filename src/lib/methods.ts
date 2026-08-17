@@ -6,7 +6,9 @@
  * here, not touching the UI.
  */
 
-export const METHOD_IDS = ['espresso', 'pourover', 'aeropress', 'frenchpress'] as const
+// Order is the order of the tabs. Pour-over leads because it is the one with
+// a plan to follow — the others are a timer and a number.
+export const METHOD_IDS = ['pourover', 'espresso', 'aeropress', 'frenchpress'] as const
 export type MethodId = (typeof METHOD_IDS)[number]
 
 export interface Stage {
@@ -196,6 +198,9 @@ export const METHODS: Record<MethodId, MethodDef> = {
     ],
   },
 }
+
+/** What a new session opens on, and the fallback for a method no longer known. */
+export const DEFAULT_METHOD: MethodId = 'pourover'
 
 export const METHOD_LIST: MethodDef[] = METHOD_IDS.map((id) => METHODS[id])
 

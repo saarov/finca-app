@@ -1,5 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { DEFAULT_ICE_PCT, METHODS, isMethodId, type MethodId, type Stage } from './methods'
+import {
+  DEFAULT_ICE_PCT,
+  DEFAULT_METHOD,
+  METHODS,
+  isMethodId,
+  type MethodId,
+  type Stage,
+} from './methods'
 import { IDLE_TIMER, useTimer, type Timer, type TimerState } from './useTimer'
 import type { Brew } from './types'
 
@@ -114,7 +121,7 @@ const BrewSessionContext = createContext<BrewSessionValue | null>(null)
 
 export function BrewSessionProvider({ children }: { children: ReactNode }) {
   const restored = useMemo(load, [])
-  const [setup, setSetup] = useState<BrewSetup>(() => restored?.setup ?? setupForMethod('espresso'))
+  const [setup, setSetup] = useState<BrewSetup>(() => restored?.setup ?? setupForMethod(DEFAULT_METHOD))
   const [timerState, setTimerState] = useState<TimerState>(() => restored?.timer ?? IDLE_TIMER)
 
   const timer = useTimer(setTimerState)
@@ -148,7 +155,7 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
 
   const repeat = useCallback(
     (brew: Brew) => {
-      const method = isMethodId(brew.method) ? brew.method : 'espresso'
+      const method = isMethodId(brew.method) ? brew.method : DEFAULT_METHOD
       const base = setupForMethod(method)
       const doseG = brew.dose_g ?? base.doseG
       // A saved brew only carries stages if it was run with them, so their

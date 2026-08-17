@@ -786,9 +786,14 @@ function Recipe({
                 <span className="font-medium">
                   {staged ? 'Check the water bar again.' : 'Check the water figures again.'}
                 </span>{' '}
-                {staged
-                  ? `The bloom and pours are now weighed against the ${brewWater} g you pour, not the ${totalWater} g recipe.`
-                  : `Every weight is now the ${brewWater} g you pour, not the ${totalWater} g recipe.`}
+                {staged ? (
+                  `The bloom and pours are now weighed against the ${brewWater} g you pour, not the ${totalWater} g recipe.`
+                ) : (
+                  <>
+                    Water weight <span className="font-semibold">excluding</span> ice is{' '}
+                    {brewWater} g, and not {totalWater} g.
+                  </>
+                )}
               </div>
 
               <Field label="Ice share of the water">

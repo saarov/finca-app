@@ -51,14 +51,29 @@ const START_DELAY_KEY = 'brew:startDelay'
 export const START_DELAY_OPTIONS = [0, 3, 5, 10] as const
 
 /**
+ * Long enough to get the kettle over the grounds. Starting the clock the
+ * instant the button is pressed means every brew begins a beat late and the
+ * first pour is never quite where the plan says it is.
+ */
+export const DEFAULT_START_DELAY_S = 3
+
+/**
  * A pause between pressing Start and the clock running, so the kettle can be
  * in hand before the count begins. A device preference like the theme, so it
  * lives in local storage rather than in the brew record.
  */
 export function useStartDelay() {
   const [seconds, setSeconds] = useState<number>(() => {
-    const stored = Number(localStorage.getItem(START_DELAY_KEY))
-    return (START_DELAY_OPTIONS as readonly number[]).includes(stored) ? stored : 0
+    const raw = localStorage.getItem(START_DELAY_KEY)
+    // Absent and zero are different answers, and reading with Number() alone
+    // makes them the same one: Number(null) is 0, which is a valid option, so
+    // "never chose" would silently become "chose none" — and anyone who did
+    // deliberately turn the lead-in off would have it handed back to them.
+    if (raw === null) return DEFAULT_START_DELAY_S
+    const stored = Number(raw)
+    return (START_DELAY_OPTIONS as readonly number[]).includes(stored)
+      ? stored
+      : DEFAULT_START_DELAY_S
   })
 
   const set = useCallback((next: number) => {
