@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { FincaMark } from '../components/FincaMark'
 import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { getProfile, saveProfile } from '../lib/db'
+import { deleteAccount, getProfile, saveProfile } from '../lib/db'
 import {
   START_DELAY_OPTIONS,
   useStartDelay,
@@ -19,12 +20,34 @@ const THEMES: { id: ThemePreference; label: string }[] = [
 
 export function Settings() {
   const { user, signOut } = useAuth()
+  const navigate = useNavigate()
   const { preference, setPreference } = useTheme()
   const { startDelayS, setStartDelayS } = useStartDelay()
 
   const [grinder, setGrinder] = useState('')
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Typed out in full rather than a second tap. Everything here goes at once
+  // and none of it comes back, so the confirmation should cost more than a
+  // reflex — and should be impossible to hit by accident on a phone.
+  const [erasing, setErasing] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [eraseError, setEraseError] = useState<string | null>(null)
+
+  const erase = async () => {
+    setBusy(true)
+    setEraseError(null)
+    try {
+      await deleteAccount()
+      await signOut()
+      navigate('/', { replace: true })
+    } catch (e: unknown) {
+      setEraseError(e instanceof Error ? e.message : 'Could not delete the account.')
+      setBusy(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -112,6 +135,54 @@ export function Settings() {
         <Button variant="danger" full className="mt-4" onClick={signOut}>
           Sign out
         </Button>
+
+        {erasing ? (
+          <div className="mt-4 rounded-sm border border-danger/35 p-4">
+            <p className="text-sm leading-relaxed text-muted">
+              This deletes your account, every brew, coffee and bag, and every photo. It happens
+              immediately and cannot be undone.
+            </p>
+            <div className="mt-3">
+              <Field label="Type DELETE to confirm">
+                <TextInput
+                  value={typed}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onChange={(e) => setTyped(e.target.value)}
+                />
+              </Field>
+            </div>
+            {eraseError && (
+              <div className="mt-3">
+                <ErrorNote>{eraseError}</ErrorNote>
+              </div>
+            )}
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Button
+                onClick={() => {
+                  setErasing(false)
+                  setTyped('')
+                  setEraseError(null)
+                }}
+                disabled={busy}
+              >
+                Keep it
+              </Button>
+              <Button variant="danger" onClick={erase} disabled={busy || typed.trim() !== 'DELETE'}>
+                {busy ? 'Deleting…' : 'Delete everything'}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="mt-5 block w-full text-center text-[0.8125rem] text-muted"
+            onClick={() => setErasing(true)}
+          >
+            Delete my account and everything in it
+          </button>
+        )}
       </section>
 
       <section className="mt-10 border-t border-hairline pt-6">
@@ -138,6 +209,10 @@ export function Settings() {
           Coffees, bags and brews are stored in your own Supabase project and are readable only by
           this account. Sign in on any device to see the same journal.
         </p>
+
+        <Link to="/privacy" className="mt-3 block text-[0.8125rem] text-accent">
+          What Finca keeps about you
+        </Link>
       </section>
     </Screen>
   )

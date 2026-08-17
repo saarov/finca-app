@@ -8,6 +8,7 @@ import { Toaster } from './components/Toaster'
 import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
 import { NewPassword } from './routes/NewPassword'
+import { Privacy } from './routes/Privacy'
 import { Setup } from './routes/Setup'
 import { Brew } from './routes/Brew'
 import { Beans } from './routes/Beans'
@@ -43,7 +44,9 @@ function Gate() {
     )
   }
 
-  if (!session) return <Auth />
+  // Reachable signed out, or the link on the sign-up screen goes nowhere:
+  // everything below this line is behind the session check.
+  if (!session) return pathname === '/privacy' ? <Privacy /> : <Auth />
 
   // Ahead of the app itself: a reset link signs the user in, so without this
   // they land on the Brew screen looking fine and still cannot log in
@@ -66,6 +69,7 @@ function Gate() {
           <Route path="/history/:id" element={<BrewDetail />} />
           <Route path="/history/:id/edit" element={<BrewEdit />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>

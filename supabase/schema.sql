@@ -339,3 +339,38 @@ create policy "bag photos are private" on storage.objects
     bucket_id = 'bag-photos'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- ---------------------------------------------------------------------------
+-- Erasing an account
+--
+-- security definer because auth.users is not writable by the anon or
+-- authenticated roles. Safe to elevate because the function takes no
+-- arguments: the only row it can ever delete is auth.uid()'s own, so there is
+-- nothing to point it at somebody else.
+--
+-- Every table above references auth.users with on delete cascade, so this one
+-- delete takes the profile, coffees, bags and brews with it. Photos do not
+-- cascade — storage.objects has no foreign key to auth.users — and are removed
+-- by the client through the Storage API first, which is the only way to delete
+-- the file itself rather than just the row pointing at it.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.delete_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid;
+begin
+  uid := auth.uid();
+  if uid is null then
+    raise exception 'not authenticated';
+  end if;
+  delete from auth.users where id = uid;
+end;
+$$;
+
+revoke all on function public.delete_account() from public;
+grant execute on function public.delete_account() to authenticated;

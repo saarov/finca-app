@@ -1,0 +1,111 @@
+import { Screen } from '../components/Screen'
+import { Label } from '../components/ui'
+import { useAuth } from '../lib/auth'
+
+/**
+ * What the app does with what people put into it.
+ *
+ * Written from the schema rather than from a template, because a notice that
+ * describes a different app than the one it ships with is worse than none —
+ * it reads as boilerplate and nobody believes the rest of it. If the tables
+ * or the processors change, this changes with them.
+ */
+export function Privacy() {
+  // Read before signing up as well as after, so back has two meanings.
+  const { session } = useAuth()
+
+  return (
+    <Screen
+      title="Privacy"
+      subtitle="What Finca keeps, and how to get rid of it"
+      back={session ? '/settings' : '/'}
+    >
+      <div className="space-y-8 pb-4">
+        <p className="text-[0.9375rem] leading-relaxed text-muted">
+          Finca is a personal project, made by one person, shared with friends. It is not a
+          business and there is nothing to sell — least of all your coffee notes.
+        </p>
+
+        <Section title="What it holds">
+          <P>
+            Your email address and a password, which is stored as a hash and cannot be read back
+            by anyone, including me.
+          </P>
+          <P>
+            Whatever you log: brews and their times, doses, ratios, temperatures, grind settings,
+            ratings, tasting notes and anything you type into a notes field. Coffees and the bags
+            you bought them in. Any photos you add.
+          </P>
+          <P>That is the whole list. There is nothing else, and nothing is inferred about you.</P>
+        </Section>
+
+        <Section title="What it does not do">
+          <P>
+            No analytics, no tracking pixels, no advertising, no third-party scripts of any kind.
+            Nothing is sold, shared or handed to anyone for marketing. There are no cookies beyond
+            the one that keeps you signed in.
+          </P>
+          <P>
+            Nobody else can read your log. Every table checks the signed-in account against the
+            row before returning it, and photos are stored privately and served through links that
+            expire after an hour.
+          </P>
+        </Section>
+
+        <Section title="Where it lives">
+          <P>
+            Three services hold data on Finca's behalf, and nothing goes anywhere else:{' '}
+            <B>Supabase</B> for the database, accounts and photos, <B>Vercel</B> for hosting the
+            app itself, and <B>Resend</B> for sending the handful of emails the app needs —
+            confirming an address, a sign-in link, a password reset.
+          </P>
+        </Section>
+
+        <Section title="Getting it back, or getting rid of it">
+          <P>
+            <B>Deleting your account removes everything</B> — the account, every brew, coffee and
+            bag, and every photo. It is immediate and it cannot be undone. The button is in
+            Settings.
+          </P>
+          <P>
+            If you would rather have a copy of your data than delete it, or you want anything
+            corrected, ask me and I will sort it out.
+          </P>
+        </Section>
+
+        <Section title="How long it is kept">
+          <P>
+            For as long as you have an account. There is no archive, no backup of deleted data,
+            and nothing is retained after you delete it.
+          </P>
+        </Section>
+
+        <Section title="Asking about any of this">
+          <P>
+            Message me. I am the only person who runs this, and my details are in Settings under
+            About.
+          </P>
+        </Section>
+      </div>
+    </Screen>
+  )
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <div className="mb-2 border-b border-hairline pb-2">
+        <Label>{title}</Label>
+      </div>
+      <div className="space-y-3">{children}</div>
+    </section>
+  )
+}
+
+function P({ children }: { children: React.ReactNode }) {
+  return <p className="text-[0.9375rem] leading-relaxed text-muted">{children}</p>
+}
+
+function B({ children }: { children: React.ReactNode }) {
+  return <span className="font-medium text-ink">{children}</span>
+}

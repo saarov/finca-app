@@ -216,3 +216,42 @@ export async function saveProfile(
       .single(),
   )
 }
+
+// --- erasing an account ----------------------------------------------------
+
+/**
+ * Removes the account and everything in it.
+ *
+ * Photos go first, and through the Storage API rather than by deleting rows:
+ * `storage.objects` has no foreign key to `auth.users`, so nothing cascades to
+ * them, and deleting the row would leave the file itself in the bucket for
+ * good. Listing the folders rather than reading `photo_path` off the rows is
+ * deliberate — it also catches anything an abandoned save left behind.
+ *
+ * If the photos fail it stops before touching the account. Of the two ways
+ * this can go half-done, leaving a working account with fewer photos is
+ * recoverable and leaving orphaned photos with no account is not.
+ */
+export async function deleteAccount(): Promise<void> {
+  const user_id = await requireUserId()
+
+  const paths: string[] = []
+  for (const folder of [user_id, `${user_id}/brews`]) {
+    const { data, error } = await supabase.storage
+      .from('bag-photos')
+      .list(folder, { limit: 1000 })
+    if (error) throw new Error(error.message)
+    for (const entry of data ?? []) {
+      // list() returns subfolders alongside files; only files carry an id.
+      if (entry.id) paths.push(`${folder}/${entry.name}`)
+    }
+  }
+
+  if (paths.length > 0) {
+    const { error } = await supabase.storage.from('bag-photos').remove(paths)
+    if (error) throw new Error(error.message)
+  }
+
+  const { error } = await supabase.rpc('delete_account')
+  if (error) throw new Error(error.message)
+}

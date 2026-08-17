@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { Button, ErrorNote, Field, Spinner, TextInput } from "../components/ui";
 import { InstallHint } from "../components/InstallHint";
@@ -188,6 +189,15 @@ export function Auth() {
             </button>
           )}
         </div>
+
+        {/* Offered before the account is made, not after. A notice you can
+            only reach once you have already handed over the data is a record
+            of the decision rather than a part of making it. */}
+        <p className="mt-6 text-center text-[0.8125rem] text-faint">
+          <Link to="/privacy" className="text-muted underline">
+            What Finca keeps about you
+          </Link>
+        </p>
       </div>
     </>
   );
