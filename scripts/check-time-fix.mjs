@@ -6,6 +6,7 @@
  */
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
+import { removeNewestBrews } from './support.mjs'
 
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
@@ -94,6 +95,10 @@ await page.waitForTimeout(600)
 const detail = await page.locator('body').innerText()
 check(detail.includes('2:10'), 'the saved brew carries the corrected time')
 check(!detail.includes(timed), `and not the ${timed} the timer stopped on`)
+
+console.log('\nclearing up:')
+await removeNewestBrews(page, 'http://localhost:5173', 1)
+console.log('  the corrected-time probe brew is gone')
 
 await browser.close()
 console.log(failures === 0 ? '\nall good' : `\n${failures} failed`)

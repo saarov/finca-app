@@ -5,6 +5,7 @@
  */
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
+import { removeNewestBrews } from './support.mjs'
 
 const env = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const app = await readFile('/path/to/finca/.env.local', 'utf8')
@@ -95,6 +96,10 @@ const rejected = await fetch(`${URL_}/rest/v1/bags`, {
   body: JSON.stringify({ user_id: (await (await fetch(`${URL_}/rest/v1/coffees?select=user_id&limit=1`, { headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` } })).json())[0].user_id, roast_date: future }),
 })
 check(rejected.status >= 400, `and the database refuses one outright (${rejected.status})`)
+
+console.log('\nclearing up:')
+await removeNewestBrews(page, BASE, 1)
+console.log('  the probe brew is gone')
 
 await browser.close()
 console.log(failures === 0 ? '\nall good' : `\n${failures} failed`)

@@ -5,6 +5,7 @@
  */
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
+import { removeNewestBrews } from './support.mjs'
 
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
@@ -113,16 +114,7 @@ check(detail.includes('10 Aug') || detail.includes('Aug 10'), 'including the roa
 // every run, and the flow check — which expects this coffee to have one bag —
 // starts failing for reasons that have nothing to do with the code.
 console.log('\nclearing up after itself:')
-await page.goto('http://localhost:5173/history', { waitUntil: 'networkidle' })
-await page.waitForTimeout(800)
-await page.getByRole('button', { name: 'Select' }).click()
-await page.waitForTimeout(400)
-await page.locator('button[aria-pressed]').first().click()
-await page.waitForTimeout(300)
-await page.getByRole('button', { name: /^Delete 1 brew$/ }).click()
-await page.waitForTimeout(300)
-await page.getByRole('button', { name: 'Delete', exact: true }).click()
-await page.waitForTimeout(1800)
+await removeNewestBrews(page, 'http://localhost:5173', 1)
 
 // A bag can only be removed once nothing points at it, which is why the brew
 // had to go first.

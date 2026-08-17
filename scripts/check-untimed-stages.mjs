@@ -6,6 +6,7 @@
  */
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
+import { removeNewestBrews } from './support.mjs'
 
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
@@ -85,6 +86,10 @@ await page.waitForTimeout(1200)
 const back = await setup()
 check(back.useStages === true, 'comes back staged')
 check(back.timedStages === false, 'and comes back untimed')
+
+console.log('\nclearing up:')
+await removeNewestBrews(page, 'http://localhost:5173', 1)
+console.log('  the untimed probe brew is gone')
 
 await browser.close()
 console.log(failures === 0 ? '\nall good' : `\n${failures} failed`)

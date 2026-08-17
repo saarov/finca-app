@@ -7,6 +7,7 @@
  */
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
+import { removeNewestBrews } from './support.mjs'
 
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
@@ -82,6 +83,11 @@ await page.goto(BASE + '/history', { waitUntil: 'networkidle' })
 await page.waitForTimeout(1000)
 const shot = (await page.locator('a[href^="/history/"]').first().locator('span.tnum').nth(1).innerText()).trim()
 check(/^\d+(\.\d)?$/.test(shot) && shot.includes('.'), `a saved shot still reads to a tenth (${shot})`)
+
+// Two brews were saved to have something to read back; neither is a cup.
+console.log('\nclearing up:')
+await removeNewestBrews(page, BASE, 2)
+console.log('  the two probe brews are gone')
 
 await browser.close()
 console.log(failures === 0 ? '\nall good' : `\n${failures} failed`)
