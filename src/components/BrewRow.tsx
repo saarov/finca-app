@@ -4,8 +4,8 @@ import { RatingDial } from './RatingDial'
 import { IconCheck, IconChevron } from './Icons'
 import { methodLabel } from '../lib/methods'
 import { noteTint } from '../lib/tastingNotes'
-import { formatDate, formatRatio, formatTimeOfDay } from '../lib/format'
-import { formatBrewTime } from '../lib/methods'
+import { formatDate, formatTimeOfDay } from '../lib/format'
+import { formatBrewRatio, formatBrewTime } from '../lib/methods'
 import type { BrewWithBag } from '../lib/types'
 
 const NOTES_SHOWN = 5
@@ -55,7 +55,7 @@ export function BrewRow({
             </span>
           )}
           <span className="tnum shrink-0 text-[0.8125rem] text-muted">
-            {formatRatio(brew.dose_g ?? 0, brew.yield_g ?? 0)}
+            {formatBrewRatio(brew)}
           </span>
           <span className="tnum shrink-0 text-[0.8125rem] text-faint">
             {brew.actual_time_s !== null ? formatBrewTime(brew.actual_time_s, brew.method) : '—'}

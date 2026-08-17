@@ -18,8 +18,8 @@ import { IconBeans, IconPlus } from '../components/Icons'
 import { createBag, deleteBag, deleteCoffee, getCoffee, listBrewsForCoffee } from '../lib/db'
 import { deleteBagPhoto, signedPhotoUrl } from '../lib/storage'
 import { useBrewSession } from '../lib/brewSession'
-import { formatDate, formatOffRoast, formatRatio, round, todayISODate } from '../lib/format'
-import { formatBrewTime, methodLabel } from '../lib/methods'
+import { clampRoastDate, formatDate, formatOffRoast, round, todayISODate } from '../lib/format'
+import { formatBrewRatio, formatBrewTime, methodLabel } from '../lib/methods'
 import { newestBag, type Bag, type BrewWithBag, type CoffeeWithBags } from '../lib/types'
 
 /**
@@ -212,7 +212,7 @@ export function CoffeeDetail() {
                 type="date"
                 value={addingBag}
                 max={todayISODate()}
-                onChange={(e) => setAddingBag(e.target.value)}
+                onChange={(e) => setAddingBag(clampRoastDate(e.target.value))}
               />
             </div>
             <div className="mt-3 grid grid-cols-2 gap-3">
@@ -275,7 +275,7 @@ export function CoffeeDetail() {
               <RatingDial value={best.rating} size="sm" />
             </div>
             <div className="tnum mt-2 text-[0.9375rem] text-muted">
-              {round(best.dose_g ?? 0, 1)} g · {formatRatio(best.dose_g ?? 0, best.yield_g ?? 0)} ·{' '}
+              {round(best.dose_g ?? 0, 1)} g · {formatBrewRatio(best)} ·{' '}
               {best.actual_time_s !== null ? formatBrewTime(best.actual_time_s, best.method) : '—'}
               {best.water_temp_c !== null && ` · ${round(best.water_temp_c, 0)} °C`}
               {best.grind_setting && ` · grind ${best.grind_setting}`}

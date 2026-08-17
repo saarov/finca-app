@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
+import { useEffect } from 'react'
 import { AuthProvider, useAuth } from './lib/auth'
 import { BrewSessionProvider } from './lib/brewSession'
 import { isConfigured } from './lib/supabase'
@@ -25,10 +26,35 @@ export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <Gate />
       </BrowserRouter>
     </AuthProvider>
   )
+}
+
+/**
+ * Start a new screen at the top.
+ *
+ * The browser keeps the scroll position across a client-side navigation, so
+ * opening a page from halfway down another one lands halfway down the new
+ * one — which reads as a page that opens pre-scrolled rather than as a
+ * position that was never reset.
+ *
+ * Back and forward are left alone: returning to a list you had scrolled
+ * should put you back where you were reading, which is the one case where
+ * keeping the position is the whole point.
+ */
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  const navigationType = useNavigationType()
+
+  useEffect(() => {
+    if (navigationType === 'POP') return
+    window.scrollTo({ top: 0 })
+  }, [pathname, navigationType])
+
+  return null
 }
 
 /** Auth is all-or-nothing here: there is no useful signed-out view of a journal. */

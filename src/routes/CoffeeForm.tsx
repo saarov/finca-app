@@ -12,7 +12,7 @@ import {
 import { createBag, getCoffee } from '../lib/db'
 import { toast } from '../lib/toast'
 import { signedPhotoUrl } from '../lib/storage'
-import { todayISODate } from '../lib/format'
+import { clampRoastDate, todayISODate } from '../lib/format'
 import type { Coffee } from '../lib/types'
 
 /**
@@ -86,7 +86,7 @@ export function CoffeeForm() {
                 type="date"
                 value={roastDate}
                 max={todayISODate()}
-                onChange={(e) => setRoastDate(e.target.value)}
+                onChange={(e) => setRoastDate(clampRoastDate(e.target.value))}
               />
             </Field>
           )}

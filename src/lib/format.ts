@@ -140,6 +140,19 @@ export function formatDayHeading(iso: string): string {
   return formatDate(iso)
 }
 
+/**
+ * Holds a roast date at today or earlier.
+ *
+ * `max` on a date input governs the picker and form validation, not the
+ * value: a typed or pasted date sails past it and lands in state anyway.
+ * Beans cannot be roasted after they are brewed, so a later date is always a
+ * slip, and the nearest sensible reading of it is today.
+ */
+export function clampRoastDate(value: string): string {
+  const today = todayISODate()
+  return value && value > today ? today : value
+}
+
 /** `2026-08-13`, in local time, for `<input type="date">` defaults. */
 export function todayISODate(): string {
   const d = new Date()

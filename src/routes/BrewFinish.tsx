@@ -33,7 +33,7 @@ import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
 import { toast } from '../lib/toast'
 import { compressImage } from '../lib/storage'
 import { GRIND_ADVICE, adviceShort, type GrindAdvice } from '../lib/grindAdvice'
-import { formatElapsed, formatOffTarget, round, todayISODate } from '../lib/format'
+import { clampRoastDate, formatElapsed, formatOffTarget, round, todayISODate } from '../lib/format'
 import { newestBag, type CoffeeWithBags } from '../lib/types'
 
 /**
@@ -365,7 +365,7 @@ export function BrewFinish({
                   type="date"
                   value={newRoastDate}
                   max={todayISODate()}
-                  onChange={(e) => setNewRoastDate(e.target.value)}
+                  onChange={(e) => setNewRoastDate(clampRoastDate(e.target.value))}
                 />
               </Field>
             </div>

@@ -59,6 +59,18 @@ create table if not exists public.bags (
   updated_at timestamptz not null default now()
 );
 
+-- Beans cannot be roasted after they are brewed, so a future roast date is
+-- always a slip. The input's `max` governs the picker and form validation but
+-- not the value — a typed or pasted date sails straight past it — so the
+-- guarantee lives here. One day of slack rather than none: current_date is the
+-- server's, in UTC, and a user ahead of it choosing their own "today" late in
+-- the evening is picking a date that is legitimately tomorrow from here.
+alter table public.bags drop constraint if exists bags_roast_date_not_future;
+alter table public.bags
+  add constraint bags_roast_date_not_future
+  check (roast_date is null or roast_date <= current_date + 1);
+
+
 create index if not exists bags_user_roast_idx
   on public.bags (user_id, roast_date desc, created_at desc);
 -- bags_coffee_idx is created after the migration, since on an existing

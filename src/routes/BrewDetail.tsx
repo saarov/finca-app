@@ -9,12 +9,18 @@ import { adviceLabel } from '../lib/grindAdvice'
 import { noteTint } from '../lib/tastingNotes'
 import { useAsync } from '../lib/useAsync'
 import { useBrewSession } from '../lib/brewSession'
-import { METHODS, formatBrewTime, isMethodId, methodLabel, stageWaterG } from '../lib/methods'
+import {
+  METHODS,
+  formatBrewRatio,
+  formatBrewTime,
+  isMethodId,
+  methodLabel,
+  stageWaterG,
+} from '../lib/methods'
 import {
   formatClock,
   formatDate,
   formatOffTarget,
-  formatRatio,
   formatTimeOfDay,
   round,
 } from '../lib/format'
@@ -93,7 +99,7 @@ export function BrewDetail() {
           {brew.actual_time_s !== null ? formatBrewTime(brew.actual_time_s, brew.method) : '—'}
         </div>
         <div className="tnum mt-2.5 text-sm text-muted">
-          {formatRatio(brew.dose_g ?? 0, brew.yield_g ?? 0)}
+          {formatBrewRatio(brew)}
           {overrun !== null && Math.abs(overrun) >= 0.1 && (
             <span className={overrun > 0 ? 'text-overrun' : ''}>
               {' · '}

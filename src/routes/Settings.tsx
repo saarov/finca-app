@@ -177,8 +177,12 @@ export function Settings() {
         ) : (
           <button
             type="button"
-            className="mt-5 block w-full text-center text-[0.8125rem] text-muted"
             onClick={() => setErasing(true)}
+            // Bordered rather than bare text, so it reads as a control — but
+            // in a hairline and at the smaller size, so it stays quieter than
+            // Sign out above it. The weight should match the consequence, and
+            // the consequence is only reached after typing DELETE.
+            className="press mt-4 block w-full rounded-sm border border-danger/30 py-2.5 text-center text-[0.8125rem] font-medium text-danger"
           >
             Delete my account and everything in it
           </button>

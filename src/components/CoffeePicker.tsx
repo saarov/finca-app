@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Collapse, Field, Label, Photo, TextInput } from './ui'
 import { IconBeans, IconPlus } from './Icons'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
-import { formatDate, formatOffRoast, todayISODate } from '../lib/format'
+import { clampRoastDate, formatDate, formatOffRoast, todayISODate } from '../lib/format'
 import { newestBag, type CoffeeWithBags } from '../lib/types'
 
 /**
@@ -169,7 +169,7 @@ export function CoffeePicker({
                         value={newBag?.roastDate ?? ''}
                         max={todayISODate()}
                         onChange={(e) =>
-                          onNewBag?.({ coffeeId: coffee.id, roastDate: e.target.value })
+                          onNewBag?.({ coffeeId: coffee.id, roastDate: clampRoastDate(e.target.value) })
                         }
                       />
                     </Field>

@@ -1,4 +1,4 @@
-import { formatClock, formatElapsed } from './format'
+import { formatClock, formatElapsed, formatRatio } from './format'
 
 /**
  * The brewing engine.
@@ -223,6 +223,36 @@ export function isMethodId(value: string): value is MethodId {
 export function formatBrewTime(seconds: number, method: string): string {
   const def = isMethodId(method) ? METHODS[method] : null
   return def?.timeFormat === 'clock' ? formatClock(seconds) : formatElapsed(seconds * 1000)
+}
+
+/**
+ * The whole recipe a saved brew was built on, ice included.
+ *
+ * `yield_g` records what actually went over the grounds, which with ice in the
+ * vessel is not the recipe that was chosen: a 1:16 pour with 30% ice saves
+ * 168 g against a 15 g dose and reads back as 1:11.2, a ratio nobody set. The
+ * ice is recoverable from `ice_pct`, so the number the user picked can be the
+ * number they are shown.
+ */
+export function recipeWaterG(brew: {
+  yield_g: number | null
+  is_iced: boolean
+  ice_pct: number | null
+}): number {
+  const poured = brew.yield_g ?? 0
+  if (!brew.is_iced || !brew.ice_pct) return poured
+  const share = Math.min(99, Math.max(0, brew.ice_pct)) / 100
+  return poured / (1 - share)
+}
+
+/** A saved brew's ratio, as it was set rather than as it was poured. */
+export function formatBrewRatio(brew: {
+  dose_g: number | null
+  yield_g: number | null
+  is_iced: boolean
+  ice_pct: number | null
+}): string {
+  return formatRatio(brew.dose_g ?? 0, recipeWaterG(brew))
 }
 
 export function methodLabel(id: string): string {
