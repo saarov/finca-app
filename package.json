@@ -12,7 +12,8 @@
     "seed": "node scripts/seed.mjs",
     "check:prod": "node scripts/check-prod.mjs",
     "seed:test": "node scripts/seed.mjs --account .test.local",
-    "email:push": "node scripts/push-email-templates.mjs"
+    "email:push": "node scripts/push-email-templates.mjs",
+    "auth:confirm": "node scripts/set-email-confirmation.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.58.0",
