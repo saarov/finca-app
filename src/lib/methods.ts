@@ -58,6 +58,11 @@ export interface MethodDef {
    * the steppers start from.
    */
   suggestedTempC: number
+  /**
+   * Half a gram everywhere. Espresso is dialled in finer than that and French
+   * press coarser, but a stepper is for nudging: an exact dose is typed into
+   * the field, which still keeps a decimal place whatever the step is.
+   */
   doseStep: number
   ratioStep: number
   grindHint: string
@@ -88,7 +93,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     defaultRatio: 2,
     defaultTargetS: 27,
     suggestedTempC: 93,
-    doseStep: 0.1,
+    doseStep: 0.5,
     ratioStep: 0.1,
     grindHint: 'Fine',
     yieldMode: 'weight',
@@ -168,7 +173,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     defaultRatio: 15,
     defaultTargetS: 300,
     suggestedTempC: 95,
-    doseStep: 1,
+    doseStep: 0.5,
     ratioStep: 0.5,
     grindHint: 'Coarse',
     yieldMode: 'water',
@@ -207,7 +212,7 @@ export function targetWaterG(doseG: number, ratio: number): number {
   return Math.round(doseG * ratio * 10) / 10
 }
 
-export const DEFAULT_ICE_PCT = 40
+export const DEFAULT_ICE_PCT = 30
 export const MIN_ICE_PCT = 10
 export const MAX_ICE_PCT = 70
 
