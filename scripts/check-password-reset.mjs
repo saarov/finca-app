@@ -70,6 +70,13 @@ const EMAIL = `reset-probe-${Date.now()}@fincacafe.casa`
 const OLD = 'Old-passw0rd-1!'
 const NEW = 'New-passw0rd-2!'
 
+let cleanedUp = false
+process.on('exit', () => {
+  // Fire-and-forget: the process is already leaving, and a throwaway account
+  // left behind is worse than a request nobody waits for.
+  if (!cleanedUp && created?.id) admin(`/auth/v1/admin/users/${created.id}`, null, 'DELETE')
+})
+
 const made = await admin('/auth/v1/admin/users', { email: EMAIL, password: OLD, email_confirm: true })
 const created = await made.json()
 check(made.ok, `a throwaway account exists (${made.status})`)
@@ -123,6 +130,7 @@ check((await tryLogin(OLD)) !== 200, 'the old one no longer does')
 await admin(`/auth/v1/admin/users/${created.id}`, null, 'DELETE')
 const gone = await admin(`/auth/v1/admin/users/${created.id}`, null, 'GET')
 check(gone.status === 404, 'and the throwaway account is cleared up')
+cleanedUp = true
 
 await browser.close()
 console.log(failures === 0 ? '\nall good' : `\n${failures} failed`)

@@ -74,12 +74,20 @@ export function Auth() {
           "If that address has an account, a link to set a new password is on its way.",
         );
       } else if (mode === "signup") {
-        const { needsConfirmation } = await signUpWithPassword(
-          email.trim(),
-          password,
-        );
-        if (needsConfirmation)
+        const { needsConfirmation, alreadyRegistered } =
+          await signUpWithPassword(email.trim(), password);
+        if (alreadyRegistered) {
+          // Put them where they need to be rather than only telling them.
+          // The address is already in the field; all that is missing is the
+          // password, and the way to recover it is one line below.
+          setMode("signin");
+          setPassword("");
+          setNotice(
+            "That address already has an account. Sign in below — or use “Forgot your password?” if you cannot remember it.",
+          );
+        } else if (needsConfirmation) {
           setNotice("Check your email to confirm the account, then sign in.");
+        }
       } else {
         await signInWithPassword(email.trim(), password);
       }

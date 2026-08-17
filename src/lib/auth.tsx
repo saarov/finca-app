@@ -14,7 +14,10 @@ interface AuthValue {
    */
   recovering: boolean
   signInWithPassword: (email: string, password: string) => Promise<void>
-  signUpWithPassword: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>
+  signUpWithPassword: (
+    email: string,
+    password: string,
+  ) => Promise<{ needsConfirmation: boolean; alreadyRegistered: boolean }>
   sendMagicLink: (email: string) => Promise<void>
   sendPasswordReset: (email: string) => Promise<void>
   setPassword: (password: string) => Promise<void>
@@ -80,8 +83,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signUpWithPassword(email, password) {
         const { data, error } = await supabase.auth.signUp({ email, password })
         if (error) throw new Error(error.message)
-        // With email confirmation on, sign-up returns a user but no session.
-        return { needsConfirmation: !data.session }
+
+        /*
+         * An address that already has an account does not come back as an
+         * error. Supabase answers 200 with a decoy user — a random id that
+         * matches nothing, and no session — so that a stranger cannot use the
+         * form to discover who is registered. Nothing is created and no
+         * existing password is touched; the real owner simply gets an email
+         * saying somebody tried.
+         *
+         * The one thing the decoy does not carry is an identity, and that is
+         * the documented way to tell the two apart. Without reading it the
+         * app can only say "check your email to confirm the account", which
+         * is untrue and leaves someone waiting for a message that will not
+         * help them.
+         */
+        const alreadyRegistered = data.user?.identities?.length === 0
+
+        // With email confirmation on, a real sign-up returns a user but no
+        // session.
+        return { needsConfirmation: !data.session, alreadyRegistered }
       },
 
       async sendMagicLink(email) {
