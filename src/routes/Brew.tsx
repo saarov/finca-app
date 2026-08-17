@@ -257,6 +257,7 @@ export function Brew() {
           iced={iced}
           icePct={setup.icePct}
           iceG={iceG}
+          staged={staged}
           brewWater={brewWater}
           doseG={setup.doseG}
           ratio={setup.ratio}
@@ -590,39 +591,44 @@ function Controls({
     )
   }
 
-  if (confirmingDiscard) {
-    return (
-      <div className="mt-7 rounded-sm border border-danger/35 p-3.5">
-        <p className="text-sm leading-relaxed text-muted">
-          Discard this brew? The timer and everything set up for it are lost.
-        </p>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <Button onClick={() => setConfirmingDiscard(false)}>Keep brewing</Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              setConfirmingDiscard(false)
-              timer.reset()
-            }}
-          >
-            Discard
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
+  // Paused. Asking to discard swaps one block of buttons for another, and the
+  // two are different heights — so they trade places on the same duration and
+  // curve rather than one vanishing and the other appearing in its place.
   return (
-    <div className="mt-7 space-y-3">
-      <Button variant="primary" full onClick={onFinish} className="py-3.5">
-        Finish and log
-      </Button>
-      <div className="grid grid-cols-2 gap-3">
-        <Button onClick={timer.resume}>Resume</Button>
-        <Button variant="quiet" onClick={() => setConfirmingDiscard(true)}>
-          Discard
-        </Button>
-      </div>
+    <div className="mt-7">
+      <Collapse open={!confirmingDiscard} animateOnMount={false}>
+        <div className="space-y-3">
+          <Button variant="primary" full onClick={onFinish} className="py-3.5">
+            Finish and log
+          </Button>
+          <div className="grid grid-cols-2 gap-3">
+            <Button onClick={timer.resume}>Resume</Button>
+            <Button variant="quiet" onClick={() => setConfirmingDiscard(true)}>
+              Discard
+            </Button>
+          </div>
+        </div>
+      </Collapse>
+
+      <Collapse open={confirmingDiscard} animateOnMount={false}>
+        <div className="rounded-sm border border-danger/35 p-3.5">
+          <p className="text-sm leading-relaxed text-muted">
+            Discard this brew? The timer and everything set up for it are lost.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Button onClick={() => setConfirmingDiscard(false)}>Keep brewing</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setConfirmingDiscard(false)
+                timer.reset()
+              }}
+            >
+              Discard
+            </Button>
+          </div>
+        </div>
+      </Collapse>
     </div>
   )
 }
@@ -639,6 +645,7 @@ function Recipe({
   icePct,
   iceG,
   brewWater,
+  staged,
   def,
   lastGrind,
   locked,
@@ -655,6 +662,8 @@ function Recipe({
   iceG: number
   /** What actually goes through the grounds. */
   brewWater: number
+  /** Whether there is a stage plan, and so a water bar to send them back to. */
+  staged: boolean
   def: (typeof METHOD_LIST)[number]
   /** Grind from the most recent brew of this method, offered as a reminder. */
   lastGrind: LastGrind | null
@@ -750,14 +759,8 @@ function Recipe({
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label>Iced</Label>
-              {/* Two sentences, because the switch changes what every water
-                  figure on the screen means. Off it explains what will
-                  happen; on it says what just did, so the smaller number is
-                  read as the point rather than as a mistake. */}
               <p className="mt-1 text-[0.8125rem] leading-relaxed text-faint">
-                {iced
-                  ? 'Every water figure now counts only what goes over the grounds. The ice is the rest of the recipe.'
-                  : 'Ice waits in the vessel and comes out of the water you pour.'}
+                Ice waits in the vessel and comes out of the water you pour.
               </p>
             </div>
             <Switch checked={iced} label="Brew onto ice" onChange={(iced) => onPatch({ iced })} />
@@ -765,6 +768,21 @@ function Recipe({
 
           <Collapse open={iced} animateOnMount={false}>
             <div className="mt-4">
+              {/* A warning rather than a footnote, and in the colour of the
+                  thing it is warning about. Switching ice on silently
+                  re-weighs every pour in the plan — the percentages hold, the
+                  grams do not — and a figure that changed while the user was
+                  looking somewhere else is the one they will trust without
+                  checking. */}
+              <div className="mb-4 rounded-sm bg-water-soft px-4 py-3 text-[0.8125rem] leading-relaxed text-water">
+                <span className="font-medium">
+                  {staged ? 'Check the water bar again.' : 'Check the water figures again.'}
+                </span>{' '}
+                {staged
+                  ? `The bloom and pours are now weighed against the ${brewWater} g you pour, not the ${totalWater} g recipe.`
+                  : `Every weight is now the ${brewWater} g you pour, not the ${totalWater} g recipe.`}
+              </div>
+
               <Field label="Ice share of the water">
                 <Stepper
                   value={icePct}
