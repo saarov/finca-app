@@ -3,7 +3,7 @@ import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
-const BASE = process.argv[2] || 'https://finca-jet.vercel.app'
+const BASE = process.argv[2] || 'https://fincacafe.casa'
 let failures = 0
 const check = (ok, msg) => { if (!ok) failures++; console.log((ok ? '  ok   ' : '  FAIL ') + msg) }
 
