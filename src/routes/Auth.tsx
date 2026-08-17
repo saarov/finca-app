@@ -71,8 +71,8 @@ export function Auth() {
             Finca
           </h1>
           <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted">
-            La historia detrás de cada taza. A record of every cup, and the
-            recipe that made it.
+            A brewing log. What went in, how long it took, and whether it was
+            any good.
           </p>
         </header>
 

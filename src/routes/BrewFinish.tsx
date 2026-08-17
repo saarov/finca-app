@@ -3,6 +3,8 @@ import { Sheet } from '../components/Sheet'
 import {
   Button,
   Chip,
+  Collapse,
+  DurationStepper,
   ErrorNote,
   Field,
   Label,
@@ -65,13 +67,19 @@ export function BrewFinish({
   const [rating, setRating] = useState<number | null>(null)
   const [photo, setPhoto] = useState<File | null>(null)
   const [advice, setAdvice] = useState<GrindAdvice | null>(null)
+  // Null means "whatever the timer said". Kept as an override rather than a
+  // seeded copy so the card still follows the timer until the moment the user
+  // disagrees with it, and so backing out is a return to the reading rather
+  // than a second guess at it.
+  const [timeOverride, setTimeOverride] = useState<number | null>(null)
   // Fixed for the life of the sheet so a queued brew and its queued bag agree.
   const [newCoffeeId] = useState(newBrewId)
   const [newBagId] = useState(newBrewId)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const elapsedS = round(timer.elapsedMs / 1000, 1)
+  const timedS = round(timer.elapsedMs / 1000, 1)
+  const elapsedS = timeOverride ?? timedS
 
   // Seed from the recipe each time the sheet opens: the target is the best
   // first guess at what actually landed in the cup.
@@ -82,6 +90,7 @@ export function BrewFinish({
     setYieldG(iceSplit(targetWaterG(setup.doseG, setup.ratio), iced, setup.icePct).brewWaterG)
     setTempC(setup.tempC)
     setGrind(setup.grind)
+    setTimeOverride(null)
     setError(null)
     lastGrindForMethod(setup.method).then(setLastGrind)
     listCoffees()
@@ -137,6 +146,7 @@ export function BrewFinish({
       setRating(null)
       setPhoto(null)
       setAdvice(null)
+      setTimeOverride(null)
       setNewCoffee(null)
       clear()
       onSaved()
@@ -202,13 +212,21 @@ export function BrewFinish({
       }
     >
       <div className="space-y-7">
-        <Summary
-          method={def.label}
-          elapsed={formatElapsed(timer.elapsedMs)}
-          overrun={overrun}
-          doseG={setup.doseG}
-          yieldG={yieldG}
-        />
+        <div>
+          <Summary
+            method={def.label}
+            elapsed={formatElapsed(elapsedS * 1000)}
+            overrun={overrun}
+            doseG={setup.doseG}
+            yieldG={yieldG}
+          />
+          <TimeFix
+            seconds={elapsedS}
+            timedS={timedS}
+            onChange={setTimeOverride}
+            onReset={() => setTimeOverride(null)}
+          />
+        </div>
 
         <div>
           {/* Grouped with the fields it qualifies rather than floated above
@@ -367,6 +385,74 @@ export function BrewFinish({
 }
 
 /* -------------------------------------------------------------------------- */
+
+/**
+ * A way out of a timer that was left running.
+ *
+ * By the time this sheet is open the brew is over, so the figure on the card
+ * is a record rather than a reading — and a record that is wrong should be
+ * correctable before it is written down for good. Nothing later in the app
+ * can edit it.
+ *
+ * Folded away by default. Almost every brew is timed correctly, and a field
+ * asking for a number the user just watched being counted would read as the
+ * app doubting its own timer.
+ */
+function TimeFix({
+  seconds,
+  timedS,
+  onChange,
+  onReset,
+}: {
+  seconds: number
+  /** What the timer itself read, for the way back. */
+  timedS: number
+  onChange: (seconds: number) => void
+  onReset: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const corrected = seconds !== timedS
+
+  return (
+    <div className="mt-2">
+      {/* The label does not change when the panel opens. A button that turns
+          into "Done" the moment it is pressed leaves nothing on screen saying
+          what the field below it is for. */}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`press-subtle mx-auto block rounded-full px-3 py-1.5 text-[0.8125rem] ${
+          corrected ? 'text-accent' : 'text-muted'
+        }`}
+      >
+        {corrected ? 'Time corrected — change it again' : 'Forgot to stop the timer?'}
+      </button>
+
+      <Collapse open={open}>
+        <div className="pt-2">
+          <Field label="Actual brew time" hint="This is the time that gets saved.">
+            <DurationStepper
+              value={Math.round(seconds)}
+              onChange={onChange}
+              step={5}
+              min={1}
+              max={7200}
+            />
+          </Field>
+          {corrected && (
+            <button
+              type="button"
+              onClick={onReset}
+              className="mt-2.5 block text-[0.8125rem] text-accent"
+            >
+              Back to {formatElapsed(timedS * 1000)} from the timer
+            </button>
+          )}
+        </div>
+      </Collapse>
+    </div>
+  )
+}
 
 function Summary({
   method,
