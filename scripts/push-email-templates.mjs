@@ -31,6 +31,26 @@ const TEMPLATES = [
     contentField: 'mailer_templates_confirmation_content',
     subjectField: 'mailer_subjects_confirmation',
   },
+  {
+    file: 'supabase/emails/magic-link.html',
+    // No "Finca" in the subject: the sender name already says it, and inboxes
+    // show the two side by side.
+    subject: 'Your sign-in link',
+    contentField: 'mailer_templates_magic_link_content',
+    subjectField: 'mailer_subjects_magic_link',
+  },
+  {
+    file: 'supabase/emails/recovery.html',
+    subject: 'Set a new password',
+    contentField: 'mailer_templates_recovery_content',
+    subjectField: 'mailer_subjects_recovery',
+  },
+  {
+    file: 'supabase/emails/invite.html',
+    subject: 'You have been invited to Finca',
+    contentField: 'mailer_templates_invite_content',
+    subjectField: 'mailer_subjects_invite',
+  },
 ]
 
 const read = async (file) => readFile(path.join(ROOT, file), 'utf8')

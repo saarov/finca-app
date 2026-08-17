@@ -11,10 +11,24 @@ these are deployed rather than pasted, the way `schema.sql` is.
 | Template | Subject | Auth config field |
 | --- | --- | --- |
 | `confirm-signup.html` | Confirm your email | `mailer_templates_confirmation_content` |
+| `magic-link.html` | Your sign-in link | `mailer_templates_magic_link_content` |
+| `recovery.html` | Set a new password | `mailer_templates_recovery_content` |
+| `invite.html` | You have been invited to Finca | `mailer_templates_invite_content` |
 
-The other slots take the same shape — `mailer_templates_magic_link_content`,
-`..._recovery_content`, `..._invite_content` — and are added to the `TEMPLATES`
-table in `scripts/push-email-templates.mjs` when they are written.
+Subjects carry no "Finca": the sender name already says it, and an inbox shows
+the two side by side.
+
+One slot is left on Supabase's default — `mailer_templates_email_change_content`.
+The app never calls `updateUser({ email })`, so nothing can send it. Add it to
+the `TEMPLATES` table in `scripts/push-email-templates.mjs` if that changes;
+it takes `{{ .Email }}` and `{{ .NewEmail }}` as well as the URL.
+
+Only two of these are reachable from the app itself. `confirm-signup` fires on
+sign-up and `magic-link` on the emailed-link button. **Recovery has no
+entry point** — there is no forgot-password link on the sign-in screen, so a
+reset can only be started from the Supabase dashboard. The template is written
+as though the user asked for it, because that is what it will mean the day the
+link exists. `invite` is admin-only by nature.
 
 `{{ .ConfirmationURL }}` is substituted by Supabase and carries a token that
 expires; the other variables it offers are `{{ .Token }}` (six-digit code),
