@@ -7,6 +7,7 @@ import { PendingBanner } from './components/PendingBanner'
 import { Toaster } from './components/Toaster'
 import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
+import { NewPassword } from './routes/NewPassword'
 import { Setup } from './routes/Setup'
 import { Brew } from './routes/Brew'
 import { Beans } from './routes/Beans'
@@ -31,7 +32,7 @@ export function App() {
 
 /** Auth is all-or-nothing here: there is no useful signed-out view of a journal. */
 function Gate() {
-  const { session, loading } = useAuth()
+  const { session, loading, recovering } = useAuth()
   const { pathname } = useLocation()
 
   if (loading) {
@@ -43,6 +44,11 @@ function Gate() {
   }
 
   if (!session) return <Auth />
+
+  // Ahead of the app itself: a reset link signs the user in, so without this
+  // they land on the Brew screen looking fine and still cannot log in
+  // tomorrow. It sits inside the session check because by now they have one.
+  if (recovering) return <NewPassword />
 
   return (
     <BrewSessionProvider>

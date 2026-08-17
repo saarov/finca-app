@@ -3,7 +3,7 @@ import { useAuth } from "../lib/auth";
 import { Button, ErrorNote, Field, Spinner, TextInput } from "../components/ui";
 import { InstallHint } from "../components/InstallHint";
 
-type Mode = "signin" | "signup" | "magic";
+type Mode = "signin" | "signup" | "magic" | "reset";
 
 /**
  * Magic links are hidden, not removed.
@@ -28,10 +28,20 @@ const COPY: Record<Mode, { action: string; alt: string; altMode: Mode }> = {
     alt: "Use a password instead",
     altMode: "signin",
   },
+  reset: {
+    action: "Email a reset link",
+    alt: "Back to signing in",
+    altMode: "signin",
+  },
 };
 
 export function Auth() {
-  const { signInWithPassword, signUpWithPassword, sendMagicLink } = useAuth();
+  const {
+    signInWithPassword,
+    signUpWithPassword,
+    sendMagicLink,
+    sendPasswordReset,
+  } = useAuth();
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -54,6 +64,14 @@ export function Auth() {
       if (mode === "magic") {
         await sendMagicLink(email.trim());
         setNotice("Check your email for a sign-in link.");
+      } else if (mode === "reset") {
+        await sendPasswordReset(email.trim());
+        // Deliberately says "if": Supabase answers the same way whether or
+        // not the address has an account, and so should this, or the form
+        // becomes a way to find out who has one.
+        setNotice(
+          "If that address has an account, a link to set a new password is on its way.",
+        );
       } else if (mode === "signup") {
         const { needsConfirmation } = await signUpWithPassword(
           email.trim(),
@@ -101,7 +119,7 @@ export function Auth() {
             />
           </Field>
 
-          {mode !== "magic" && (
+          {(mode === "signin" || mode === "signup") && (
             <Field
               label="Password"
               hint={mode === "signup" ? "At least six characters." : undefined}
@@ -149,13 +167,24 @@ export function Auth() {
           >
             {copy.alt}
           </button>
-          {OFFER_MAGIC_LINK && mode !== "magic" && (
+          {OFFER_MAGIC_LINK && mode !== "magic" && mode !== "reset" && (
             <button
               type="button"
               className="text-muted"
               onClick={() => switchTo("magic")}
             >
               Sign in with an emailed link
+            </button>
+          )}
+          {/* Only where it applies. Offering it on the sign-up form would be
+              suggesting a password the user has not chosen yet is lost. */}
+          {mode === "signin" && (
+            <button
+              type="button"
+              className="text-muted"
+              onClick={() => switchTo("reset")}
+            >
+              Forgot your password?
             </button>
           )}
         </div>

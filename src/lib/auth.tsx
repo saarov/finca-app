@@ -6,17 +6,39 @@ interface AuthValue {
   session: Session | null
   user: User | null
   loading: boolean
+  /**
+   * True from the moment a reset link is opened until a new password is set.
+   * The link signs the user in, so without this the app would simply drop
+   * them on the Brew screen — apparently fine, still unable to log in again
+   * tomorrow, and with no way back to the thing they came to do.
+   */
+  recovering: boolean
   signInWithPassword: (email: string, password: string) => Promise<void>
   signUpWithPassword: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>
   sendMagicLink: (email: string) => Promise<void>
+  sendPasswordReset: (email: string) => Promise<void>
+  setPassword: (password: string) => Promise<void>
   signOut: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthValue | null>(null)
 
+/**
+ * Read at module load, before anything renders.
+ *
+ * supabase-js strips the hash the instant it exchanges the token, so a
+ * component asking later finds nothing. The auth event says the same thing
+ * and is the usual path, but it can be missed: the client processes the URL
+ * during its own construction, which may finish before this provider has
+ * subscribed. Two sources, because losing this leaves someone stranded.
+ */
+const ARRIVED_FOR_RECOVERY =
+  typeof window !== 'undefined' && /[#&]type=recovery/.test(window.location.hash)
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [recovering, setRecovering] = useState(ARRIVED_FOR_RECOVERY)
 
   useEffect(() => {
     if (!isConfigured) {
@@ -31,7 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
     })
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
       setSession(next)
       setLoading(false)
     })
@@ -47,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user: session?.user ?? null,
       loading,
+      recovering,
 
       async signInWithPassword(email, password) {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -68,12 +92,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw new Error(error.message)
       },
 
+      async sendPasswordReset(email) {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin,
+        })
+        if (error) throw new Error(error.message)
+      },
+
+      async setPassword(password) {
+        const { error } = await supabase.auth.updateUser({ password })
+        if (error) throw new Error(error.message)
+        // Done recovering: the session the link granted is now an ordinary
+        // one, and the app can get on with itself.
+        setRecovering(false)
+      },
+
       async signOut() {
         await supabase.auth.signOut()
         setSession(null)
+        setRecovering(false)
       },
     }),
-    [session, loading],
+    [session, loading, recovering],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
