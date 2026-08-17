@@ -7,7 +7,14 @@ const BASE = process.argv[2] || 'https://fincacafe.casa'
 let failures = 0
 const check = (ok, msg) => { if (!ok) failures++; console.log((ok ? '  ok   ' : '  FAIL ') + msg) }
 
-const browser = await chromium.launch()
+// A freshly pointed domain can still be cached as its old parking IP by
+// whatever resolver this machine uses, which fails the run for a reason that
+// has nothing to do with the deployment. `--resolve host:ip` sends the
+// browser straight to the edge instead; without it, normal DNS applies.
+const resolve = process.argv.find((a) => a.startsWith('--resolve='))
+const browser = await chromium.launch({
+  args: resolve ? [`--host-resolver-rules=MAP ${resolve.slice(10).replace(':', ' ')}`] : [],
+})
 const page = await browser.newPage({ ...devices['iPhone 15 Pro'] })
 page.on('console', (m) => m.type() === 'error' && console.log('  console: ' + m.text()))
 page.on('requestfailed', (r) => console.log('  request failed: ' + r.url().slice(0, 90)))
