@@ -497,9 +497,8 @@ export function Ticker({ value, decimals = 0 }: { value: number; decimals?: numb
  */
 export function Collapse({
   open,
-  durationMs = 340,
+  durationMs = COLLAPSE_MS,
   animateOnMount = true,
-  revealOnOpen = false,
   children,
 }: {
   open: boolean
@@ -512,28 +511,14 @@ export function Collapse({
    * they come back to the screen rather than unfolding at them every visit.
    */
   animateOnMount?: boolean
-  /**
-   * Scroll whatever it opened into view, if opening it pushed the bottom of
-   * it past the fold. Only ever scrolls down, and only by the shortage, so a
-   * panel that already fits is left exactly where it is.
-   */
-  revealOnOpen?: boolean
   children: ReactNode
 }) {
   const [mounted, setMounted] = useState(open)
   // Separate from `open` so there is always a closed frame to transition out
   // of, including the very first one.
   const [expanded, setExpanded] = useState(open && !animateOnMount)
-  const box = useRef<HTMLDivElement>(null)
-  // A panel that was already open when the screen mounted was not opened by
-  // anybody, and moving the page under someone who has just arrived is worse
-  // than leaving them to scroll.
-  const firstRun = useRef(true)
 
   useEffect(() => {
-    const opened = firstRun.current
-    firstRun.current = false
-
     if (open) {
       setMounted(true)
       // Two frames: one for the browser to take the closed state as the
@@ -543,29 +528,20 @@ export function Collapse({
       const first = requestAnimationFrame(() => {
         second = requestAnimationFrame(() => setExpanded(true))
       })
-      // Waited out rather than run alongside: while the panel is still
-      // growing its final position keeps moving, and a smooth scroll aimed at
-      // a moving target lands short of it.
-      const settle =
-        revealOnOpen && !opened
-          ? window.setTimeout(() => revealBelowFold(box.current), durationMs)
-          : 0
       return () => {
         cancelAnimationFrame(first)
         cancelAnimationFrame(second)
-        window.clearTimeout(settle)
       }
     }
     setExpanded(false)
     const timer = window.setTimeout(() => setMounted(false), durationMs)
     return () => window.clearTimeout(timer)
-  }, [open, durationMs, revealOnOpen])
+  }, [open, durationMs])
 
   if (!mounted) return null
 
   return (
     <div
-      ref={box}
       style={{ transitionDuration: `${durationMs}ms` }}
       // Symmetric rather than ease-out. An out curve spends more than half its
       // distance in the first fifth of its time, which for something leaving
@@ -579,6 +555,64 @@ export function Collapse({
       <div className="overflow-hidden">{children}</div>
     </div>
   )
+}
+
+/** How long a Collapse takes to open. */
+export const COLLAPSE_MS = 340
+
+/**
+ * Bring something a press has just opened into view, once it has finished
+ * opening.
+ *
+ * Called from the handler rather than from an effect, because "the user
+ * flipped this switch" and "this component mounted" are different events and
+ * only the first should move the page. Tying it to a lifecycle meant every
+ * return to the tab re-ran it, and no guard inside the effect fixes that
+ * honestly — React deliberately runs effects twice in development to catch
+ * exactly that assumption.
+ *
+ * Takes the ref rather than the element: at the moment of the press the panel
+ * has not mounted yet, so reading `.current` there hands over a null.
+ *
+ * Waits for the page to stop growing rather than for a fixed duration. A
+ * scroll measured while the panel is still opening asks for a distance the
+ * page is not yet tall enough to travel, and the browser clamps it to the old
+ * bottom — leaving the last row hidden under the tab bar, which is the exact
+ * thing this was written to prevent.
+ *
+ * The page height is the thing to watch, not the panel's. The panel sits
+ * inside the clip that Collapse animates, so its own box is full size from
+ * the first frame and would report "settled" immediately.
+ */
+export function revealAfterOpening(
+  ref: { current: HTMLElement | null },
+  timeoutMs = COLLAPSE_MS * 3,
+) {
+  const started = performance.now()
+  let last = -1
+  let steady = 0
+
+  const tick = () => {
+    const waited = performance.now() - started
+    // Stability alone is not enough to start on: for the first few frames the
+    // panel has mounted but its clip has not begun opening, so the page has
+    // not changed height and looks settled when it has not started. Sit out
+    // the animation first, then wait for the reflow behind it.
+    if (waited < COLLAPSE_MS) {
+      requestAnimationFrame(tick)
+      return
+    }
+    const height = document.documentElement.scrollHeight
+    if (height === last) steady += 1
+    else {
+      steady = 0
+      last = height
+    }
+    if (steady >= 2 || waited > timeoutMs) revealBelowFold(ref.current)
+    else requestAnimationFrame(tick)
+  }
+
+  requestAnimationFrame(tick)
 }
 
 /**

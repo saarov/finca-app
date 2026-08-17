@@ -13,6 +13,7 @@ import {
   Switch,
   TextInput,
   Ticker,
+  revealAfterOpening,
 } from '../components/ui'
 import { IconSettings } from '../components/Icons'
 import { FincaMark } from '../components/FincaMark'
@@ -678,6 +679,7 @@ function Recipe({
   }) => void
 }) {
   const waterLabel = def.yieldMode === 'weight' ? 'Target yield' : 'Total water'
+  const icePanel = useRef<HTMLDivElement>(null)
 
   if (locked) {
     return (
@@ -769,13 +771,22 @@ function Recipe({
                 </p>
               </Collapse>
             </div>
-            <Switch checked={iced} label="Brew onto ice" onChange={(iced) => onPatch({ iced })} />
+            <Switch
+              checked={iced}
+              label="Brew onto ice"
+              onChange={(next) => {
+                onPatch({ iced: next })
+                // The ice section is the last thing on the screen, so opening
+                // it lands below the fold. Following it down is a consequence
+                // of this press and of nothing else — coming back to the tab
+                // with ice already on has to leave the page where it was.
+                if (next) revealAfterOpening(icePanel)
+              }}
+            />
           </div>
 
-          {/* The ice section is the last thing on the screen, so opening it
-              lands below the fold every time. */}
-          <Collapse open={iced} animateOnMount={false} revealOnOpen>
-            <div className="mt-4">
+          <Collapse open={iced} animateOnMount={false}>
+            <div ref={icePanel} className="mt-4">
               {/* A warning rather than a footnote, and in the colour of the
                   thing it is warning about. Switching ice on silently
                   re-weighs every pour in the plan — the percentages hold, the
