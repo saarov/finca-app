@@ -210,8 +210,15 @@ export function Settings() {
         </p>
 
         <p className="mt-4 text-[0.8125rem] leading-relaxed text-faint">
-          Coffees, bags and brews are stored in your own Supabase project and are readable only by
-          this account. Sign in on any device to see the same journal.
+          Coffees, bags and brews are stored on Finca's own server and are readable only by this
+          account. Sign in on any device to see the same journal.
+        </p>
+
+        {/* Named as a person rather than a support address, because it is one:
+            an invitation that promises a team nobody has is worse than none. */}
+        <p className="mt-3 text-[0.8125rem] leading-relaxed text-faint">
+          Found something broken, want it to do something it does not, or just have a thought about
+          it? Send me a message — it goes to me, and I read all of them.
         </p>
 
         <Link to="/privacy" className="mt-3 block text-[0.8125rem] text-accent">

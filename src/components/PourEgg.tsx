@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { FincaMark } from './FincaMark'
 import { Collapse } from './ui'
 import { brewFacts, type BrewFacts } from '../lib/db'
@@ -24,6 +24,16 @@ export function usePourEgg() {
   const [index, setIndex] = useState(-1)
   const [pouring, setPouring] = useState(false)
   const [facts, setFacts] = useState<BrewFacts | null>(null)
+
+  // Retires itself. It is an aside, and an aside that stays on screen until
+  // dismissed has stopped being one — the header would carry a leftover fact
+  // through the whole brew. Every tap restarts the clock, so reading on is
+  // never interrupted by the last line vanishing.
+  useEffect(() => {
+    if (index < 0) return
+    const timer = window.setTimeout(() => setIndex(-1), 5000)
+    return () => window.clearTimeout(timer)
+  }, [index])
 
   const lines = facts ? factLines(facts) : []
 
@@ -77,11 +87,11 @@ export function usePourEgg() {
  *
  * The first is the one that lands: two numbers nobody tracks about themselves.
  * The rest reward a second and third tap, and any that would read as nothing —
- * a streak of one, no ratings yet — are left out rather than padded.
+ * a streak of one day, a coffee brewed once — are left out rather than padded.
  */
 function factLines(facts: BrewFacts): string[] {
   if (facts.count === 0) {
-    return ['Nothing logged yet. The first cup is the interesting one.']
+    return ['Nothing logged yet. The first cup is the most interesting one.']
   }
 
   const lines = [
@@ -102,8 +112,12 @@ function factLines(facts: BrewFacts): string[] {
     lines.push(`Your longest run is ${facts.streak} days in a row.`)
   }
 
-  if (facts.best) {
-    lines.push(`${facts.best.name} is the best you have made, at ${facts.best.rating}.`)
+  // One brew of one coffee is not a habit, and calling it a favourite would
+  // be reading something into a single cup.
+  if (facts.favourite && facts.favourite.count > 1) {
+    lines.push(
+      `You have brewed ${facts.favourite.name} ${facts.favourite.count} times, more than any other.`,
+    )
   }
 
   return lines

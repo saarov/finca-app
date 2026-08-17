@@ -268,7 +268,8 @@ export interface BrewFacts {
   firstAt: string | null
   /** Longest run of consecutive days with at least one brew. */
   streak: number
-  best: { name: string; rating: number } | null
+  /** The coffee brewed most often, and how often. */
+  favourite: { name: string; count: number } | null
 }
 
 /**
@@ -285,7 +286,7 @@ export interface BrewFacts {
 export async function brewFacts(): Promise<BrewFacts> {
   const { data, error } = await supabase
     .from('brews')
-    .select('dose_g, actual_time_s, rating, brewed_at, bag:bags(coffee:coffees(name))')
+    .select('dose_g, actual_time_s, brewed_at, bag:bags(coffee:coffees(name))')
     .order('brewed_at', { ascending: true })
   if (error) throw new Error(error.message)
 
@@ -296,18 +297,20 @@ export async function brewFacts(): Promise<BrewFacts> {
     seconds: 0,
     firstAt: rows[0]?.brewed_at ?? null,
     streak: 0,
-    best: null,
+    favourite: null,
   }
 
   // Local days, not UTC: a brew at eleven at night belongs to the evening it
   // was made, not to tomorrow morning somewhere else.
   const days = new Set<string>()
-  let bestRating = -1
+  // How often each coffee has been made. A rating says what one cup was like;
+  // the count says which beans somebody actually reaches for, which is the
+  // more telling of the two and the harder one to notice about yourself.
+  const timesBrewed = new Map<string, number>()
 
   for (const row of rows as unknown as {
     dose_g: number | null
     actual_time_s: number | null
-    rating: number | null
     brewed_at: string
     bag: { coffee: { name: string } | null } | null
   }[]) {
@@ -316,11 +319,11 @@ export async function brewFacts(): Promise<BrewFacts> {
     days.add(new Date(row.brewed_at).toLocaleDateString('en-CA'))
 
     const name = row.bag?.coffee?.name
-    // Ties go to the later brew, which is the one still in the cupboard.
-    if (name && row.rating !== null && row.rating >= bestRating) {
-      bestRating = row.rating
-      facts.best = { name, rating: row.rating }
-    }
+    if (name) timesBrewed.set(name, (timesBrewed.get(name) ?? 0) + 1)
+  }
+
+  for (const [name, count] of timesBrewed) {
+    if (count > (facts.favourite?.count ?? 0)) facts.favourite = { name, count }
   }
 
   facts.streak = longestRun([...days].sort())

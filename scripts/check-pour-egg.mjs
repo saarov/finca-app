@@ -48,7 +48,7 @@ console.log('\ntapping it:')
 const lineOf = async () =>
   (await page.locator('body').innerText())
     .split('\n')
-    .find((l) => /ground|logged, the first|longest run|best you have made|Nothing logged/.test(l))
+    .find((l) => /ground|logged, the first|longest run|more than any other|Nothing logged/.test(l))
     ?.trim() ?? null
 
 const seen = []
@@ -63,6 +63,28 @@ check(/^You have ground .+ of coffee and spent .+ making it\.$/.test(seen[0] ?? 
 check(new Set(seen.filter(Boolean)).size >= 3, 'further taps give different facts')
 check(seen.includes(null), 'and it closes again rather than sticking')
 check(seen[0] === seen[seen.length - 1], 'then starts over')
+check(seen.some((l) => /more than any other/.test(l ?? '')),
+  'one of them is the coffee brewed most often')
+check(!seen.some((l) => /is the best you have made/.test(l ?? '')),
+  'and none of them is the old best-rated line')
+
+console.log('\nleaving it alone:')
+await mark.click()
+await page.waitForTimeout(1200)
+check((await lineOf()) !== null, 'it is still there a second later')
+await page.waitForTimeout(4600)
+check((await lineOf()) === null, 'and has retired itself by six seconds')
+
+console.log('\nreading on:')
+await mark.click()
+await page.waitForTimeout(3500)
+await mark.click()
+await page.waitForTimeout(2500)
+// Four seconds after the first tap and two and a half after the second: only
+// a clock that restarts on every tap still has something on screen here.
+check((await lineOf()) !== null, 'tapping again restarts the clock rather than running it down')
+await page.waitForTimeout(3200)
+check((await lineOf()) === null, 'and it retires after that one too')
 
 console.log('\nthe pour itself:')
 const angles = await page.evaluate(async () => {
@@ -102,7 +124,7 @@ if (SERVICE) {
   await page.waitForTimeout(1300)
   const empty = await lineOf()
   console.log(`  ${empty}`)
-  check(empty === 'Nothing logged yet. The first cup is the interesting one.',
+  check(empty === 'Nothing logged yet. The first cup is the most interesting one.',
     'an empty log gets something to read, not zeroes')
   check(!/0 g|0 minutes/.test(empty ?? ''), 'and no hollow numbers')
   await admin(`/auth/v1/admin/users/${user.id}`, null, 'DELETE')
