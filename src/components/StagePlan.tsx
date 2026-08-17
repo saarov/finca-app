@@ -165,8 +165,10 @@ export function StagePlan({
               {onLinkPours && pouring.length > 2 && (
                 <label className="flex items-center gap-2">
                   <span className="text-[0.8125rem] text-muted">Equal pours</span>
+                  {/* Blue, because what it moves is the water bar. */}
                   <Switch
                     checked={linkPours}
+                    tone="water"
                     label="Keep the pours after the bloom equal"
                     onChange={onLinkPours}
                   />

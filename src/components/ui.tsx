@@ -356,13 +356,22 @@ export function Switch({
   onChange,
   label,
   disabled,
+  tone = 'accent',
 }: {
   checked: boolean
   onChange: (checked: boolean) => void
   /** Accessible name — the visible text sits outside the control. */
   label: string
   disabled?: boolean
+  /**
+   * `water` for a switch that changes the water bar, so the control is the
+   * colour of the thing it acts on rather than the app's default accent.
+   */
+  tone?: 'accent' | 'water'
 }) {
+  // Spelled out rather than composed: Tailwind only ships classes it can see.
+  const on = tone === 'water' ? 'border-water bg-water shadow-xs' : 'border-accent bg-accent shadow-xs'
+
   return (
     <button
       type="button"
@@ -377,7 +386,7 @@ export function Switch({
     >
       <span
         className={`relative flex h-[26px] w-[44px] items-center rounded-full border transition-colors duration-200 ${
-          checked ? 'border-accent bg-accent shadow-xs' : 'border-hairline bg-raised'
+          checked ? on : 'border-hairline bg-raised'
         }`}
       >
         <span

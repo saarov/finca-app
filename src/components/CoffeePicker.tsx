@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { Label, Photo } from './ui'
-import { IconBeans } from './Icons'
+import { Collapse, Field, Label, Photo, TextInput } from './ui'
+import { IconBeans, IconPlus } from './Icons'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
-import { formatDate, formatOffRoast } from '../lib/format'
+import { formatDate, formatOffRoast, todayISODate } from '../lib/format'
 import { newestBag, type CoffeeWithBags } from '../lib/types'
 
 /**
@@ -17,17 +17,38 @@ export function CoffeePicker({
   coffees,
   bagId,
   onSelect,
+  newBag = null,
+  onNewBag,
 }: {
   coffees: CoffeeWithBags[] | null
   bagId: string | null
   onSelect: (bagId: string | null) => void
+  /**
+   * A bag of an existing coffee, being opened as part of this save. Held by
+   * the caller rather than written straight to the database, so abandoning
+   * the form leaves no empty bag behind — the same bargain the inline new
+   * coffee makes.
+   *
+   * Omit `onNewBag` and the option is not offered at all, which is how the
+   * edit screen keeps working: editing an old brew is not the moment to be
+   * recording a purchase.
+   */
+  newBag?: { coffeeId: string; roastDate: string } | null
+  onNewBag?: (bag: { coffeeId: string; roastDate: string } | null) => void
 }) {
   const photos = usePhotoUrls((coffees ?? []).map((coffee) => coffee.photo_path))
 
-  /** Which coffee the chosen bag belongs to. */
+  /**
+   * Which coffee the chosen bag belongs to — or, while a bag is being opened,
+   * the coffee it is being opened for, since that bag has no id to match on
+   * yet.
+   */
   const selected = useMemo(
-    () => (coffees ?? []).find((coffee) => coffee.bags?.some((bag) => bag.id === bagId)) ?? null,
-    [coffees, bagId],
+    () =>
+      (coffees ?? []).find((coffee) =>
+        newBag ? coffee.id === newBag.coffeeId : coffee.bags?.some((bag) => bag.id === bagId),
+      ) ?? null,
+    [coffees, bagId, newBag],
   )
 
   if (coffees === null) return <div className="py-3 text-sm text-faint">Loading coffees…</div>
@@ -53,7 +74,13 @@ export function CoffeePicker({
           <div key={coffee.id}>
             <button
               type="button"
-              onClick={() => onSelect(isSelected ? null : (fresh?.id ?? null))}
+              onClick={() => {
+                // Backing out of a coffee takes the bag being opened for it
+                // with it, rather than leaving a roast date attached to
+                // nothing.
+                onNewBag?.(null)
+                onSelect(isSelected ? null : (fresh?.id ?? null))
+              }}
               disabled={!fresh}
               className={`press flex w-full items-center gap-3 rounded-sm border p-2.5 text-left transition-colors disabled:opacity-45 ${
                 isSelected
@@ -86,8 +113,9 @@ export function CoffeePicker({
               </span>
             </button>
 
-            {/* Only where there is a choice to make. */}
-            {isSelected && bags.length > 1 && (
+            {/* Where there is a choice to make, or a bag to open. One bag and
+                no way to add another is nothing to choose between. */}
+            {isSelected && (bags.length > 1 || onNewBag) && (
               <div className="mt-2 pl-2">
                 <Label>Which bag</Label>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -97,9 +125,12 @@ export function CoffeePicker({
                       <button
                         key={bag.id}
                         type="button"
-                        onClick={() => onSelect(bag.id)}
+                        onClick={() => {
+                          onNewBag?.(null)
+                          onSelect(bag.id)
+                        }}
                         className={`press rounded-full border px-3.5 py-1.5 text-[0.8125rem] transition-colors ${
-                          bag.id === bagId
+                          bag.id === bagId && !newBag
                             ? 'border-accent bg-accent-soft text-accent'
                             : 'border-hairline bg-surface text-muted'
                         }`}
@@ -107,7 +138,43 @@ export function CoffeePicker({
                         {bag.roast_date ? formatDate(bag.roast_date) : 'No date'}
                       </button>
                     ))}
+
+                  {onNewBag && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNewBag(
+                          newBag ? null : { coffeeId: coffee.id, roastDate: todayISODate() },
+                        )
+                      }
+                      className={`press flex items-center gap-1 rounded-full border px-3.5 py-1.5 text-[0.8125rem] transition-colors ${
+                        newBag
+                          ? 'border-accent bg-accent-soft text-accent'
+                          : 'border-hairline bg-surface text-muted'
+                      }`}
+                    >
+                      <IconPlus className="h-3.5 w-3.5" />
+                      New bag
+                    </button>
+                  )}
                 </div>
+
+                {/* The date is the only thing a bag carries, so opening one
+                    is a single field rather than a form. */}
+                <Collapse open={Boolean(newBag)} animateOnMount={false}>
+                  <div className="pt-2.5">
+                    <Field label="Roast date" hint="This brew will be logged against the new bag.">
+                      <TextInput
+                        type="date"
+                        value={newBag?.roastDate ?? ''}
+                        max={todayISODate()}
+                        onChange={(e) =>
+                          onNewBag?.({ coffeeId: coffee.id, roastDate: e.target.value })
+                        }
+                      />
+                    </Field>
+                  </div>
+                </Collapse>
               </div>
             )}
           </div>

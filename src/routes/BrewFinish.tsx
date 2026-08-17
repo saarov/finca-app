@@ -63,6 +63,9 @@ export function BrewFinish({
   const [bagId, setBagId] = useState<string | null>(null)
   const [newCoffee, setNewCoffee] = useState<CoffeeDraft | null>(null)
   const [newRoastDate, setNewRoastDate] = useState(todayISODate)
+  // A fresh bag of a coffee already on the list — a second purchase of the
+  // same beans, which until now could only be recorded from the Beans tab.
+  const [newBag, setNewBag] = useState<{ coffeeId: string; roastDate: string } | null>(null)
   const [notes, setNotes] = useState<string[]>([])
   const [freeNotes, setFreeNotes] = useState('')
   const [rating, setRating] = useState<number | null>(null)
@@ -92,6 +95,7 @@ export function BrewFinish({
     setTempC(setup.tempC)
     setGrind(setup.grind)
     setTimeOverride(null)
+    setNewBag(null)
     setError(null)
     lastGrindForMethod(setup.method).then(setLastGrind)
     listCoffees()
@@ -153,6 +157,7 @@ export function BrewFinish({
       setPhoto(null)
       setAdvice(null)
       setTimeOverride(null)
+      setNewBag(null)
       setNewCoffee(null)
       clear()
       onSaved()
@@ -163,6 +168,12 @@ export function BrewFinish({
       if (newCoffee) {
         const coffee = await persistCoffeeDraft(newCoffee)
         const bag = await createBag({ coffee_id: coffee.id, roast_date: newRoastDate || null })
+        finalBagId = bag.id
+      } else if (newBag) {
+        const bag = await createBag({
+          coffee_id: newBag.coffeeId,
+          roast_date: newBag.roastDate || null,
+        })
         finalBagId = bag.id
       }
 
@@ -182,11 +193,13 @@ export function BrewFinish({
       try {
         await enqueue({
           id: brewId,
-          brew: { ...row, bag_id: newCoffee ? newBagId : bagId },
+          brew: { ...row, bag_id: newCoffee || newBag ? newBagId : bagId },
           coffee: newCoffee ? { id: newCoffeeId, ...coffeeFields(newCoffee, null) } : undefined,
           bag: newCoffee
             ? { id: newBagId, coffee_id: newCoffeeId, roast_date: newRoastDate || null }
-            : undefined,
+            : newBag
+              ? { id: newBagId, coffee_id: newBag.coffeeId, roast_date: newBag.roastDate || null }
+              : undefined,
           // Compress now: the queue should hold what would have been sent,
           // not a 4MB original waiting to be processed on some later run.
           coffeePhoto: newCoffee?.photoFile ? await compressImage(newCoffee.photoFile) : undefined,
@@ -331,6 +344,7 @@ export function BrewFinish({
                 className="text-[0.8125rem] text-accent"
                 onClick={() => {
                   setNewCoffee(emptyCoffeeDraft())
+                  setNewBag(null)
                   setBagId(null)
                 }}
               >
@@ -356,7 +370,13 @@ export function BrewFinish({
               </Field>
             </div>
           ) : (
-            <CoffeePicker coffees={coffees} bagId={bagId} onSelect={setBagId} />
+            <CoffeePicker
+              coffees={coffees}
+              bagId={bagId}
+              onSelect={setBagId}
+              newBag={newBag}
+              onNewBag={setNewBag}
+            />
           )}
         </div>
 

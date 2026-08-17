@@ -750,8 +750,14 @@ function Recipe({
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label>Iced</Label>
+              {/* Two sentences, because the switch changes what every water
+                  figure on the screen means. Off it explains what will
+                  happen; on it says what just did, so the smaller number is
+                  read as the point rather than as a mistake. */}
               <p className="mt-1 text-[0.8125rem] leading-relaxed text-faint">
-                Ice waits in the vessel and comes out of the water you pour.
+                {iced
+                  ? 'Every water figure now counts only what goes over the grounds. The ice is the rest of the recipe.'
+                  : 'Ice waits in the vessel and comes out of the water you pour.'}
               </p>
             </div>
             <Switch checked={iced} label="Brew onto ice" onChange={(iced) => onPatch({ iced })} />
