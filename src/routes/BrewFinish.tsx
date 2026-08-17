@@ -13,6 +13,7 @@ import {
   Stepper,
   TextInput,
 } from '../components/ui'
+import { IconChevron, IconHistory } from '../components/Icons'
 import { RatingField } from '../components/RatingDial'
 import { PhotoInput } from '../components/PhotoInput'
 import { uploadBrewPhoto } from '../lib/storage'
@@ -415,17 +416,31 @@ function TimeFix({
 
   return (
     <div className="mt-2">
-      {/* The label does not change when the panel opens. A button that turns
+      {/* Built on the chip: a hairline pill on the surface is what everything
+          else pressable in the app looks like, and plain coloured text sitting
+          under a card reads as a caption on it rather than as a control.
+
+          The label does not change when the panel opens. A button that turns
           into "Done" the moment it is pressed leaves nothing on screen saying
-          what the field below it is for. */}
+          what the field below it is for; the chevron carries the open state
+          instead. */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`press-subtle mx-auto block rounded-full px-3 py-1.5 text-[0.8125rem] ${
-          corrected ? 'text-accent' : 'text-muted'
+        aria-expanded={open}
+        className={`press mx-auto flex items-center gap-2 rounded-full border py-1.5 pl-3 pr-2.5 text-[0.8125rem] font-medium transition-colors ${
+          corrected
+            ? 'border-accent bg-accent-soft text-accent'
+            : 'border-hairline bg-surface text-muted shadow-xs'
         }`}
       >
-        {corrected ? 'Time corrected — change it again' : 'Forgot to stop the timer?'}
+        <IconHistory className="h-4 w-4 shrink-0" />
+        {corrected ? 'Time corrected — change it' : 'Forgot to stop the timer?'}
+        <IconChevron
+          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ease-[var(--ease-out)] ${
+            open ? 'rotate-90' : ''
+          }`}
+        />
       </button>
 
       <Collapse open={open}>
