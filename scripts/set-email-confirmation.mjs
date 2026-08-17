@@ -80,7 +80,15 @@ if (!res.ok) {
 
 // Read it back from the public endpoint rather than trusting the 200: a field
 // name the API does not recognise is accepted and silently dropped.
-const after = await live()
+//
+// Polled, because /auth/v1/settings serves a cached value for a few seconds.
+// Reading it once immediately after a write reports the old setting and calls
+// a change that landed perfectly a failure.
+let after = await live()
+for (let i = 0; i < 10 && after !== arg; i++) {
+  await new Promise((r) => setTimeout(r, 3000))
+  after = await live()
+}
 console.log(
   after === arg
     ? `email confirmation is now ${after}`

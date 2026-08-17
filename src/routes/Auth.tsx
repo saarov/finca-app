@@ -14,7 +14,7 @@ type Mode = "signin" | "signup" | "magic";
  * it and get a 429 instead of a link. Everything behind this flag still
  * works; turn it back on once custom SMTP is wired up.
  */
-const OFFER_MAGIC_LINK = false;
+const OFFER_MAGIC_LINK = true;
 
 const COPY: Record<Mode, { action: string; alt: string; altMode: Mode }> = {
   signin: { action: "Sign in", alt: "Create an account", altMode: "signup" },
