@@ -35,15 +35,48 @@ follow. They are a copy, and the only thing keeping them in step is noticing.
 
 ## Who actually receives these
 
-Without custom SMTP, Supabase delivers auth mail **only to addresses in the
-project's organization**, at two messages an hour. That is the real
-restriction — not the templates, which Supabase decided to leave editable
-after initially planning to gate them.
+Supabase's built-in sender allows **two messages an hour across the whole
+project** — measured, not assumed: two signup attempts in a row returned 400
+for an undeliverable address and the third returned `429 email rate limit
+exceeded`. It is not a production sender, and Supabase says so.
 
-Finca is a personal app, so this costs nothing: Saar is the organization.
-Anyone else who should be able to sign up has to be invited to the Supabase
-organization first, or the mail is silently never sent.
+That cap is why confirmation was switched off on 2026-08-17 (`npm run
+auth:confirm off`) and why the magic-link button is hidden behind
+`OFFER_MAGIC_LINK` in `src/routes/Auth.tsx`. Both come back once the sender
+below is wired up.
 
-Opening it to strangers is what would need custom SMTP (**Project Settings →
-Authentication → SMTP**), and with it a domain — a `vercel.app` subdomain
-cannot carry the DNS records a sender needs to verify.
+## Sending domain
+
+Resend, on `fincacafe.casa`, free tier — 3,000 messages a month and 100 a day
+against an app that sends one per signup.
+
+The **apex** is the verified sending domain, so mail comes from
+`hello@fincacafe.casa` rather than a subdomain. The `send.` records below are
+not a sending subdomain and do not appear in the From line: Resend runs on
+Amazon SES, and SES needs its own MAIL FROM domain for bounce handling. The
+giveaway is the DKIM record — `resend._domainkey`, not
+`resend._domainkey.send`.
+
+DNS lives at Namecheap (Advanced DNS), alongside the Vercel A and CNAME
+records, which none of these touch. Host names are prefixes; Namecheap appends
+the domain itself.
+
+| Type | Host | Value | Priority |
+| --- | --- | --- | --- |
+| TXT | `resend._domainkey` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCpx+8rXGtlWHtZ2asT6YpNLaS6fbDIqfC4ua74E4yi4WqreHIIm48GgTUcYBCAFEIt2xJWGsuOZuh4F8Ddu+xb2dBsNRzqsCTa0TK1A9CoEYeAhwN1US/o2Ca60Cys3nnb+PxLhKk3shB4GrL/Wx8bECCxdK3qVFpwLZBTCBWyEwIDAQAB` | |
+| MX | `send` | `feedback-smtp.eu-west-1.amazonses.com` | 10 |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` | |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` | |
+
+Nothing here is secret; DKIM public keys are published in DNS by design.
+
+Two traps. Namecheap hides the MX option until *Mail Settings* is set to
+**Custom MX**. And the apex SPF record should be left alone — Resend handles
+SPF on the `send` subdomain, so an apex `include:_spf.resend.com` on top is
+redundant and eats into SPF's ten-lookup limit.
+
+Supabase then points at it under **Project Settings → Authentication → SMTP**:
+host `smtp.resend.com`, port 465, username `resend`, password a Resend API key.
+Supabase drops its sending limit to 30 an hour the moment custom SMTP is
+configured, which is a separate setting from the SMTP block itself
+(`rate_limit_email_sent`).
