@@ -50,14 +50,21 @@ check(await sheet.getByText('Ethiopia Guji').isVisible(), 'the picker lists coff
 // it — so start from a known other coffee rather than assuming.
 await sheet.getByText('Brazil Daterra').click()
 await page.waitForTimeout(300)
-check(!(await sheet.getByText('Which bag').isVisible()), 'one bag, so no choice is shown')
+// The row used to be hidden for a single bag. It is shown now because there
+// is something to do in it besides choose: open the next bag of these beans.
+check(await sheet.getByText('Which bag').isVisible(), 'one bag, and the row is still offered')
+const onlyChoice = await sheet.locator('text=Which bag').locator('..').locator('button').allInnerTexts()
+check(onlyChoice.length === 2 && onlyChoice[onlyChoice.length - 1].includes('New bag'),
+  `showing the one bag it has, and the way to open another (${onlyChoice.join(', ')})`)
 
 // Selecting a coffee bought twice should offer the choice.
 await sheet.getByText('Ethiopia Guji').click()
 await page.waitForTimeout(300)
 check(await sheet.getByText('Which bag').isVisible(), 'two bags, so it offers which')
-const chips = await sheet.locator('text=Which bag').locator('..').locator('button').count()
-check(chips === 2, `both roast dates offered (found ${chips})`)
+const chips = await sheet.locator('text=Which bag').locator('..').locator('button').allInnerTexts()
+const dates = chips.filter((t) => !t.includes('New bag'))
+check(dates.length === 2, `both roast dates offered (found ${dates.length})`)
+check(chips.length === 3, 'alongside the way to open a third')
 
 await sheet.getByText('Brazil Daterra').click()
 await page.waitForTimeout(300)

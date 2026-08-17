@@ -54,10 +54,21 @@ await page.getByRole('switch', { name: 'Brew onto ice' }).click()
 await page.waitForTimeout(700)
 check(!(await page.locator('text=Ice waits in the vessel').isVisible().catch(() => false)),
   'on, that sentence is gone')
-check(await page.locator('text=Every water figure now counts').isVisible(),
-  'and it points at the figures that just changed')
+check(await page.locator('text=/Check the water (bar|figures) again/').isVisible(),
+  'and a warning points at what just changed')
 await page.getByRole('switch', { name: 'Brew onto ice' }).click()
 await page.waitForTimeout(600)
+
+// Counted before the brew, because every run of this file opens another bag:
+// an absolute count would only ever have passed against a virgin account.
+await page.goto('http://localhost:5173/beans', { waitUntil: 'networkidle' })
+await page.waitForTimeout(900)
+await page.getByText('Brazil Daterra').click()
+await page.waitForURL(/\/beans\/[0-9a-f-]{8}/)
+await page.waitForTimeout(800)
+const bagsBefore = await page.locator('text=/off roast · \\d+ brew/').count()
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' })
+await page.waitForTimeout(500)
 
 console.log('\nopening a second bag while saving:')
 await page.getByRole('button', { name: 'Start' }).click()
@@ -95,8 +106,36 @@ await page.waitForURL(/\/beans\/[0-9a-f-]{8}/)
 await page.waitForTimeout(800)
 const detail = await page.locator('body').innerText()
 const bagRows = await page.locator('text=/off roast · \\d+ brew/').count()
-check(bagRows === 2, `the coffee now lists two bags (found ${bagRows})`)
+check(bagRows === bagsBefore + 1, `the coffee lists one more bag than before (${bagsBefore} -> ${bagRows})`)
 check(detail.includes('10 Aug') || detail.includes('Aug 10'), 'including the roast date just entered')
+
+// Put the fixture back. Without this the account gains a bag and a brew on
+// every run, and the flow check — which expects this coffee to have one bag —
+// starts failing for reasons that have nothing to do with the code.
+console.log('\nclearing up after itself:')
+await page.goto('http://localhost:5173/history', { waitUntil: 'networkidle' })
+await page.waitForTimeout(800)
+await page.getByRole('button', { name: 'Select' }).click()
+await page.waitForTimeout(400)
+await page.locator('button[aria-pressed]').first().click()
+await page.waitForTimeout(300)
+await page.getByRole('button', { name: /^Delete 1 brew$/ }).click()
+await page.waitForTimeout(300)
+await page.getByRole('button', { name: 'Delete', exact: true }).click()
+await page.waitForTimeout(1800)
+
+// A bag can only be removed once nothing points at it, which is why the brew
+// had to go first.
+await page.goto('http://localhost:5173/beans', { waitUntil: 'networkidle' })
+await page.waitForTimeout(900)
+await page.getByText('Brazil Daterra').click()
+await page.waitForURL(/\/beans\/[0-9a-f-]{8}/)
+await page.waitForTimeout(800)
+const stray = page.locator('div', { hasText: /^Aug 10, 2026/ }).last()
+await stray.getByRole('button', { name: 'Remove' }).click()
+await page.waitForTimeout(1800)
+const bagsAfter = await page.locator('text=/off roast · \\d+ brew/').count()
+check(bagsAfter === bagsBefore, `the fixture is back where it started (${bagsAfter} bags)`)
 
 await browser.close()
 console.log(failures === 0 ? '\nall good' : `\n${failures} failed`)
