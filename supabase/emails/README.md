@@ -54,10 +54,12 @@ project** — measured, not assumed: two signup attempts in a row returned 400
 for an undeliverable address and the third returned `429 email rate limit
 exceeded`. It is not a production sender, and Supabase says so.
 
-That cap is why confirmation was switched off on 2026-08-17 (`npm run
-auth:confirm off`) and why the magic-link button is hidden behind
-`OFFER_MAGIC_LINK` in `src/routes/Auth.tsx`. Both come back once the sender
-below is wired up.
+That cap is why confirmation was switched off for a day and the magic-link
+button was hidden behind `OFFER_MAGIC_LINK` in `src/routes/Auth.tsx`. Both
+came back the same evening, once the sender below was wired up. Nothing here
+runs through Supabase's own sender any more — it is recorded because the
+symptom (a 429 on the third signup in an hour) is unrecognisable if you do not
+already know the cause.
 
 ## Sending domain
 
