@@ -18,8 +18,8 @@ import { IconBeans, IconPlus } from '../components/Icons'
 import { createBag, deleteBag, deleteCoffee, getCoffee, listBrewsForCoffee } from '../lib/db'
 import { deleteBagPhoto, signedPhotoUrl } from '../lib/storage'
 import { useBrewSession } from '../lib/brewSession'
-import { formatDate, formatElapsed, formatOffRoast, formatRatio, round, todayISODate } from '../lib/format'
-import { methodLabel } from '../lib/methods'
+import { formatDate, formatOffRoast, formatRatio, round, todayISODate } from '../lib/format'
+import { formatBrewTime, methodLabel } from '../lib/methods'
 import { newestBag, type Bag, type BrewWithBag, type CoffeeWithBags } from '../lib/types'
 
 /**
@@ -276,7 +276,7 @@ export function CoffeeDetail() {
             </div>
             <div className="tnum mt-2 text-[0.9375rem] text-muted">
               {round(best.dose_g ?? 0, 1)} g · {formatRatio(best.dose_g ?? 0, best.yield_g ?? 0)} ·{' '}
-              {best.actual_time_s !== null ? formatElapsed(best.actual_time_s * 1000) : '—'}
+              {best.actual_time_s !== null ? formatBrewTime(best.actual_time_s, best.method) : '—'}
               {best.water_temp_c !== null && ` · ${round(best.water_temp_c, 0)} °C`}
               {best.grind_setting && ` · grind ${best.grind_setting}`}
             </div>

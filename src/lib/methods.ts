@@ -1,3 +1,5 @@
+import { formatClock, formatElapsed } from './format'
+
 /**
  * The brewing engine.
  *
@@ -206,6 +208,21 @@ export const METHOD_LIST: MethodDef[] = METHOD_IDS.map((id) => METHODS[id])
 
 export function isMethodId(value: string): value is MethodId {
   return (METHOD_IDS as readonly string[]).includes(value)
+}
+
+/**
+ * A brew's time as a record rather than as a reading.
+ *
+ * The tenth belongs on the timer, where it is the thing still moving, and on
+ * a shot, where a tenth of a second is a real difference between two
+ * espressos. On a saved pour-over it is noise: nobody chases 3:20.4, and a
+ * trailing .0 down a column of history is a decimal point pretending to be
+ * precision. Clock methods therefore round to the second, and the second
+ * hand keeps its decimal in the timer face where it earns it.
+ */
+export function formatBrewTime(seconds: number, method: string): string {
+  const def = isMethodId(method) ? METHODS[method] : null
+  return def?.timeFormat === 'clock' ? formatClock(seconds) : formatElapsed(seconds * 1000)
 }
 
 export function methodLabel(id: string): string {
