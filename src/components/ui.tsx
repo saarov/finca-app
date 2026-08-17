@@ -499,6 +499,7 @@ export function Collapse({
   open,
   durationMs = 340,
   animateOnMount = true,
+  revealOnOpen = false,
   children,
 }: {
   open: boolean
@@ -511,14 +512,28 @@ export function Collapse({
    * they come back to the screen rather than unfolding at them every visit.
    */
   animateOnMount?: boolean
+  /**
+   * Scroll whatever it opened into view, if opening it pushed the bottom of
+   * it past the fold. Only ever scrolls down, and only by the shortage, so a
+   * panel that already fits is left exactly where it is.
+   */
+  revealOnOpen?: boolean
   children: ReactNode
 }) {
   const [mounted, setMounted] = useState(open)
   // Separate from `open` so there is always a closed frame to transition out
   // of, including the very first one.
   const [expanded, setExpanded] = useState(open && !animateOnMount)
+  const box = useRef<HTMLDivElement>(null)
+  // A panel that was already open when the screen mounted was not opened by
+  // anybody, and moving the page under someone who has just arrived is worse
+  // than leaving them to scroll.
+  const firstRun = useRef(true)
 
   useEffect(() => {
+    const opened = firstRun.current
+    firstRun.current = false
+
     if (open) {
       setMounted(true)
       // Two frames: one for the browser to take the closed state as the
@@ -528,20 +543,29 @@ export function Collapse({
       const first = requestAnimationFrame(() => {
         second = requestAnimationFrame(() => setExpanded(true))
       })
+      // Waited out rather than run alongside: while the panel is still
+      // growing its final position keeps moving, and a smooth scroll aimed at
+      // a moving target lands short of it.
+      const settle =
+        revealOnOpen && !opened
+          ? window.setTimeout(() => revealBelowFold(box.current), durationMs)
+          : 0
       return () => {
         cancelAnimationFrame(first)
         cancelAnimationFrame(second)
+        window.clearTimeout(settle)
       }
     }
     setExpanded(false)
     const timer = window.setTimeout(() => setMounted(false), durationMs)
     return () => window.clearTimeout(timer)
-  }, [open, durationMs])
+  }, [open, durationMs, revealOnOpen])
 
   if (!mounted) return null
 
   return (
     <div
+      ref={box}
       style={{ transitionDuration: `${durationMs}ms` }}
       // Symmetric rather than ease-out. An out curve spends more than half its
       // distance in the first fifth of its time, which for something leaving
@@ -555,6 +579,34 @@ export function Collapse({
       <div className="overflow-hidden">{children}</div>
     </div>
   )
+}
+
+/**
+ * Scroll down by however much of an element is hanging below the fold.
+ *
+ * Not `scrollIntoView`: that measures against the window, and the window here
+ * has a tab bar fixed across the bottom of it, so an element it considers
+ * perfectly in view can be sitting underneath the navigation. The bar's own
+ * height is read off the page rather than hard-coded, because it carries the
+ * device's safe area with it.
+ *
+ * Only ever downwards, and only by the shortage. Something already visible is
+ * left alone, and something taller than the screen is brought up to the top
+ * rather than scrolled past.
+ */
+function revealBelowFold(el: HTMLElement | null) {
+  if (!el) return
+  const nav = document.querySelector('nav')
+  const floor = window.innerHeight - (nav?.getBoundingClientRect().height ?? 0)
+  const rect = el.getBoundingClientRect()
+  // A margin so the last row does not sit flush against the bar.
+  const short = Math.min(rect.bottom + 12 - floor, rect.top - 12)
+  if (short <= 0) return
+
+  const reduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollBy({ top: short, behavior: reduced ? 'auto' : 'smooth' })
 }
 
 /**

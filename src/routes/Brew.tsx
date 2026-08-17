@@ -772,7 +772,9 @@ function Recipe({
             <Switch checked={iced} label="Brew onto ice" onChange={(iced) => onPatch({ iced })} />
           </div>
 
-          <Collapse open={iced} animateOnMount={false}>
+          {/* The ice section is the last thing on the screen, so opening it
+              lands below the fold every time. */}
+          <Collapse open={iced} animateOnMount={false} revealOnOpen>
             <div className="mt-4">
               {/* A warning rather than a footnote, and in the colour of the
                   thing it is warning about. Switching ice on silently

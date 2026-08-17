@@ -121,6 +121,7 @@ export function Settings() {
           Finca
           <FincaMark className="h-[0.83em] shrink-0 translate-y-[0.04em]" />
         </p>
+        <p className="mt-1 text-[0.875rem] text-muted">Finca — Spanish for coffee farm.</p>
         <p className="mt-1 text-[0.875rem] text-muted">
           Made by Saar Ovadia ·{' '}
           <a
