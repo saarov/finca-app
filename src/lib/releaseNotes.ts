@@ -28,6 +28,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.3',
+    date: '2026-08-20',
+    notes: [
+      'Finca works without a connection. Your shelf, your log, and any brew you open are the last ones this phone saw — photos and all — so a kitchen with no signal, or a train underground, is no longer an empty screen. Brewing and timing never needed one.',
+      'A line above the tab bar says when you are offline, and takes itself away when you are back. Brews logged in the meantime are kept on the phone and sent on their own, as they always were.',
+    ],
+  },
+  {
     version: 'v1.2',
     date: '2026-08-20',
     notes: [
