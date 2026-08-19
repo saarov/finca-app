@@ -2,8 +2,37 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+
+/**
+ * The version shown in Settings comes from package.json, so `npm run release`
+ * is the only place it is ever typed.
+ *
+ * The commit is stamped alongside it because this is a PWA: a phone can be
+ * running a service worker built weeks ago, and "v1.0" alone would not say
+ * so. Vercel hands the sha over as an env var; locally git knows it. Neither
+ * is required — a checkout without git history still builds.
+ */
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+
+function commit(): string {
+  const fromCI = process.env.VERCEL_GIT_COMMIT_SHA
+  if (fromCI) return fromCI.slice(0, 7)
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
+  } catch {
+    return 'dev'
+  }
+}
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_BUILD__: JSON.stringify(commit()),
+  },
   plugins: [
     react(),
     tailwindcss(),

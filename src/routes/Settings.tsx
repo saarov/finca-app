@@ -5,6 +5,7 @@ import { FincaMark } from '../components/FincaMark'
 import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { deleteAccount, getProfile, saveProfile } from '../lib/db'
+import { formatVersion } from '../lib/format'
 import {
   START_DELAY_OPTIONS,
   useStartDelay,
@@ -207,6 +208,13 @@ export function Settings() {
           >
             @saar.ov
           </a>
+        </p>
+
+        {/* The build sits next to the version because this is a PWA: a phone
+            can still be running a service worker from an older deploy, and a
+            bug report needs to say which one. */}
+        <p className="tnum mt-3 text-[0.8125rem] text-faint">
+          {formatVersion(__APP_VERSION__)} · build {__APP_BUILD__}
         </p>
 
         <p className="mt-4 text-[0.8125rem] leading-relaxed text-faint">

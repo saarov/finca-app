@@ -170,3 +170,14 @@ export function round(value: number, decimals = 1): number {
   const f = 10 ** decimals
   return Math.round(value * f) / f
 }
+
+/**
+ * `1.0.0` -> `v1.0`, `1.1.2` -> `v1.1.2`.
+ *
+ * Releases are named the way they are talked about — v1, v1.1 — so a zero
+ * patch is noise and is dropped. A real patch release still shows all three.
+ */
+export function formatVersion(version: string): string {
+  const [major, minor, patch] = version.split('.')
+  return patch && patch !== '0' ? `v${major}.${minor}.${patch}` : `v${major}.${minor}`
+}
