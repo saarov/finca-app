@@ -28,6 +28,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.1',
+    date: '2026-08-19',
+    notes: [
+      'Repeating an iced brew now brings back the recipe you actually set. "Brew this again" was leaving the ice out of the ratio, so a 1:16 at 30% ice came back as 1:11.2 — and repeating that again shrank it further. Your saved brews were always recorded correctly; only the repeat was wrong.',
+      'This page. Settings links to what changed in each release, and marks the one you are running.',
+    ],
+  },
+  {
     version: 'v1.0',
     date: '2026-08-19',
     notes: [
