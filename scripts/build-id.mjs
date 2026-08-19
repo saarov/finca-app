@@ -17,11 +17,27 @@ import { execSync } from 'node:child_process'
 const git = (args) =>
   execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
 
+/**
+ * Untrimmed, for `status --porcelain`. Its first column is a space for a file
+ * that is modified but not staged, and trimming eats it — taking the leading
+ * character of the path with it, so ".claude/x" arrives as "claude/x".
+ */
+const gitRaw = (args) =>
+  execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString()
+
 let id
 try {
   const sha = git('rev-parse --short HEAD')
-  // Ignore untracked files: they are not in the commit and not in the build.
-  id = sha + (git('status --porcelain --untracked-files=no') ? '+' : '')
+  // Only changes that could reach the build count. Untracked files are in
+  // neither the commit nor the bundle, and .claude/ is local agent settings —
+  // the same rule scripts/release.mjs applies when deciding whether a tree is
+  // clean enough to tag. The two have to agree, or one calls a tree dirty
+  // while the other happily names it.
+  const changed = gitRaw('status --porcelain --untracked-files=no')
+    .split('\n')
+    .filter(Boolean)
+    .filter((line) => !line.slice(3).startsWith('.claude/'))
+  id = sha + (changed.length ? '+' : '')
 } catch {
   id = 'dev'
 }
