@@ -28,6 +28,15 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.2',
+    date: '2026-08-20',
+    notes: [
+      'The app keeps itself up to date. It looks for a new version every time you come back to it and takes one up within a second or two — never while a brew is timing. Until now an update could sit unnoticed for days unless you force quit twice.',
+      'Bag photos come off the phone instead of being fetched again. They were being downloaded afresh on every launch, which is why the Beans tab sometimes took a second or two to fill in and sometimes filled in at once.',
+      'A photo left on screen for hours no longer turns into a broken picture. It fetches itself again without being asked.',
+    ],
+  },
+  {
     version: 'v1.1',
     date: '2026-08-19',
     notes: [
