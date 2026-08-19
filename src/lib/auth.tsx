@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase, isConfigured } from './supabase'
+import { forgetAll, setCacheOwner } from './readCache'
+import { forgetPhotoUrls } from './storage'
 
 interface AuthValue {
   session: Session | null
@@ -52,12 +54,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return
+      // Before the session reaches state, because the routes mount with it and
+      // their reads run before this provider's own effects do. A read that
+      // arrived first would find no owner and quietly skip the cache.
+      setCacheOwner(data.session?.user?.id ?? null)
       setSession(data.session)
       setLoading(false)
     })
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
+      setCacheOwner(next?.user?.id ?? null)
       setSession(next)
       setLoading(false)
     })
@@ -130,6 +137,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       async signOut() {
         await supabase.auth.signOut()
+        // The kept reads and the signed photo URLs both belong to whoever is
+        // leaving, and the next person to sign in on this phone is not them.
+        setCacheOwner(null)
+        await forgetAll()
+        forgetPhotoUrls()
         setSession(null)
         setRecovering(false)
       },

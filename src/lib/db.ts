@@ -1,4 +1,6 @@
 import { supabase } from './supabase'
+import { looksOffline, reportReachable, reportUnreachable } from './connection'
+import { recall, remember } from './readCache'
 import type {
   Bag,
   BagInput,
@@ -28,25 +30,104 @@ function unwrap<T>(result: { data: T | null; error: { message: string } | null }
   return result.data
 }
 
+/**
+ * A read that survives losing the connection.
+ *
+ * The network always wins: what it answers is what is shown, and what gets
+ * kept for next time. Only a failure that looks like the connection falls
+ * back to the last kept answer — a row the server refuses, or one that was
+ * genuinely deleted, still reads as refused rather than coming back from the
+ * cache a day later.
+ *
+ * `lastGrindForMethod` is deliberately not wrapped: it answers null rather
+ * than throwing when something goes wrong, so a failed read is
+ * indistinguishable from no suggestion and would be kept as one.
+ */
+const TIMED_OUT = Symbol('timed out')
+
+/** Long enough for a bad connection to still win, short enough to not be a wait. */
+const PATIENCE_MS = 5000
+
+async function cached<T>(key: string, read: () => Promise<T>): Promise<T> {
+  // The browser is worth trusting when it says no. `navigator.onLine` is
+  // optimistic in the other direction, but a false is a false, and a fetch
+  // that cannot leave the phone still takes about seven seconds to admit it —
+  // seven seconds of skeleton for an answer already on the device.
+  if (!navigator.onLine) {
+    const kept = await recall(key)
+    if (kept) {
+      reportUnreachable()
+      return kept.value as T
+    }
+  }
+
+  const attempt = read()
+
+  // Kept even if nobody is waiting for it any more. A read that lands after
+  // the kept answer was shown is still the best thing to show next time.
+  void attempt
+    .then((fresh) => {
+      reportReachable()
+      void remember(key, fresh)
+    })
+    .catch(() => {})
+
+  try {
+    return await Promise.race([
+      attempt,
+      new Promise<never>((_, reject) => setTimeout(() => reject(TIMED_OUT), PATIENCE_MS)),
+    ])
+  } catch (error) {
+    // A refusal from the server is an answer, and answers are not replaced by
+    // yesterday's. Only silence is.
+    if (error !== TIMED_OUT && !looksOffline(error)) throw error
+    if (error !== TIMED_OUT) reportUnreachable()
+
+    const kept = await recall(key)
+    // Nothing kept, so there is nothing better to do than wait it out.
+    if (!kept) return attempt
+    return kept.value as T
+  }
+}
+
+/**
+ * Every row a list read returned, kept under the key its own detail page will
+ * ask for.
+ *
+ * The list and the detail select the same columns, so a row from one is
+ * exactly what the other would have fetched. Seeding them is what makes
+ * opening a brew on the underground work without having opened that brew
+ * before — the alternative is a list of things none of which can be tapped.
+ */
+function seedDetails(prefix: 'brew' | 'coffee', rows: { id: string }[]): void {
+  for (const row of rows) void remember(`${prefix}:${row.id}`, row)
+}
+
 // --- coffees ---------------------------------------------------------------
 
 export async function listCoffees(): Promise<CoffeeWithBags[]> {
-  return unwrap(
-    await supabase
-      .from('coffees')
-      .select('*, bags(id, user_id, coffee_id, roast_date, created_at, updated_at)')
-      .order('created_at', { ascending: false }),
-  ) as unknown as CoffeeWithBags[]
+  return cached('coffees', async () => {
+    const rows = unwrap(
+      await supabase
+        .from('coffees')
+        .select('*, bags(id, user_id, coffee_id, roast_date, created_at, updated_at)')
+        .order('created_at', { ascending: false }),
+    ) as unknown as CoffeeWithBags[]
+    seedDetails('coffee', rows)
+    return rows
+  })
 }
 
 export async function getCoffee(id: string): Promise<CoffeeWithBags> {
-  return unwrap(
-    await supabase
-      .from('coffees')
-      .select('*, bags(id, user_id, coffee_id, roast_date, created_at, updated_at)')
-      .eq('id', id)
-      .single(),
-  ) as unknown as CoffeeWithBags
+  return cached(`coffee:${id}`, async () =>
+    unwrap(
+      await supabase
+        .from('coffees')
+        .select('*, bags(id, user_id, coffee_id, roast_date, created_at, updated_at)')
+        .eq('id', id)
+        .single(),
+    ) as unknown as CoffeeWithBags,
+  )
 }
 
 export async function createCoffee(input: CoffeeInput & { id?: string }): Promise<Coffee> {
@@ -101,34 +182,44 @@ export async function deleteBag(id: string): Promise<void> {
 // --- brews -----------------------------------------------------------------
 
 export async function listBrews(limit = 200): Promise<BrewWithBag[]> {
-  return unwrap(
-    await supabase
-      .from('brews')
-      .select(BREW_WITH_BAG)
-      .order('brewed_at', { ascending: false })
-      .limit(limit),
-  ) as unknown as BrewWithBag[]
+  return cached(`brews:${limit}`, async () => {
+    const rows = unwrap(
+      await supabase
+        .from('brews')
+        .select(BREW_WITH_BAG)
+        .order('brewed_at', { ascending: false })
+        .limit(limit),
+    ) as unknown as BrewWithBag[]
+    seedDetails('brew', rows)
+    return rows
+  })
 }
 
 /** Every brew of a coffee, across all the bags of it that have been bought. */
 export async function listBrewsForCoffee(coffeeId: string): Promise<BrewWithBag[]> {
-  const bagIds = unwrap(await supabase.from('bags').select('id').eq('coffee_id', coffeeId)).map(
-    (row: { id: string }) => row.id,
-  )
-  if (bagIds.length === 0) return []
-  return unwrap(
-    await supabase
-      .from('brews')
-      .select(BREW_WITH_BAG)
-      .in('bag_id', bagIds)
-      .order('brewed_at', { ascending: false }),
-  ) as unknown as BrewWithBag[]
+  return cached(`brews:coffee:${coffeeId}`, async () => {
+    const bagIds = unwrap(await supabase.from('bags').select('id').eq('coffee_id', coffeeId)).map(
+      (row: { id: string }) => row.id,
+    )
+    if (bagIds.length === 0) return []
+    const rows = unwrap(
+      await supabase
+        .from('brews')
+        .select(BREW_WITH_BAG)
+        .in('bag_id', bagIds)
+        .order('brewed_at', { ascending: false }),
+    ) as unknown as BrewWithBag[]
+    seedDetails('brew', rows)
+    return rows
+  })
 }
 
 export async function getBrew(id: string): Promise<BrewWithBag> {
-  return unwrap(
-    await supabase.from('brews').select(BREW_WITH_BAG).eq('id', id).single(),
-  ) as unknown as BrewWithBag
+  return cached(`brew:${id}`, async () =>
+    unwrap(
+      await supabase.from('brews').select(BREW_WITH_BAG).eq('id', id).single(),
+    ) as unknown as BrewWithBag,
+  )
 }
 
 export async function createBrew(input: BrewInput & { id?: string }): Promise<Brew> {
@@ -194,14 +285,16 @@ export async function deleteBrews(ids: string[]): Promise<void> {
 
 /** Rows are created lazily: a user who never opens Settings has no profile. */
 export async function getProfile(): Promise<Profile | null> {
-  const user_id = await requireUserId()
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('user_id', user_id)
-    .maybeSingle()
-  if (error) throw new Error(error.message)
-  return data
+  return cached('profile', async () => {
+    const user_id = await requireUserId()
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('user_id', user_id)
+      .maybeSingle()
+    if (error) throw new Error(error.message)
+    return data
+  })
 }
 
 export async function saveProfile(
@@ -284,50 +377,53 @@ export interface BrewFacts {
  * personal log reaches, the round trip costs more than the arithmetic.
  */
 export async function brewFacts(): Promise<BrewFacts> {
-  const { data, error } = await supabase
-    .from('brews')
-    .select('dose_g, actual_time_s, brewed_at, bag:bags(coffee:coffees(name))')
-    .order('brewed_at', { ascending: true })
-  if (error) throw new Error(error.message)
+  return cached('facts', async () => {
 
-  const rows = data ?? []
-  const facts: BrewFacts = {
-    count: rows.length,
-    doseG: 0,
-    seconds: 0,
-    firstAt: rows[0]?.brewed_at ?? null,
-    streak: 0,
-    favourite: null,
-  }
+    const { data, error } = await supabase
+      .from('brews')
+      .select('dose_g, actual_time_s, brewed_at, bag:bags(coffee:coffees(name))')
+      .order('brewed_at', { ascending: true })
+    if (error) throw new Error(error.message)
 
-  // Local days, not UTC: a brew at eleven at night belongs to the evening it
-  // was made, not to tomorrow morning somewhere else.
-  const days = new Set<string>()
-  // How often each coffee has been made. A rating says what one cup was like;
-  // the count says which beans somebody actually reaches for, which is the
-  // more telling of the two and the harder one to notice about yourself.
-  const timesBrewed = new Map<string, number>()
+    const rows = data ?? []
+    const facts: BrewFacts = {
+      count: rows.length,
+      doseG: 0,
+      seconds: 0,
+      firstAt: rows[0]?.brewed_at ?? null,
+      streak: 0,
+      favourite: null,
+    }
 
-  for (const row of rows as unknown as {
-    dose_g: number | null
-    actual_time_s: number | null
-    brewed_at: string
-    bag: { coffee: { name: string } | null } | null
-  }[]) {
-    facts.doseG += row.dose_g ?? 0
-    facts.seconds += row.actual_time_s ?? 0
-    days.add(new Date(row.brewed_at).toLocaleDateString('en-CA'))
+    // Local days, not UTC: a brew at eleven at night belongs to the evening it
+    // was made, not to tomorrow morning somewhere else.
+    const days = new Set<string>()
+    // How often each coffee has been made. A rating says what one cup was like;
+    // the count says which beans somebody actually reaches for, which is the
+    // more telling of the two and the harder one to notice about yourself.
+    const timesBrewed = new Map<string, number>()
 
-    const name = row.bag?.coffee?.name
-    if (name) timesBrewed.set(name, (timesBrewed.get(name) ?? 0) + 1)
-  }
+    for (const row of rows as unknown as {
+      dose_g: number | null
+      actual_time_s: number | null
+      brewed_at: string
+      bag: { coffee: { name: string } | null } | null
+    }[]) {
+      facts.doseG += row.dose_g ?? 0
+      facts.seconds += row.actual_time_s ?? 0
+      days.add(new Date(row.brewed_at).toLocaleDateString('en-CA'))
 
-  for (const [name, count] of timesBrewed) {
-    if (count > (facts.favourite?.count ?? 0)) facts.favourite = { name, count }
-  }
+      const name = row.bag?.coffee?.name
+      if (name) timesBrewed.set(name, (timesBrewed.get(name) ?? 0) + 1)
+    }
 
-  facts.streak = longestRun([...days].sort())
-  return facts
+    for (const [name, count] of timesBrewed) {
+      if (count > (facts.favourite?.count ?? 0)) facts.favourite = { name, count }
+    }
+
+    facts.streak = longestRun([...days].sort())
+    return facts
+  })
 }
 
 /** Longest run of consecutive dates in a sorted list of `YYYY-MM-DD`. */

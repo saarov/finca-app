@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from './lib/auth'
 import { BrewSessionProvider } from './lib/brewSession'
 import { isConfigured } from './lib/supabase'
 import { BottomNav } from './components/BottomNav'
-import { PendingBanner } from './components/PendingBanner'
+import { StatusBanner } from './components/StatusBanner'
 import { Toaster } from './components/Toaster'
 import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
@@ -83,7 +83,7 @@ function Gate() {
   return (
     <BrewSessionProvider>
       {/* Keyed on the path so each screen plays its entrance. The chrome —
-          tab bar, toaster and pending banner — sits outside and stays put, so
+          tab bar, toaster and status banner — sits outside and stays put, so
           what moves is the content and only the content. */}
       <div key={pathname} className="route-in">
         <Routes>
@@ -102,7 +102,7 @@ function Gate() {
         </Routes>
       </div>
       <Toaster />
-      <PendingBanner />
+      <StatusBanner />
       <BottomNav />
     </BrewSessionProvider>
   )

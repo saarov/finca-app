@@ -131,6 +131,16 @@ export function uploadBrewPhotoBlob(blob: Blob): Promise<string> {
   return uploadBlob(blob, 'brews/')
 }
 
+/** On the way out: a signed URL is a bearer token and outlives the session. */
+export function forgetPhotoUrls(): void {
+  urlCache.clear()
+  try {
+    localStorage.removeItem(CACHE_KEY)
+  } catch {
+    // Nothing to be done, and nothing that should stop a sign-out.
+  }
+}
+
 export async function deleteBagPhoto(path: string | null | undefined): Promise<void> {
   if (!path) return
   urlCache.delete(path)
