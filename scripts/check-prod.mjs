@@ -19,6 +19,20 @@ const page = await browser.newPage({ ...devices['iPhone 15 Pro'] })
 page.on('console', (m) => m.type() === 'error' && console.log('  console: ' + m.text()))
 page.on('requestfailed', (r) => console.log('  request failed: ' + r.url().slice(0, 90)))
 
+// The install hint is a sheet that slides up 700ms after the sign-in screen
+// mounts, and it covers the form. A run that reached the password field just
+// as it arrived had the click on Sign in swallowed by the sheet, and failed
+// for a reason that had nothing to do with the deployment. Marked as seen it
+// stays away — which is what a returning visitor looks like in any case.
+// The key is InstallHint.tsx's SEEN_KEY.
+await page.addInitScript(() => {
+  try {
+    localStorage.setItem('finca:installHintSeen', '1')
+  } catch {
+    /* Private mode. The sheet will show, and the run is a coin toss again. */
+  }
+})
+
 await page.goto(BASE, { waitUntil: 'networkidle' })
 check(!(await page.getByText(/not configured|setup/i).count()), 'no setup screen, so env vars baked in')
 
