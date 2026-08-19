@@ -39,7 +39,16 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      /*
+       * A new worker installs and then waits. src/lib/appUpdate.ts decides
+       * when it takes over, which is the only way to keep a reload out of the
+       * middle of a brew — `autoUpdate` claims the page the moment it
+       * installs, swapping the precache under whatever is running.
+       */
+      registerType: 'prompt',
+      // Registration moves there too: the snippet the plugin injects registers
+      // the worker on load and then never asks it anything again.
+      injectRegister: null,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Finca',

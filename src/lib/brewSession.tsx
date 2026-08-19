@@ -107,6 +107,19 @@ function load(): Persisted | null {
   }
 }
 
+/**
+ * Whether a brew is underway right now, readable without the React tree.
+ *
+ * The update check needs this before it reloads the app, and it runs outside
+ * the provider — so the answer comes from the same persisted session the
+ * provider restores from, stale sessions and all. A timer that was never
+ * started, or one left running past the restore window, is not a brew anybody
+ * is standing over.
+ */
+export function brewInProgress(): boolean {
+  return (load()?.timer?.status ?? 'idle') !== 'idle'
+}
+
 interface BrewSessionValue {
   setup: BrewSetup
   timer: Timer
