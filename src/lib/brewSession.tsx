@@ -4,6 +4,7 @@ import {
   DEFAULT_METHOD,
   METHODS,
   isMethodId,
+  recipeWaterG,
   type MethodId,
   type Stage,
 } from './methods'
@@ -161,10 +162,15 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
       // A saved brew only carries stages if it was run with them, so their
       // presence is what says whether to come back in the advanced mode.
       const hadStages = Boolean(brew.stages?.length)
+      // The ratio has to come back the way it was set, not the way it was
+      // poured. `yield_g` is what went over the grounds, so on an iced brew it
+      // is short by whatever was waiting in the carafe as ice — repeating a
+      // 1:16 at 30% ice would otherwise set up 1:11.2, a ratio nobody chose.
+      const water = recipeWaterG(brew)
       setSetup({
         method,
         doseG,
-        ratio: brew.yield_g && doseG ? brew.yield_g / doseG : base.ratio,
+        ratio: water && doseG ? water / doseG : base.ratio,
         targetS: brew.target_time_s ?? base.targetS,
         useTarget: brew.target_time_s !== null,
         tempC: brew.water_temp_c,
