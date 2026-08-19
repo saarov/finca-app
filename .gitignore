@@ -22,3 +22,6 @@ betapics/
 
 # Bag photos used only to stage the demo account for promo shots.
 coffeebags/
+
+# Promo material: reads the app, never ships with it.
+promo/
