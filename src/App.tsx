@@ -101,8 +101,14 @@ function Gate() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
-      <Toaster />
-      <StatusBanner />
+      {/* One stack, clear of the tab bar. The tab bar is 69px tall and this
+          sat 64px up, so it was being clipped by five of them; 5rem leaves a
+          gap instead. Both children are centred and neither is positioned
+          itself, so a toast can never land on top of the banner. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-40 flex flex-col items-center gap-2 px-6">
+        <Toaster />
+        <StatusBanner />
+      </div>
       <BottomNav />
     </BrewSessionProvider>
   )

@@ -3,8 +3,9 @@ import { useToast } from '../lib/toast'
 /**
  * The confirmation itself: a tick that draws itself, then the word.
  *
- * Sits above the tab bar rather than over the content, and never takes
- * pointer events — it reports, it does not ask.
+ * Never takes pointer events — it reports, it does not ask. Where it sits is
+ * App's business: it shares a stack with the status banner so that a "saved"
+ * and an "offline" cannot land on the same few pixels.
  */
 export function Toaster() {
   const toast = useToast()
@@ -15,7 +16,7 @@ export function Toaster() {
       key={toast.shownAt}
       role="status"
       aria-live="polite"
-      className="toast-in pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] z-40 flex justify-center px-6"
+      className="toast-in pointer-events-none"
     >
       {/* The pill inverts with the theme, so the tick cannot use --good: that
           token tracks the page, and here it would land dark-on-dark. A single

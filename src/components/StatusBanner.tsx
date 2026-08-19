@@ -3,15 +3,16 @@ import { usePendingSync } from '../lib/sync'
 import { Spinner } from './ui'
 
 /**
- * One line above the tab bar for anything the app needs to say about itself.
+ * A pill above the tab bar for anything the app needs to say about itself.
  *
- * Offline and "brews waiting" are true together far more often than not — the
- * second is usually caused by the first — and two bars stacked over a phone's
- * tab bar is more chrome than either deserves. So they share a slot, and
- * being offline wins, because it explains the other one.
+ * Shaped like the toast on purpose: the same dark lozenge, so a message that
+ * stays reads as the same kind of thing as one that goes. It earns that shape
+ * by being short — a paragraph floating over the shelf is a dialog nobody
+ * agreed to, and it covered the photographs it was talking about.
  *
- * It reports, it does not block. Nothing here is an error: everything the app
- * can still do without a connection, it still does.
+ * Offline and "brews waiting" are true together far more often than not, and
+ * the first explains the second, so one line carries both and being offline
+ * is the half that gets said.
  */
 export function StatusBanner() {
   const online = useOnline()
@@ -20,37 +21,36 @@ export function StatusBanner() {
   if (online && pending === 0) return null
 
   const brews = `${pending} brew${pending === 1 ? '' : 's'}`
+  const message = online
+    ? `${brews} still to send`
+    : pending > 0
+      ? `Offline — ${brews} saved here`
+      : 'Offline — you can still brew'
 
   return (
-    <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4rem)] z-20 px-5">
-      <div
-        className={`mx-auto flex max-w-[680px] items-center gap-3 rounded-sm border px-3 py-2 ${
-          online ? 'border-accent/35 bg-accent-soft' : 'border-hairline bg-raised'
-        }`}
-      >
-        <span className={`flex-1 text-[0.8125rem] ${online ? 'text-accent' : 'text-muted'}`}>
-          {online
-            ? `${brews} saved on this device, not sent yet.`
-            : pending > 0
-              ? `Offline. ${brews} saved here, going out when you are back.`
-              : 'Offline. Your shelf and your log are the last ones this phone saw, and brews you make now are kept until you are back.'}
-        </span>
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-auto flex max-w-full items-center gap-2.5 rounded-full bg-ink py-2.5 pl-4 pr-4 shadow-lg"
+    >
+      {/* Amber, not red: waiting is not failing, and nothing here is lost. */}
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-overrun" aria-hidden="true" />
+      <span className="truncate text-[0.875rem] font-medium text-ground">{message}</span>
 
-        {/* Retry only where there is something to retry. Offline, the queue
-            goes out on its own the moment the connection returns. */}
-        {online &&
-          (syncing ? (
-            <Spinner className="border-accent/30 border-t-accent" />
-          ) : (
-            <button
-              type="button"
-              onClick={() => void sync()}
-              className="text-[0.8125rem] text-accent underline underline-offset-2"
-            >
-              Retry
-            </button>
-          ))}
-      </div>
+      {/* Retry only where there is something to retry. Offline, the queue goes
+          out on its own the moment the connection comes back. */}
+      {online &&
+        (syncing ? (
+          <Spinner className="border-ground/25 border-t-ground" />
+        ) : (
+          <button
+            type="button"
+            onClick={() => void sync()}
+            className="press -mr-1.5 shrink-0 rounded-full px-2 text-[0.875rem] font-medium text-ground/70 underline underline-offset-2"
+          >
+            Retry
+          </button>
+        ))}
     </div>
   )
 }
