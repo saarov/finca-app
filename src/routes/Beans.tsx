@@ -119,6 +119,7 @@ export function Beans() {
               coffee={coffee}
               index={staggering ? index : null}
               url={urls.get(coffee.photo_path ?? '') ?? null}
+              path={coffee.photo_path}
             />
           ))}
         </div>
@@ -130,10 +131,12 @@ export function Beans() {
 function CoffeeCard({
   coffee,
   url,
+  path,
   index,
 }: {
   coffee: CoffeeWithBags
   url: string | null
+  path: string | null
   /** Position in the cascade, or null once the grid has already introduced itself. */
   index: number | null
 }) {
@@ -150,7 +153,7 @@ function CoffeeCard({
     >
       <div className="aspect-[4/5] w-full overflow-hidden rounded-lg bg-raised shadow-sm">
         {url ? (
-          <Photo src={url} className="h-full w-full object-cover" />
+          <Photo src={url} path={path} className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-faint">
             <IconBeans className="h-9 w-9" />

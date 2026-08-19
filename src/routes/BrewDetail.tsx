@@ -217,7 +217,7 @@ export function BrewDetail() {
         <section className="mt-8">
           <SectionHeading>Photo</SectionHeading>
           <div className="mx-auto max-w-[220px] overflow-hidden rounded-lg bg-raised shadow-md">
-            <Photo src={photoUrl} eager className="w-full object-cover" />
+            <Photo src={photoUrl} path={brew?.photo_path} eager className="w-full object-cover" />
           </div>
         </section>
       )}

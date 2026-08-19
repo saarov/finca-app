@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, InputHTMLAttributes, ButtonHTMLAttributes } from 'react'
 import { formatClock, parseDuration, round } from '../lib/format'
 import { useTicker } from '../lib/useTicker'
+import { refreshPhotoUrl } from '../lib/storage'
 
 /* -------------------------------------------------------------------------- */
 /* Buttons                                                                     */
@@ -657,11 +658,19 @@ function revealBelowFold(el: HTMLElement | null) {
  */
 export function Photo({
   src,
+  path,
   alt = '',
   className = '',
   eager = false,
 }: {
   src: string
+  /**
+   * The storage path `src` was signed from, where there is one.
+   *
+   * Given it, a photo whose signed URL has aged out re-signs itself rather
+   * than sitting there broken until the screen is opened again.
+   */
+  path?: string | null
   alt?: string
   className?: string
   /** For the one photo already on screen, where lazy loading only delays it. */
@@ -669,22 +678,39 @@ export function Photo({
 }) {
   const ref = useRef<HTMLImageElement>(null)
   const [loaded, setLoaded] = useState(false)
+  /** A URL signed after the first one failed. Dropped whenever `src` changes. */
+  const [resigned, setResigned] = useState<string | null>(null)
 
   useEffect(() => {
     setLoaded(false)
+    setResigned(null)
     if (ref.current?.complete) setLoaded(true)
   }, [src])
+
+  const onError = () => {
+    // Once only. If a URL signed seconds ago also fails, the object is gone
+    // and retrying would just spin.
+    if (path && !resigned) {
+      void refreshPhotoUrl(path).then((url) => (url ? setResigned(url) : setLoaded(true)))
+      return
+    }
+    // A broken image should not stay invisible: better a missing picture
+    // than a hole where one was promised.
+    setLoaded(true)
+  }
 
   return (
     <img
       ref={ref}
-      src={src}
+      src={resigned ?? src}
       alt={alt}
+      // Asks for the photo with CORS rather than opaquely, so the service
+      // worker can tell a real photo from a refusal and never cache the
+      // refusal in its place.
+      crossOrigin="anonymous"
       loading={eager ? 'eager' : 'lazy'}
       onLoad={() => setLoaded(true)}
-      // A broken image should not stay invisible: better a missing picture
-      // than a hole where one was promised.
-      onError={() => setLoaded(true)}
+      onError={onError}
       style={{ transitionProperty: 'opacity, transform' }}
       className={`duration-500 ease-out ${loaded ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0'} ${className}`}
     />

@@ -6,11 +6,43 @@ const MAX_EDGE = 1200
 const QUALITY = 0.82
 const SIGNED_URL_TTL_S = 60 * 60
 
+interface CachedUrl {
+  url: string
+  expiresAt: number
+}
+
+const CACHE_KEY = 'photo:urls'
+/** Enough for a long shelf of coffees, and a bound on what localStorage holds. */
+const MAX_CACHED = 200
+
 /**
  * Signed URLs are valid for an hour; caching them for slightly less avoids a
  * burst of re-signing every time the Beans grid re-mounts.
+ *
+ * The cache outlives the page because it used to die with it: every launch
+ * re-signed every photo, and since the signature is part of the URL, the
+ * browser treated bytes it already held as something new and downloaded the
+ * lot again. Kept across launches, the same URLs come back and nothing moves.
  */
-const urlCache = new Map<string, { url: string; expiresAt: number }>()
+const urlCache = new Map<string, CachedUrl>(restore())
+
+function restore(): [string, CachedUrl][] {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY)
+    const parsed = raw ? (JSON.parse(raw) as [string, CachedUrl][]) : []
+    return Array.isArray(parsed) ? parsed.filter((e) => e?.[1]?.url) : []
+  } catch {
+    return []
+  }
+}
+
+function persist(): void {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify([...urlCache].slice(-MAX_CACHED)))
+  } catch {
+    // Private mode, or the quota is full. The in-memory cache still works.
+  }
+}
 
 /**
  * Re-encodes a camera photo down to a sane size before upload. A modern phone
@@ -102,6 +134,7 @@ export function uploadBrewPhotoBlob(blob: Blob): Promise<string> {
 export async function deleteBagPhoto(path: string | null | undefined): Promise<void> {
   if (!path) return
   urlCache.delete(path)
+  persist()
   await supabase.storage.from(BUCKET).remove([path])
 }
 
@@ -114,14 +147,30 @@ export async function signedPhotoUrl(path: string | null | undefined): Promise<s
   const { data, error } = await supabase.storage
     .from(BUCKET)
     .createSignedUrl(path, SIGNED_URL_TTL_S)
-  if (error || !data) return null
+  // Offline, most likely. An expired URL is still worth handing back: the
+  // service worker keeps these photos under their path, so one it already
+  // holds is served without the signature ever being looked at.
+  if (error || !data) return cached?.url ?? null
 
   urlCache.set(path, {
     url: data.signedUrl,
     // Expire the cache entry well before the URL itself does.
     expiresAt: Date.now() + (SIGNED_URL_TTL_S - 300) * 1000,
   })
+  persist()
   return data.signedUrl
+}
+
+/**
+ * Re-signs one photo after its URL stopped working.
+ *
+ * A signed URL is a bearer token with an hour on it, and an <img> holding one
+ * cannot renew it. The cache entry goes first, or this would hand back the
+ * very URL that just failed.
+ */
+export async function refreshPhotoUrl(path: string): Promise<string | null> {
+  urlCache.delete(path)
+  return signedPhotoUrl(path)
 }
 
 /** Signs a batch in one round trip — used by the Beans grid and History feed. */
@@ -142,7 +191,17 @@ export async function signedPhotoUrls(
   const { data, error } = await supabase.storage
     .from(BUCKET)
     .createSignedUrls([...wanted], SIGNED_URL_TTL_S)
-  if (error || !data) return result
+  if (error || !data) {
+    // See signedPhotoUrl: an expired URL still names a photo the service
+    // worker may be holding, which is what keeps pictures on screen when the
+    // signal drops with the app already open. Nothing here helps a launch
+    // with no connection — the coffees themselves are not cached.
+    for (const path of wanted) {
+      const stale = urlCache.get(path)
+      if (stale) result.set(path, stale.url)
+    }
+    return result
+  }
 
   for (const entry of data) {
     if (!entry.signedUrl || !entry.path) continue
@@ -152,5 +211,6 @@ export async function signedPhotoUrls(
     })
     result.set(entry.path, entry.signedUrl)
   }
+  persist()
   return result
 }

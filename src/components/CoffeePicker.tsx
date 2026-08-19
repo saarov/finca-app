@@ -90,7 +90,7 @@ export function CoffeePicker({
             >
               <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs">
                 {photo ? (
-                  <Photo src={photo} className="h-full w-full object-cover" />
+                  <Photo src={photo} path={coffee.photo_path} className="h-full w-full object-cover" />
                 ) : (
                   <span className="flex h-full w-full items-center justify-center text-faint">
                     <IconBeans className="h-5 w-5" />

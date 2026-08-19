@@ -73,9 +73,45 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // Data lives in Supabase and must never be served stale from the cache.
+        // Brews and coffees live in Supabase and must never be served stale
+        // from the cache. Photos are the one exception below, and they are an
+        // exception because they cannot go stale.
         navigateFallbackDenylist: [/^\/auth\/v1/, /^\/rest\/v1/],
-        runtimeCaching: [],
+        runtimeCaching: [
+          {
+            /*
+             * Bag and brew photos, kept under their path rather than their
+             * signature.
+             *
+             * A signed URL carries an hour-long token, so the same photo
+             * arrives under a different URL every time the app is launched —
+             * a different cache key, and a fresh download of bytes the phone
+             * already had. Storage objects are written once under a random
+             * name and never rewritten, so one entry per path is exactly
+             * right. A photo the phone has already fetched is then answered
+             * from it even under a signature that has since expired.
+             */
+            urlPattern: ({ url }) => url.pathname.startsWith('/storage/v1/object/sign/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'photos',
+              plugins: [
+                {
+                  cacheKeyWillBeUsed: async ({ request }) => {
+                    const url = new URL(request.url)
+                    return url.origin + url.pathname
+                  },
+                },
+              ],
+              // Only actual photos. An expired URL answers 400, and caching
+              // that under the path would break the picture until it aged out.
+              cacheableResponse: { statuses: [200] },
+              // Enough for a long shelf of coffees without letting a phone
+              // hold every bag it has ever seen.
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 90 },
+            },
+          },
+        ],
       },
       devOptions: { enabled: false },
     }),
