@@ -10,6 +10,7 @@ import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
 import { NewPassword } from './routes/NewPassword'
 import { Privacy } from './routes/Privacy'
+import { WhatsNew } from './routes/WhatsNew'
 import { Setup } from './routes/Setup'
 import { Brew } from './routes/Brew'
 import { Beans } from './routes/Beans'
@@ -96,6 +97,7 @@ function Gate() {
           <Route path="/history/:id/edit" element={<BrewEdit />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/whats-new" element={<WhatsNew />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>

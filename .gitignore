@@ -19,3 +19,6 @@ shots
 logo/
 betapics/
 .env*
+
+# Bag photos used only to stage the demo account for promo shots.
+coffeebags/

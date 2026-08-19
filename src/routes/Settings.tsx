@@ -213,8 +213,13 @@ export function Settings() {
         {/* The build sits next to the version because this is a PWA: a phone
             can still be running a service worker from an older deploy, and a
             bug report needs to say which one. */}
-        <p className="tnum mt-3 text-[0.8125rem] text-faint">
-          {formatVersion(__APP_VERSION__)} · build {__APP_BUILD__}
+        <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[0.8125rem]">
+          <span className="tnum text-faint">
+            {formatVersion(__APP_VERSION__)} · build {__APP_BUILD__}
+          </span>
+          <Link to="/whats-new" className="text-accent">
+            What's new?
+          </Link>
         </p>
 
         <p className="mt-4 text-[0.8125rem] leading-relaxed text-faint">

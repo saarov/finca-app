@@ -1,0 +1,41 @@
+/**
+ * What changed, in each release, for the people using it.
+ *
+ * Add an entry here whenever something goes to production, newest first, and
+ * name the release the same way `npm run release` does.
+ *
+ * Two rules about what to write:
+ *
+ * - Say it the way someone who brews coffee would say it, not the way the
+ *   commit does. "The timer keeps counting past the target" — not "fix
+ *   overrun state in useTimer".
+ * - Anything to do with security, or with a fix whose details would help
+ *   somebody attack the app, gets a plain line and no specifics. Telling
+ *   everyone exactly what was wrong helps whoever has not updated yet least
+ *   of all. `GENERIC_FIX` is the wording for that.
+ */
+
+export interface Release {
+  /** As it appears in Settings: v1, v1.1, v1.1.2. */
+  version: string
+  /** ISO date, the day it went to production. */
+  date: string
+  notes: string[]
+}
+
+/** For security and performance work, where specifics do not belong. */
+export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and safe.'
+
+export const RELEASES: Release[] = [
+  {
+    version: 'v1.0',
+    date: '2026-08-19',
+    notes: [
+      'The first public release.',
+      'Brew timers that know the method: staged pours with water targets for filter, AeroPress and French press, and a live ratio for espresso that keeps counting past the target so overrun is visible.',
+      'A shelf for every bag — roaster, region, process, roast date, and the days off roast counted for you.',
+      'A log of every brew, tied to the bag it came from, with ratings and tasting notes. Each bag pins its best brew as the recipe to reach for, and one tap brews it again.',
+      'Settings now shows which version you are running.',
+    ],
+  },
+]

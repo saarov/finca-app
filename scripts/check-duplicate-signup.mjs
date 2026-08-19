@@ -37,7 +37,22 @@ const canSignIn = async (email, password) =>
     body: JSON.stringify({ email, password }),
   })).status === 200
 
-const EMAIL = `dup-probe-${Date.now()}@fincacafe.casa`
+/**
+ * Throwaway addresses have to be somewhere that actually accepts mail.
+ *
+ * The fresh-signup half below goes through the real form, so Supabase sends a
+ * real confirmation. Addressed at fincacafe.casa — a domain with no mailboxes
+ * — every run hard bounced, and bounces on your own sending domain cost
+ * sender reputation. A plus tag on the test account delivers instead, and
+ * gives each run a unique address without needing a new mailbox.
+ */
+const probe = (tag) => {
+  const account = val(env, 'E2E_EMAIL')
+  const [local, domain] = account.split('@')
+  return `${local.split('+')[0]}+${tag}-${Date.now()}@${domain}`
+}
+
+const EMAIL = probe('dup-probe')
 const MINE = 'Mine-passw0rd-1!'
 const THEIRS = 'Theirs-passw0rd-2!'
 const user = await (await admin('/auth/v1/admin/users', { email: EMAIL, password: MINE, email_confirm: true })).json()
@@ -79,7 +94,7 @@ check(await canSignIn(EMAIL, MINE), 'the original password still works')
 check(!(await canSignIn(EMAIL, THEIRS)), 'and the one the stranger supplied does not')
 
 console.log('\na genuinely new address still works:')
-const FRESH = `new-probe-${Date.now()}@fincacafe.casa`
+const FRESH = probe('new-probe')
 await page.getByRole('button', { name: 'Create an account' }).click()
 await page.waitForTimeout(400)
 await page.getByPlaceholder('you@example.com').fill(FRESH)
