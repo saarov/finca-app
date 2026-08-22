@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import {
@@ -685,6 +685,7 @@ function Recipe({
   const waterLabel = def.yieldMode === 'weight' ? 'Target yield' : 'Total water'
   const icePanel = useRef<HTMLDivElement>(null)
   const [dialIn, setDialIn] = useState(false)
+  const grindId = useId()
 
   if (locked) {
     return (
@@ -749,23 +750,28 @@ function Recipe({
             suffix="°C"
           />
         </Field>
-        <Field
-          label="Grind"
-          /* A button, not a link, and deliberately inside the label: a
-             <button> is interactive content, so the label's own activation
-             behaviour skips it and tapping this does not also focus the field
-             and throw the keyboard up. */
-          trailing={
+        {/* Written out rather than wearing `Field`, and the id is the reason.
+            `Field` associates its label with its control by wrapping it, and a
+            <button> nested inside a <label> comes out of Chromium with an
+            empty accessible name — present in the tree, announced as an
+            unlabelled button, and unreachable by role and name. Tapping it was
+            fine; hearing it was not. So the association is made explicitly and
+            the button sits outside the label, beside it. */}
+        <div className="min-w-0">
+          <span className="mb-1.5 flex items-baseline justify-between gap-2">
+            <label className="label" htmlFor={grindId}>
+              Grind
+            </label>
             <button
               type="button"
               onClick={() => setDialIn(true)}
-              className="press -my-1 py-1 font-medium text-accent"
+              className="press -my-1 py-1 text-[0.6875rem] font-medium text-accent"
             >
               Dial-in
             </button>
-          }
-        >
+          </span>
           <TextInput
+            id={grindId}
             value={grind}
             // Just the setting. The advice has its own note above the timer
             // now, and appending it here only truncated mid-phrase in a
@@ -773,7 +779,7 @@ function Recipe({
             placeholder={lastGrind ? lastGrind.setting : def.grindHint}
             onChange={(e) => onPatch({ grind: e.target.value })}
           />
-        </Field>
+        </div>
       </div>
 
       {/* Reference only here. Nothing has been tasted yet, so there is no
