@@ -28,6 +28,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.4',
+    date: '2026-08-22',
+    notes: [
+      'A dial-in assistant, next to the grind. On the brew screen it explains which way to move the grinder and why — sour and fast means finer, bitter and slow means coarser — with the guidance written for the method you are actually brewing. On the save screen it asks how the cup tasted instead, and sets the note for next time from your answer.',
+      'Bags can be marked finished. A finished bag stops being offered when you log a brew, so the list is the coffee actually on your counter rather than everything you have ever bought. Nothing is finished for you, and a finished bag can be reopened; your old brews keep the bag they were made from.',
+    ],
+  },
+  {
     version: 'v1.3',
     date: '2026-08-20',
     notes: [
