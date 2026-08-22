@@ -18,6 +18,18 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
  * a scroll started would be unusable.
  */
 
+/**
+ * Every sheet currently open, in the order they opened.
+ *
+ * A sheet can be opened from inside another — the dial-in assistant comes up
+ * over the save sheet — and both of them listen for Escape on the window. One
+ * keypress reaches both listeners, so without this the assistant took the save
+ * sheet down with it and the brew being logged went with it. Escape belongs to
+ * the sheet on top, and only to that one. No effect on a phone, which has no
+ * Escape key, and every effect on a desktop and on the scripts that drive it.
+ */
+const openSheets: symbol[] = []
+
 /** Past this share of the sheet's height, releasing sends it the rest of the way. */
 const DISMISS_FRACTION = 0.5
 const DISMISS_VELOCITY = 0.5 // px per ms
@@ -53,6 +65,9 @@ export function Sheet({
    */
   const [entered, setEntered] = useState(false)
 
+  /** This sheet's place in `openSheets`. Stable for the life of the component. */
+  const identity = useRef(Symbol('sheet'))
+
   const start = useRef({ y: 0, t: 0 })
   const last = useRef({ y: 0, t: 0 })
   /**
@@ -82,10 +97,17 @@ export function Sheet({
     closeTimer.current = undefined
     const done = window.setTimeout(() => setEntered(true), ENTER_MS + 40)
 
+    const self = identity.current
+    openSheets.push(self)
+
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && dismissible) dismiss()
+      if (e.key !== 'Escape' || !dismissible) return
+      // Only the topmost sheet answers, so closing the one in front cannot
+      // close whatever it was opened from.
+      if (openSheets[openSheets.length - 1] !== self) return
+      dismiss()
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -94,6 +116,8 @@ export function Sheet({
       closeTimer.current = undefined
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', onKey)
+      const at = openSheets.lastIndexOf(self)
+      if (at !== -1) openSheets.splice(at, 1)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, dismissible])
