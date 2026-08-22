@@ -3,7 +3,7 @@ import { Collapse, Field, Label, Photo, TextInput } from './ui'
 import { IconBeans, IconPlus } from './Icons'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { clampRoastDate, formatDate, formatOffRoast, todayISODate } from '../lib/format'
-import { newestBag, type CoffeeWithBags } from '../lib/types'
+import { activeBags, newestBag, type CoffeeWithBags } from '../lib/types'
 
 /**
  * Picks the coffee a brew was made from, and the bag of it.
@@ -19,6 +19,7 @@ export function CoffeePicker({
   onSelect,
   newBag = null,
   onNewBag,
+  hideFinished = false,
 }: {
   coffees: CoffeeWithBags[] | null
   bagId: string | null
@@ -35,6 +36,14 @@ export function CoffeePicker({
    */
   newBag?: { coffeeId: string; roastDate: string } | null
   onNewBag?: (bag: { coffeeId: string; roastDate: string } | null) => void
+  /**
+   * Leave finished bags out of the choice. On by default nowhere: the edit
+   * screen must keep showing them or a brew logged against a bag you have
+   * since emptied would lose its own bag the moment you opened the form.
+   * Only the save screen, where the question is what you are brewing *now*,
+   * turns this on.
+   */
+  hideFinished?: boolean
 }) {
   const photos = usePhotoUrls((coffees ?? []).map((coffee) => coffee.photo_path))
 
@@ -61,13 +70,20 @@ export function CoffeePicker({
     )
   }
 
-  const bags = selected?.bags ?? []
+  // What the chips offer for the coffee in hand. Filtered rather than the
+  // whole list, so the bag a brew is already attached to stays selectable on
+  // the edit screen even after it has been emptied.
+  const bags = hideFinished ? activeBags(selected?.bags ?? []) : (selected?.bags ?? [])
 
   return (
     <div className="space-y-2">
       {coffees.map((coffee) => {
         const isSelected = coffee.id === selected?.id
-        const fresh = newestBag(coffee.bags ?? [])
+        const offered = hideFinished ? activeBags(coffee.bags ?? []) : (coffee.bags ?? [])
+        const fresh = newestBag(offered)
+        // Every bag of it drunk. Still worth listing, because the reason you
+        // are looking at it is nearly always that you have bought another.
+        const emptied = !fresh && (coffee.bags?.length ?? 0) > 0
         const photo = photos.get(coffee.photo_path ?? '') ?? null
 
         return (
@@ -78,10 +94,24 @@ export function CoffeePicker({
                 // Backing out of a coffee takes the bag being opened for it
                 // with it, rather than leaving a roast date attached to
                 // nothing.
+                if (isSelected) {
+                  onNewBag?.(null)
+                  onSelect(null)
+                  return
+                }
+                // With nothing open there is no bag to land on, so picking the
+                // coffee *is* opening one. Selection is tracked through the new
+                // bag rather than through a bag id, which is what keeps the
+                // panel below open with no id to point at.
+                if (!fresh && onNewBag) {
+                  onSelect(null)
+                  onNewBag({ coffeeId: coffee.id, roastDate: todayISODate() })
+                  return
+                }
                 onNewBag?.(null)
-                onSelect(isSelected ? null : (fresh?.id ?? null))
+                onSelect(fresh?.id ?? null)
               }}
-              disabled={!fresh}
+              disabled={!fresh && !onNewBag}
               className={`press flex w-full items-center gap-3 rounded-sm border p-2.5 text-left transition-colors disabled:opacity-45 ${
                 isSelected
                   ? 'border-accent bg-accent-soft shadow-xs'
@@ -106,7 +136,14 @@ export function CoffeePicker({
                   {coffee.name}
                 </span>
                 <span className="block truncate text-[0.8125rem] text-faint">
-                  {[coffee.roaster, fresh ? formatOffRoast(fresh.roast_date) : 'No bags yet']
+                  {[
+                    coffee.roaster,
+                    fresh
+                      ? formatOffRoast(fresh.roast_date)
+                      : emptied
+                        ? 'All bags finished'
+                        : 'No bags yet',
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>

@@ -28,6 +28,8 @@ export interface Bag {
   user_id: string
   coffee_id: string | null
   roast_date: string | null
+  /** When the bag came off the shelf. Null while it is still being brewed. */
+  finished_at: string | null
   created_at: string
   updated_at: string
 }
@@ -81,11 +83,29 @@ export interface Profile {
 }
 
 export type CoffeeInput = Omit<Coffee, 'id' | 'user_id' | 'created_at' | 'updated_at'>
-export type BagInput = Omit<Bag, 'id' | 'user_id' | 'created_at' | 'updated_at'>
+/** Opening a bag never marks it finished, so `finished_at` is not an input. */
+export type BagInput = Omit<Bag, 'id' | 'user_id' | 'created_at' | 'updated_at' | 'finished_at'>
 export type BrewInput = Omit<Brew, 'id' | 'user_id' | 'created_at'>
 
-/** The bag a brew should attach to: the most recently roasted one. */
+/** Bags still on the shelf, freshest first. */
+export function activeBags(bags: Bag[]): Bag[] {
+  return bags.filter((bag) => !bag.finished_at)
+}
+
+/**
+ * The bag a brew should attach to: the most recently roasted one still open.
+ *
+ * Finished bags are only considered when every bag of the coffee is finished.
+ * Falling back rather than returning null matters for the shelf, which uses
+ * this to label "Freshest bag" — a coffee you have drunk all of still has a
+ * freshest bag, and blanking the row would read as data having gone missing.
+ */
 export function newestBag(bags: Bag[]): Bag | null {
+  const open = activeBags(bags)
+  return sortByFreshness(open.length > 0 ? open : bags)
+}
+
+function sortByFreshness(bags: Bag[]): Bag | null {
   if (bags.length === 0) return null
   return [...bags].sort((a, b) => {
     // A bag with no roast date sorts below one that has a date, since it

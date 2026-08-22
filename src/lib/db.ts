@@ -110,7 +110,7 @@ export async function listCoffees(): Promise<CoffeeWithBags[]> {
     const rows = unwrap(
       await supabase
         .from('coffees')
-        .select('*, bags(id, user_id, coffee_id, roast_date, created_at, updated_at)')
+        .select('*, bags(id, user_id, coffee_id, roast_date, finished_at, created_at, updated_at)')
         .order('created_at', { ascending: false }),
     ) as unknown as CoffeeWithBags[]
     seedDetails('coffee', rows)
@@ -123,7 +123,7 @@ export async function getCoffee(id: string): Promise<CoffeeWithBags> {
     unwrap(
       await supabase
         .from('coffees')
-        .select('*, bags(id, user_id, coffee_id, roast_date, created_at, updated_at)')
+        .select('*, bags(id, user_id, coffee_id, roast_date, finished_at, created_at, updated_at)')
         .eq('id', id)
         .single(),
     ) as unknown as CoffeeWithBags,
@@ -172,6 +172,26 @@ export async function upsertBagIgnoringDuplicate(input: BagInput & { id: string 
 
 export async function updateBag(id: string, patch: Partial<BagInput>): Promise<Bag> {
   return unwrap(await supabase.from('bags').update(patch).eq('id', id).select('*').single())
+}
+
+/**
+ * Take a bag off the shelf, or put it back.
+ *
+ * Separate from `updateBag` because `finished_at` is not part of `BagInput`:
+ * opening a bag never sets it, and a form that could accidentally clear it is
+ * worse than a second function. Not queued for offline either, unlike a brew —
+ * losing a brew loses work that happened, whereas a bag that failed to be
+ * marked finished is one tap to repeat once there is a signal.
+ */
+export async function setBagFinished(id: string, finished: boolean): Promise<Bag> {
+  return unwrap(
+    await supabase
+      .from('bags')
+      .update({ finished_at: finished ? new Date().toISOString() : null })
+      .eq('id', id)
+      .select('*')
+      .single(),
+  )
 }
 
 export async function deleteBag(id: string): Promise<void> {

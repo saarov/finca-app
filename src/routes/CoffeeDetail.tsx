@@ -15,7 +15,7 @@ import {
 } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
 import { IconBeans, IconPlus } from '../components/Icons'
-import { createBag, deleteBag, deleteCoffee, getCoffee, listBrewsForCoffee } from '../lib/db'
+import { createBag, deleteBag, deleteCoffee, getCoffee, listBrewsForCoffee, setBagFinished } from '../lib/db'
 import { deleteBagPhoto, signedPhotoUrl } from '../lib/storage'
 import { useBrewSession } from '../lib/brewSession'
 import { clampRoastDate, formatDate, formatOffRoast, round, todayISODate } from '../lib/format'
@@ -99,6 +99,18 @@ export function CoffeeDetail() {
       await load()
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Could not add that bag.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const toggleFinished = async (bag: Bag) => {
+    setBusy(true)
+    try {
+      await setBagFinished(bag.id, !bag.finished_at)
+      await load()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not update that bag.')
     } finally {
       setBusy(false)
     }
@@ -240,25 +252,50 @@ export function CoffeeDetail() {
                   className="flex items-baseline justify-between gap-3 border-b border-hairline py-3.5 last:border-b-0"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[0.9375rem]">
+                    <span
+                      className={`flex items-center gap-2 truncate text-[0.9375rem] ${
+                        bag.finished_at ? 'text-muted' : ''
+                      }`}
+                    >
                       {bag.roast_date ? formatDate(bag.roast_date) : 'No roast date'}
+                      {/* Said in a word rather than by greying the row alone:
+                          a dimmer row on its own reads as disabled, and this
+                          bag is not disabled, it is drunk. */}
+                      {bag.finished_at && (
+                        <span className="label shrink-0 rounded-full bg-raised px-2 py-0.5 text-faint">
+                          Finished
+                        </span>
+                      )}
                     </span>
                     <span className="tnum block text-[0.8125rem] text-faint">
                       {formatOffRoast(bag.roast_date)} · {count} brew{count === 1 ? '' : 's'}
                     </span>
                   </span>
-                  {/* Only an unused bag can go: deleting one with brews on it
-                      would orphan them from their roast date. */}
-                  {count === 0 && (
+                  <span className="flex shrink-0 items-baseline gap-4">
+                    {/* Nothing marks a bag finished on its own. Two bags of the
+                        same coffee are open often enough that guessing from a
+                        new purchase would hide one still being brewed from. */}
                     <button
                       type="button"
-                      onClick={() => removeBag(bag)}
+                      onClick={() => toggleFinished(bag)}
                       disabled={busy}
-                      className="shrink-0 text-[0.8125rem] text-danger"
+                      className="text-[0.8125rem] text-accent"
                     >
-                      Remove
+                      {bag.finished_at ? 'Reopen' : 'Finished'}
                     </button>
-                  )}
+                    {/* Only an unused bag can go: deleting one with brews on it
+                        would orphan them from their roast date. */}
+                    {count === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => removeBag(bag)}
+                        disabled={busy}
+                        className="text-[0.8125rem] text-danger"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </span>
                 </div>
               )
             })}

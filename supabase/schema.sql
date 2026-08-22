@@ -71,6 +71,16 @@ alter table public.bags
   check (roast_date is null or roast_date <= current_date + 1);
 
 
+-- Whether the bag is still on the shelf, and when it came off it.
+--
+-- A timestamp rather than a boolean, because "finished" and "finished on the
+-- 3rd" cost the same to store and only one of them can later answer how long
+-- a bag lasted or how fast these beans get drunk. Null is the normal state:
+-- a bag is open from the moment it is added, and nothing ever sets this on
+-- its own -- see the picker, which hides finished bags when logging a new
+-- brew but must keep showing them when editing an old one.
+alter table public.bags add column if not exists finished_at timestamptz;
+
 create index if not exists bags_user_roast_idx
   on public.bags (user_id, roast_date desc, created_at desc);
 -- bags_coffee_idx is created after the migration, since on an existing

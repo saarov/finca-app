@@ -398,6 +398,7 @@ export function BrewFinish({
               onSelect={setBagId}
               newBag={newBag}
               onNewBag={setNewBag}
+              hideFinished
             />
           )}
         </div>
