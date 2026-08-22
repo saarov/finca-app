@@ -33,6 +33,7 @@ import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
 import { toast } from '../lib/toast'
 import { compressImage } from '../lib/storage'
 import { GRIND_ADVICE, adviceShort, type GrindAdvice } from '../lib/grindAdvice'
+import { DialInAsk } from '../components/DialInSheet'
 import { clampRoastDate, formatElapsed, formatOffTarget, round, todayISODate } from '../lib/format'
 import { newestBag, type CoffeeWithBags } from '../lib/types'
 
@@ -71,6 +72,7 @@ export function BrewFinish({
   const [rating, setRating] = useState<number | null>(null)
   const [photo, setPhoto] = useState<File | null>(null)
   const [advice, setAdvice] = useState<GrindAdvice | null>(null)
+  const [dialIn, setDialIn] = useState(false)
   // Null means "whatever the timer said". Kept as an override rather than a
   // seeded copy so the card still follows the timer until the moment the user
   // disagrees with it, and so backing out is a return to the reading rather
@@ -310,7 +312,20 @@ export function BrewFinish({
           {/* Optional, and left blank by default: most brews have nothing to
               say here, and a forced choice would make the note meaningless. */}
           <div className="mt-3">
-            <span className="label">Next time</span>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="label">Next time</span>
+              {/* The chips ask which way to move the grinder, which is a
+                  question you can only answer if you already know the rule.
+                  This is the way in for anyone who does not: it asks what the
+                  cup tasted like instead, and picks the chip from the answer. */}
+              <button
+                type="button"
+                onClick={() => setDialIn(true)}
+                className="press -my-1 py-1 text-[0.6875rem] font-medium text-accent"
+              >
+                Dial-in assistant
+              </button>
+            </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {GRIND_ADVICE.map((option) => (
                 <Chip
@@ -324,6 +339,13 @@ export function BrewFinish({
                 </Chip>
               ))}
             </div>
+
+            <DialInAsk
+              open={dialIn}
+              method={setup.method}
+              onClose={() => setDialIn(false)}
+              onPick={setAdvice}
+            />
           </div>
         </div>
 

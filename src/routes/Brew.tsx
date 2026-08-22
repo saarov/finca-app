@@ -22,6 +22,7 @@ import { StageTicker } from '../components/StageTicker'
 import { useBrewSession } from '../lib/brewSession'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
 import { adviceLabel } from '../lib/grindAdvice'
+import { DialInReference } from '../components/DialInSheet'
 import { useAsync } from '../lib/useAsync'
 import { useStartDelay } from '../lib/theme'
 import {
@@ -683,6 +684,7 @@ function Recipe({
 }) {
   const waterLabel = def.yieldMode === 'weight' ? 'Target yield' : 'Total water'
   const icePanel = useRef<HTMLDivElement>(null)
+  const [dialIn, setDialIn] = useState(false)
 
   if (locked) {
     return (
@@ -747,7 +749,22 @@ function Recipe({
             suffix="°C"
           />
         </Field>
-        <Field label="Grind">
+        <Field
+          label="Grind"
+          /* A button, not a link, and deliberately inside the label: a
+             <button> is interactive content, so the label's own activation
+             behaviour skips it and tapping this does not also focus the field
+             and throw the keyboard up. */
+          trailing={
+            <button
+              type="button"
+              onClick={() => setDialIn(true)}
+              className="press -my-1 py-1 font-medium text-accent"
+            >
+              Dial-in
+            </button>
+          }
+        >
           <TextInput
             value={grind}
             // Just the setting. The advice has its own note above the timer
@@ -758,6 +775,11 @@ function Recipe({
           />
         </Field>
       </div>
+
+      {/* Reference only here. Nothing has been tasted yet, so there is no
+          question worth asking — the version that asks lives on the save
+          screen, where there is a cup to answer about. */}
+      <DialInReference open={dialIn} method={def.id} onClose={() => setDialIn(false)} />
 
       {def.supportsIce && (
         <div className="border-t border-hairline pt-5">
