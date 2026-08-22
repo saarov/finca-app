@@ -281,7 +281,10 @@ export function CoffeeDetail() {
                       disabled={busy}
                       className="text-[0.8125rem] text-accent"
                     >
-                      {bag.finished_at ? 'Reopen' : 'Finished'}
+                      {/* "Mark finished" rather than "Finished": on a bag
+                          that is still open, the shorter word reads as a
+                          label saying it already is one. */}
+                      {bag.finished_at ? 'Reopen' : 'Mark finished'}
                     </button>
                     {/* Only an unused bag can go: deleting one with brews on it
                         would orphan them from their roast date. */}

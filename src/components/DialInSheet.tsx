@@ -58,15 +58,29 @@ function Spectrum({ method }: { method: string }) {
       </div>
 
       {/* The marker sits under the dots on its own track, so it can be placed
-          as a percentage without disturbing their spacing. */}
+          as a percentage without disturbing their spacing.
+
+          The tick and its label are placed separately, and the label shifts by
+          its own position rather than always by half itself. Centring it on the
+          mark works until the mark is near an end — French press sits at 8%, so
+          a half-width shift hung "Coarse" off the left edge and left it out of
+          line with the tick it belongs to. Sliding from left-aligned at 0 to
+          right-aligned at 1 keeps the whole label on the card at every
+          position. */}
       <div className="relative mt-2 h-5">
-        <div
-          className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-center"
+        <span
+          className="absolute top-0 h-2 w-px -translate-x-1/2 bg-accent"
           style={{ left: `${guide.position * 100}%` }}
+        />
+        <span
+          className="label absolute top-3 whitespace-nowrap text-accent"
+          style={{
+            left: `${guide.position * 100}%`,
+            transform: `translateX(-${guide.position * 100}%)`,
+          }}
         >
-          <span className="mx-auto block h-2 w-px bg-accent" />
-          <span className="label mt-1 block text-accent">{hint ?? methodLabel(method)}</span>
-        </div>
+          {hint ?? methodLabel(method)}
+        </span>
       </div>
 
       <div className="mt-3 flex items-start justify-between gap-4 border-t border-hairline pt-2.5">
