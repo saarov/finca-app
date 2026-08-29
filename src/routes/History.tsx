@@ -4,7 +4,7 @@ import { Screen } from '../components/Screen'
 import { Button, Chip, EmptyState, ErrorNote, Label, ListSkeleton } from '../components/ui'
 import { useFirstPaint } from '../lib/firstPaint'
 import { BrewRow } from '../components/BrewRow'
-import { IconFilter } from '../components/Icons'
+import { IconBrew, IconFilter } from '../components/Icons'
 import { deleteBrews, listBrews, listCoffees } from '../lib/db'
 import { useAsync } from '../lib/useAsync'
 import { METHOD_LIST } from '../lib/methods'
@@ -234,6 +234,7 @@ export function History() {
 
       {brews && filtered.length === 0 && (
         <EmptyState
+          icon={filtering ? undefined : <IconBrew className="h-10 w-10" strokeWidth={1.25} />}
           title={filtering ? 'Nothing matches' : 'No brews logged yet'}
           body={
             filtering

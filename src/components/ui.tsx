@@ -758,16 +758,48 @@ export function EmptyState({
   title,
   body,
   action,
+  icon,
 }: {
   title: string
   body?: string
   action?: ReactNode
+  /**
+   * Sits above the title on the screens somebody can arrive at with nothing
+   * to look at yet.
+   *
+   * Deliberately not on every empty state. A filtered list that found no
+   * matches is a momentary condition the reader caused and can undo; giving
+   * it the same weight as a first run would make the app feel emptier than
+   * it is. The icon is the tab's own, so the screen still says where you
+   * are when there is nothing on it to say so.
+   */
+  icon?: ReactNode
 }) {
   return (
-    <div className="px-2 py-14 text-center">
-      <p className="font-display text-lg text-ink">{title}</p>
-      {body && <p className="mx-auto mt-2 max-w-[30ch] text-sm leading-relaxed text-muted">{body}</p>}
-      {action && <div className="mt-5 flex justify-center">{action}</div>}
+    // More above than below: with nothing else on the screen the block reads
+    // as centred rather than as having slid up the page.
+    <div className="px-2 pb-12 pt-16 text-center">
+      {icon && (
+        <div className="mb-5 flex justify-center text-faint" aria-hidden="true">
+          {icon}
+        </div>
+      )}
+      {/*
+        Balanced rather than ragged. Centred text at a 34ch measure breaks
+        wherever the measure happens to fall, which left "up here." stranded
+        on a line of its own; balancing evens the lines instead. `pretty` was
+        the wrong tool here — it only rescues single-word orphans. Ignored
+        where unsupported, so the worst case is the wrap we already had.
+      */}
+      <p className="text-balance font-display text-[1.25rem] leading-tight tracking-tight text-ink">
+        {title}
+      </p>
+      {body && (
+        <p className="mx-auto mt-2.5 max-w-[34ch] text-balance text-sm leading-relaxed text-muted">
+          {body}
+        </p>
+      )}
+      {action && <div className="mt-6 flex justify-center">{action}</div>}
     </div>
   )
 }

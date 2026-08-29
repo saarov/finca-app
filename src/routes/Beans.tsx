@@ -97,6 +97,7 @@ export function Beans() {
 
       {coffees && coffees.length === 0 && (
         <EmptyState
+          icon={<IconBeans className="h-10 w-10" strokeWidth={1.25} />}
           title="No coffee yet"
           body="Add the coffee on your counter. Roaster, origin, process — entered once, however many bags of it you buy."
           action={
