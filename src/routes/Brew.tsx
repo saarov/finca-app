@@ -115,6 +115,7 @@ export function Brew() {
           started={timer.started}
           running={timer.running}
           leadIn={leadIn.remaining}
+          leadInTotal={startDelayS}
         >
           {leadIn.remaining !== null ? (
             <div className="text-sm text-muted">Get the kettle ready</div>
@@ -305,11 +306,28 @@ function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
         className="mt-[3px] h-2 w-2 shrink-0 rounded-full"
         style={{ backgroundColor: `var(--${tone})` }}
       />
-      <div className="min-w-0">
-        <span className={`label ${perfect ? 'text-good' : 'text-accent'}`}>
-          From your last brew
-        </span>
-        <p className="mt-1 text-[0.9375rem] leading-snug text-ink">
+      <div className="min-w-0 flex-1">
+        {/*
+          Where it came from, on one line: the label says which brew, the
+          coffee says which beans. Same label-left, value-right spine as
+          `Row`, because that is how every other pair in the app is set — and
+          it keeps the card at two lines rather than three, so the
+          instruction is the last thing read instead of the middle thing.
+
+          The label is left at its own muted colour rather than tinted to
+          match the card. Accent on accent-soft measures 4.03:1, which is
+          under AA for text this small, and the coloured dot beside it and
+          the tint behind it already say which kind of note this is.
+        */}
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="label shrink-0">From your last brew</span>
+          {lastGrind.coffee && (
+            <span className="min-w-0 truncate text-[0.8125rem] text-muted">
+              {lastGrind.coffee}
+            </span>
+          )}
+        </div>
+        <p className="mt-1.5 text-[0.9375rem] leading-snug text-ink">
           {perfect ? (
             <>
               The grind was spot on at{' '}
@@ -322,20 +340,6 @@ function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
             </>
           )}
         </p>
-        {/*
-          Which beans that number came off.
-
-          The suggestion is scoped to the brewer and not to the bag, so it is
-          routinely a setting dialled on a different coffee — and a grind that
-          suited a dark Brazilian is the wrong place to start a light
-          Ethiopian. Saying so costs one quiet line and turns an instruction
-          into something the reader can weigh. Omitted rather than filled in
-          when the brew had no bag, since "on nothing in particular" tells
-          nobody anything.
-        */}
-        {lastGrind.coffee && (
-          <p className="mt-1.5 text-[0.8125rem] leading-snug text-muted">On {lastGrind.coffee}</p>
-        )}
       </div>
     </div>
   )
@@ -409,6 +413,7 @@ function TimerFace({
   started,
   running,
   leadIn = null,
+  leadInTotal = 0,
   children,
 }: {
   elapsedMs: number
@@ -418,10 +423,23 @@ function TimerFace({
   running: boolean
   /** Seconds left before the clock starts, or null when not counting in. */
   leadIn?: number | null
+  /** The whole delay the lead-in is counting down, for the track to fill against. */
+  leadInTotal?: number
   children: React.ReactNode
 }) {
   const progress = targetS === null ? 0 : Math.min(1, elapsedMs / 1000 / Math.max(1, targetS))
   const waking = useJustBecame(started, 460)
+
+  /*
+   * The lead-in is time passing too, and the track was the one thing on the
+   * screen not saying so — a flat rule sitting under a numeral counting down
+   * to nothing. Filling it makes the countdown read on the same instrument
+   * the brew itself uses, at what is otherwise the deadest moment on the
+   * screen. It fills rather than drains because the thing being waited for
+   * is ahead: the bar arriving at full is the kettle being needed.
+   */
+  const counting = leadIn !== null && leadInTotal > 0
+  const fill = counting ? 1 - leadIn / leadInTotal : progress
 
   return (
     <section className="mt-7 text-center">
@@ -437,16 +455,16 @@ function TimerFace({
       {/* A hairline that fills to the target, then holds. With no target
           there is nothing to fill toward, so only the rule is drawn. */}
       <div
-        className={`mx-auto mt-5 h-1.5 w-full max-w-[260px] overflow-hidden rounded-full bg-hairline ${
+        className={`mx-auto mt-5 h-2 w-full max-w-[260px] overflow-hidden rounded-full bg-hairline ${
           waking ? 'track-draw' : ''
         }`}
       >
-        {targetS !== null && (
+        {(targetS !== null || counting) && (
           <div
             className="h-full rounded-full transition-[width] duration-150 ease-linear"
             style={{
-              width: `${progress * 100}%`,
-              opacity: running || started ? 1 : 0.4,
+              width: `${fill * 100}%`,
+              opacity: running || started || counting ? 1 : 0.4,
               backgroundColor: overTarget ? 'var(--overrun)' : 'var(--accent)',
             }}
           />
@@ -478,8 +496,17 @@ function PlainReadout({
 }) {
   return (
     <div className="flex flex-col items-center gap-1.5">
-      <div className="tnum font-display text-[1.75rem] leading-none tracking-tight">
-        1:{round(ratio, 1)}
+      {/*
+        Labelled, because "1:16" set in the display face directly beneath a
+        running clock reads as a time — it is the only figure on this screen
+        that is not one. The label is the cheapest way to say so, and it is
+        how every other value in the app is introduced anyway.
+      */}
+      <div className="flex flex-col items-center gap-1">
+        <span className="label">Ratio</span>
+        <div className="tnum font-display text-[1.75rem] leading-none tracking-tight">
+          1:{round(ratio, 1)}
+        </div>
       </div>
       {overTarget && targetS !== null ? (
         <div className="tnum text-sm text-overrun">
