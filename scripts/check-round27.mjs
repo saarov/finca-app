@@ -64,28 +64,45 @@ if (before === null) {
 }
 console.log(`  card reads: ${before}`)
 
-const named = before.match(/On ([^|]+)$/)
-check(!!named, 'the card carries an "On <coffee>" mark')
-const coffeeName = named?.[1]?.trim()
+// Three segments: the label, the coffee it came off, then the instruction.
+// The instruction reads last on purpose — it is the thing being acted on.
+const segments = before.split('|').map((part) => part.trim())
+check(segments.length === 3, `the card reads in three parts, not two (${segments.length})`)
+const coffeeName = segments[1]
+check(!!coffeeName && !/^Grind|^The grind/.test(coffeeName), `the middle part names the coffee (${coffeeName})`)
 
-// The mark and the advice must share one rounded, tinted container — not a
-// line that has escaped underneath it.
-const together = await page.evaluate((name) => {
-  const mark = [...document.querySelectorAll('p')].find((p) => p.textContent.trim() === `On ${name}`)
-  if (!mark) return 'no mark found'
+// The coffee belongs on the label's own row, not on a line of its own
+// underneath it. That is the whole point of the layout: same label-left,
+// value-right spine as `Row`, so the card stays two lines rather than three.
+const geometry = await page.evaluate((name) => {
+  const mark = [...document.querySelectorAll('span')].find((el) => el.textContent.trim() === name)
+  if (!mark) return { error: 'no mark found' }
   const card = mark.closest('div[class*="rounded-lg"]')
-  if (!card) return 'mark is not inside a card'
-  return card.textContent.includes('From your last brew') ? 'ok' : 'card lacks the advice'
+  if (!card) return { error: 'mark is not inside a card' }
+  const label = [...card.querySelectorAll('span')].find(
+    (el) => el.textContent.trim() === 'From your last brew',
+  )
+  if (!label) return { error: 'card lacks the label' }
+  const m = mark.getBoundingClientRect()
+  const l = label.getBoundingClientRect()
+  return {
+    sameRow: Math.abs(m.bottom - l.bottom) < 4,
+    toTheRight: m.left > l.right,
+    colour: getComputedStyle(mark).color,
+    carriesAdvice: card.textContent.includes('Grind'),
+  }
 }, coffeeName)
-check(together === 'ok', `the mark sits inside the advice card (${together})`)
+check(!geometry.error, `the mark is inside the advice card (${geometry.error ?? 'ok'})`)
+check(geometry.sameRow === true, 'it sits on the label\'s own row, not a line below it')
+check(geometry.toTheRight === true, 'and to the right of the label, as a value')
+check(geometry.carriesAdvice === true, 'the same card still carries the instruction')
 
 // Muted, not faint: faint measures 2.6:1 on the card's tinted background and
 // would fail AA on the one line whose whole job is to be checked against.
-const colour = await page.evaluate((name) => {
-  const mark = [...document.querySelectorAll('p')].find((p) => p.textContent.trim() === `On ${name}`)
-  return mark ? getComputedStyle(mark).color : null
-}, coffeeName)
-check(colour === 'rgb(107, 98, 89)', `the mark is set in muted, not faint (${colour})`)
+check(
+  geometry.colour === 'rgb(107, 98, 89)',
+  `the mark is set in muted, not faint (${geometry.colour})`,
+)
 
 await shot(page, 'note-named')
 
@@ -130,7 +147,10 @@ await page.waitForTimeout(1800)
 const after = await cardText(page)
 console.log(`  card reads: ${after}`)
 check(after?.includes(GRIND) ?? false, `the card followed the new brew (${GRIND})`)
-check(!/\bOn\s/.test(after ?? ''), 'and carries no mark, rather than naming nothing')
+check(
+  (after ?? '').split('|').length === 2,
+  'and drops to two parts, rather than naming nothing',
+)
 await shot(page, 'note-unnamed')
 
 /* -------------------------------------------------------------------------- */
