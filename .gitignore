@@ -39,3 +39,7 @@ brag-output/
 # Impeccable's per-machine workflow state. DESIGN.md and .impeccable/design.json
 # are the durable half and are committed; this one is local to this machine.
 .impeccable/config.local.json
+
+# Live-mode session state. The config regenerates on the next boot; the
+# journals and roots are per-machine and per-session.
+.impeccable/live/
