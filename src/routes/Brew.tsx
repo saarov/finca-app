@@ -557,7 +557,18 @@ function StageReadout({
   const countdownTo = stage?.countdown && !overTarget && nextStage?.atS !== null ? nextStage : null
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
+    /*
+      Keyed on the stage, so the group is replaced — and therefore animated —
+      exactly when the stage changes, and never when the countdown inside it
+      ticks. `overTarget` is in the key on purpose: crossing the target is the
+      other moment on this screen that already fires a cue, and it reads as
+      part of the same system if it arrives the same way rather than getting
+      an effect of its own.
+    */
+    <div
+      key={`${stage?.id ?? 'ready'}:${overTarget}`}
+      className="stage-in flex flex-col items-center gap-1.5"
+    >
       <div className="font-display text-[1.5rem] leading-none tracking-tight">
         {stage?.label ?? 'Ready'}
         {water !== null && <span className="tnum text-muted"> · {water} g</span>}

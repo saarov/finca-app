@@ -386,6 +386,40 @@
   animation: controls-in 300ms var(--ease-out) 90ms both;
 }
 
+/* Handing over from one stage to the next.
+
+   The brew screen had an authored entrance and nothing after it: the timer
+   wakes, the track draws, the controls arrive — and then for the three
+   minutes that actually matter the screen is static, while the thing it is
+   describing changes several times. A stage boundary already fires a tone and
+   a haptic; this is the same event finally reaching the eye.
+
+   It arrives from below because that is where the next stage is. The plan
+   underneath lists the stages top to bottom, so a label rising into place is
+   the same movement the reader is already tracking down the list — the
+   opposite direction would read as going back.
+
+   Small displacement on purpose. This fires four or five times during a brew,
+   at moments when somebody is pouring water and glancing over; anything with
+   more travel would be asking for attention it does not need to take. */
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility stage-in {
+  /* `backwards`, never `both`: a filling transform leaves a permanent
+     stacking context behind, which is what once trapped the log sheet under
+     the tab bar. */
+  animation: stage-in 380ms var(--ease-out) backwards;
+}
+
 /* Skeletons sweep rather than blink. A whole block fading in and out reads as
    a placeholder flashing at you; a highlight travelling across it reads as
    something being drawn. */

@@ -41,15 +41,25 @@ export function StageTicker({
         const remaining = isCurrent ? Math.max(0, Math.ceil(endsAt - elapsedS)) : null
 
         return (
+          /*
+            The other half of the handover. These rows used to snap between
+            three states — ahead, current, done — at the instant the clock
+            crossed a boundary, which made the most legible thing on the
+            screen the one that moved least. Transitioned, the accent leaves
+            one row as it arrives on the next and the eye can follow it.
+
+            Slower than the label above it, and deliberately so: the label is
+            the announcement and this is the consequence.
+          */
           <li
             key={stage.id}
-            className={`flex items-baseline gap-3 border-b border-hairline py-2.5 ${
+            className={`flex items-baseline gap-3 border-b border-hairline py-2.5 transition-[color,opacity] duration-500 ease-[var(--ease-out)] ${
               isPast ? 'opacity-40' : ''
             } ${isCurrent ? 'text-accent' : ''}`}
           >
             {timed && (
               <span
-                className={`tnum w-10 shrink-0 text-[0.8125rem] ${isCurrent ? '' : 'text-faint'}`}
+                className={`tnum w-10 shrink-0 text-[0.8125rem] transition-colors duration-500 ease-[var(--ease-out)] ${isCurrent ? '' : 'text-faint'}`}
               >
                 {stage.atS === null ? '—' : formatClock(stage.atS)}
               </span>
