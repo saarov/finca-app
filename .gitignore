@@ -25,3 +25,17 @@ coffeebags/
 
 # Promo material: reads the app, never ships with it.
 promo/
+
+# The /brag launch video — a rendered mp4, its poster, and the Hyperframes
+# project that produced them. Regenerable from the app itself, and a few
+# megabytes of binary that git would keep a copy of on every re-render.
+brag-output/
+
+# Vendored Claude Code skills — tooling, not the app, and several megabytes of
+# it. settings.json records which plugins are enabled; the skills themselves
+# are reinstalled rather than carried in the repo.
+.claude/skills/
+
+# Impeccable's per-machine workflow state. DESIGN.md and .impeccable/design.json
+# are the durable half and are committed; this one is local to this machine.
+.impeccable/config.local.json

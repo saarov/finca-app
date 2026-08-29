@@ -7,7 +7,18 @@ scripts
 supabase
 appguidelines.pages
 furtherfixes.md
+refinements.md
 CLAUDE.md
+
+# The product and design record, and the backlog. Read by whoever works on the
+# app; the build has no use for any of it.
+PRODUCT.md
+DESIGN.md
+todo.md
+
+# Agent tooling and its state.
+.claude
+.impeccable
 
 # Promo material: reads the app, never ships with it.
 promo
