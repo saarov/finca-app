@@ -266,19 +266,40 @@ export interface LastGrind {
   setting: string
   /** What that brew said to change next time, if anything. */
   advice: 'finer' | 'perfect' | 'coarser' | null
+  /**
+   * The coffee that grind was dialled on, where the brew was attached to a
+   * bag that still names one. Null for a brew logged without a bag, and for
+   * a bag whose coffee has since been deleted.
+   */
+  coffee: string | null
 }
 
 export async function lastGrindForMethod(method: string): Promise<LastGrind | null> {
   const { data, error } = await supabase
     .from('brews')
-    .select('grind_setting, grind_advice')
+    // The coffee comes along because the setting does not belong to it. This
+    // query is scoped to the method and nothing else, so the number handed
+    // back was quite possibly dialled on different beans — and a light
+    // Ethiopian and a dark Brazilian do not share a grind. Naming the coffee
+    // is what lets the number be judged rather than merely obeyed: same bag,
+    // trust it; different bag, treat it as a starting point.
+    .select('grind_setting, grind_advice, bag:bags(coffee:coffees(name))')
     .eq('method', method)
     .not('grind_setting', 'is', null)
     .order('brewed_at', { ascending: false })
     .limit(1)
     .maybeSingle()
   if (error || !data?.grind_setting) return null
-  return { setting: data.grind_setting, advice: data.grind_advice ?? null }
+  const row = data as unknown as {
+    grind_setting: string
+    grind_advice: string | null
+    bag: { coffee: { name: string } | null } | null
+  }
+  return {
+    setting: row.grind_setting,
+    advice: (row.grind_advice ?? null) as LastGrind['advice'],
+    coffee: row.bag?.coffee?.name ?? null,
+  }
 }
 
 export async function updateBrew(id: string, patch: Partial<BrewInput>): Promise<Brew> {

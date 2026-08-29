@@ -28,6 +28,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.4.1',
+    date: '2026-08-29',
+    notes: [
+      'The grind note says which coffee that setting came off. Finca remembers the last grind you used on each brewer, but it does not remember it per bag — so the number it hands back has often been dialled on different beans, and a grind that suited a dark Brazilian is the wrong place to start a light Ethiopian. The note now names the coffee it came from. Same bag, trust it; different bag, treat it as a starting point.',
+    ],
+  },
+  {
     version: 'v1.4',
     date: '2026-08-22',
     notes: [

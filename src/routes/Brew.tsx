@@ -322,6 +322,20 @@ function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
             </>
           )}
         </p>
+        {/*
+          Which beans that number came off.
+
+          The suggestion is scoped to the brewer and not to the bag, so it is
+          routinely a setting dialled on a different coffee — and a grind that
+          suited a dark Brazilian is the wrong place to start a light
+          Ethiopian. Saying so costs one quiet line and turns an instruction
+          into something the reader can weigh. Omitted rather than filled in
+          when the brew had no bag, since "on nothing in particular" tells
+          nobody anything.
+        */}
+        {lastGrind.coffee && (
+          <p className="mt-1.5 text-[0.8125rem] leading-snug text-muted">On {lastGrind.coffee}</p>
+        )}
       </div>
     </div>
   )
