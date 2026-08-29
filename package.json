@@ -18,6 +18,7 @@
     "auth:confirm": "node scripts/set-email-confirmation.mjs"
   },
   "dependencies": {
+    "@paper-design/shaders-react": "^0.0.80",
     "@supabase/supabase-js": "^2.58.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
