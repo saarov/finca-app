@@ -31,8 +31,9 @@ export const RELEASES: Release[] = [
     version: 'v1.5',
     date: '2026-08-30',
     notes: [
-      'Tasting notes, rebuilt. There are about seventy of them now instead of twenty-six — blackcurrant, bergamot, molasses, the words a bag actually uses — and the section they live in got shorter rather than longer, because one family is on screen at a time instead of all of them at once. Every note is coloured like the thing it names, so you can find caramel without reading every chip. And if you tasted something Finca has never heard of, type it: it becomes a proper note, with the rest of them, rather than a sentence in a box.',
-      'Rating a brew is a slider now. The old half-circle dial looked the part but asked you to swing a thumb around a curve, one-handed, on a form that was already scrolling — so it is a straight track you can drag along instead, red at the low end and green at the high one. The scale under your thumb never moves, so the same colour always means the same thing. Drag anywhere on it, or clear a rating you would rather not have given.',
+      'About seventy tasting notes, in seven families. Blackcurrant and bergamot, molasses and marzipan, and the mouthfeel words too — juicy, silky, lingering. Tap along the row to move between families; one shows at a time. Every note is coloured like the thing it names, so caramel and cocoa are easy to pick out without reading every word.',
+      'Tasted something that is not on the list? Type it in and it becomes a note like any other — coloured, saved with the brew, and listed beside the rest on your journal.',
+      'Rating a brew is a slider. Drag along the track, poor at the left and excellent at the right, with the ten points of the scale marked underneath. The colour under any point never moves, so the same shade always means the same score. Clear sits beside the label if you would rather not leave a rating at all.',
     ],
   },
   {
