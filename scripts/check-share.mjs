@@ -145,8 +145,25 @@ const shareLink = page.getByRole('link', { name: 'Share this brew' })
 check(await shareLink.isVisible(), 'a brew opened from the journal offers it')
 check(
   await page.getByRole('button', { name: 'Brew this again' }).isVisible(),
-  'beside brewing it again, which is the other thing you do with a good one',
+  'and brewing it again, which is the other thing you do with a good one',
 )
+
+/*
+ * Where it offers it matters. Sharing is an action about the result — the
+ * time, the score, the words — so it closes that card off rather than standing
+ * loose between two cards belonging to neither, and it has to stay there: a
+ * later tidy-up that lifts it back out into the run of buttons at the foot of
+ * the screen would still pass every assertion above.
+ */
+const inResultCard = await page.evaluate(() => {
+  const link = [...document.querySelectorAll('a')].find(
+    (a) => a.textContent.trim() === 'Share this brew',
+  )
+  const card = link?.closest('section')
+  // The result card is the one holding the big time, in the display face.
+  return Boolean(card?.querySelector('.font-display'))
+})
+check(inResultCard, 'attached to the foot of the result card, not loose beneath it')
 
 /*
  * And it is deliberately not in the header, which has no room for one.

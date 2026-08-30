@@ -108,8 +108,24 @@ export function BrewDetail() {
           follows instead of as dividing two things. And where there is no
           rating there is no rule either, so the notes take 20 instead — with
           nothing drawn between them and the ratio, the gap is the only thing
-          keeping the chips off it. */}
-      <section className="rise rounded-lg bg-surface py-6 text-center shadow-sm">
+          keeping the chips off it.
+
+          Sharing closes the card off, so the card's bottom padding is the
+          footer band rather than `py`. It is an action about *this* result —
+          the time, the score, the words — and putting it inside the thing it
+          is about says so in a way nothing detached can: a pill floating
+          between two cards belongs to neither, and the reader has to work out
+          which one it means. The rule under it runs the full width, unlike the
+          inset one above, because those two rules are doing different jobs:
+          one divides two facts, this one closes a card and hands over to an
+          action.
+
+          Not in the header beside Edit, which is where this started. A second
+          action there costs the title 35pt, and the title was already exactly
+          full: "French press · Iced" fitted with nothing to spare, and adding
+          anything clipped the end off it. A header with no room is a header
+          with no room, whether the new thing is a word or a glyph. */}
+      <section className="rise overflow-hidden rounded-lg bg-surface pt-6 text-center shadow-sm">
         <div className="tnum font-display text-[3rem] leading-none tracking-tight">
           {brew.actual_time_s !== null ? formatBrewTime(brew.actual_time_s, brew.method) : '—'}
         </div>
@@ -152,6 +168,14 @@ export function BrewDetail() {
             </div>
           </div>
         )}
+
+        <Link
+          to={`/history/${brew.id}/share`}
+          className="press mt-6 flex items-center justify-center gap-2 border-t border-hairline py-3.5 text-[0.8125rem] font-semibold text-accent"
+        >
+          <IconShare className="h-4 w-4" strokeWidth={1.9} />
+          Share this brew
+        </Link>
       </section>
 
       <section className="mt-6 rounded-lg bg-surface px-5 shadow-sm">
@@ -249,17 +273,13 @@ export function BrewDetail() {
         </section>
       )}
 
-      {/* The two things you can do with the coffee, as opposed to with the
-          record. Edit and Delete are record-keeping and live elsewhere; these
-          are here, together, because they are the two answers to "that was a
-          good one".
-
-          Not in the header beside Edit, which is where this started. A second
-          action there costs the title 35pt, and the title was already exactly
-          full: "French press · Iced" fitted with nothing to spare, and adding
-          anything clipped the end off it. A header with no room is a header
-          with no room, whether the new thing is a word or a glyph. */}
-      <div className="mt-9 flex flex-col gap-3">
+      {/* What you do with the coffee, as opposed to with the record. Edit and
+          Delete are record-keeping and live elsewhere. Sharing stood here too
+          for a version, as a second, quieter button under this one; it reads
+          better attached to the result it is about, and leaves the foot of the
+          screen with one unambiguous answer to "that was a good one" instead
+          of two buttons asking to be told apart. */}
+      <div className="mt-9">
         <Button
           variant="primary"
           full
@@ -271,13 +291,6 @@ export function BrewDetail() {
         >
           Brew this again
         </Button>
-        <Link
-          to={`/history/${brew.id}/share`}
-          className="press inline-flex w-full items-center justify-center gap-2.5 rounded-sm border border-hairline bg-surface px-5 py-3 text-[0.9375rem] font-semibold text-ink shadow-xs"
-        >
-          <IconShare className="h-[18px] w-[18px] text-accent" strokeWidth={1.8} />
-          Share this brew
-        </Link>
       </div>
 
       <section className="mt-10 border-t border-hairline pt-6">
