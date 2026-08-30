@@ -460,6 +460,32 @@
   animation: stage-in 380ms var(--ease-out) backwards;
 }
 
+/* A tasting note arriving in the chosen row.
+
+   It rises, because the list it was picked from is below the row it lands in —
+   the same reasoning as `stage-in`, and the only thing tying the two halves of
+   the picker together without resorting to flying a clone across the screen.
+   Without it the chip is simply present on the next frame, which reads as the
+   form having been edited rather than as a choice having been made.
+
+   `--ease-out` rather than the spring: a chip that overshoots its own position
+   draws the eye to the animation instead of to the word, and several of these
+   can land in a row while somebody works down a family. */
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility note-in {
+  animation: note-in 260ms var(--ease-out) backwards;
+}
+
 /* The rating readout, as the slider steps.
 
    The score is the one number on the log sheet that is a judgement rather than

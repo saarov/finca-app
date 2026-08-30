@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, InputHTMLAttributes, ButtonHTMLAttributes } from 'react'
 import { formatClock, parseDuration, round } from '../lib/format'
 import { useTicker } from '../lib/useTicker'
@@ -496,6 +496,58 @@ export function Ticker({ value, decimals = 0 }: { value: number; decimals?: numb
  * settled. Rendering that at full height is what makes it look spawned rather
  * than delivered.
  */
+/**
+ * A box that changes height at a rate the eye can follow.
+ *
+ * `Collapse` next door answers a different question. It transitions between
+ * open and shut, which it can do with `grid-template-rows` because the value
+ * itself changes — but once open it is `1fr`, and `1fr` silently re-resolves
+ * to whatever the content now needs. Nothing transitions, because as far as
+ * CSS is concerned nothing changed. So a list that gains an item, or a row of
+ * chips that wraps onto a second line, still jumps.
+ *
+ * This measures instead. The height is a real number of pixels, so growing by
+ * one wrapped row is an ordinary transition between two lengths, and the
+ * content below slides down rather than being teleported.
+ *
+ * The first measurement goes from `auto` to a px value, which does not
+ * transition — so this is free on mount and only costs anything once something
+ * actually changes.
+ */
+export function SmoothHeight({
+  children,
+  durationMs = COLLAPSE_MS,
+}: {
+  children: ReactNode
+  durationMs?: number
+}) {
+  const inner = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState<number | null>(null)
+
+  useLayoutEffect(() => {
+    const el = inner.current
+    if (!el) return
+    const measure = () => setHeight(el.offsetHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div
+      className="overflow-hidden"
+      style={{
+        height: height ?? undefined,
+        transition: `height ${durationMs}ms var(--ease-in-out)`,
+      }}
+    >
+      <div ref={inner}>{children}</div>
+    </div>
+  )
+}
+
 export function Collapse({
   open,
   durationMs = COLLAPSE_MS,

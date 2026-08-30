@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NOTE_GROUPS, isKnownNote, matchNotes, noteTint } from '../lib/tastingNotes'
 import { IconCheck, IconClose } from './Icons'
-import { Label } from './ui'
+import { Label, SmoothHeight } from './ui'
 
 /**
  * Choosing what a brew tasted of.
@@ -121,8 +121,18 @@ export function NotePicker({
         )}
       </div>
 
-      {selected.length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-1.5">
+      {/* The row makes room rather than being given it. Choosing a first note,
+          or a fourth that wraps onto a second line, moves everything below by
+          a chip's height — done in one frame that reads as the form jumping
+          under the thumb that just tapped. The margin lives inside so it
+          collapses with the row instead of holding a gap open when empty.
+
+          Each chip is keyed on its own name, so only a newly chosen one is
+          mounted and only a newly chosen one animates. The ones already there
+          stay still, which is the whole point: the eye should be drawn to the
+          arrival, not to the row redrawing itself. */}
+      <SmoothHeight>
+        <div className={`flex flex-wrap gap-1.5 ${selected.length > 0 ? 'pb-4' : ''}`}>
           {selected.map((note) => {
             const tint = noteTint(note)
             return (
@@ -131,7 +141,7 @@ export function NotePicker({
                 type="button"
                 onClick={() => toggle(note)}
                 aria-label={`Remove ${note}`}
-                className="press flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium"
+                className="note-in press flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium"
                 style={{
                   borderColor: tint,
                   color: tint,
@@ -144,7 +154,7 @@ export function NotePicker({
             )
           })}
         </div>
-      )}
+      </SmoothHeight>
 
       {/* The families. Horizontally scrollable rather than wrapped to two rows:
           a wrapping row changes height when the labels change, and a control
@@ -246,8 +256,14 @@ export function NotePicker({
           />
         </div>
 
-        {(suggestions.length > 0 || canAddOwn) && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
+        {/* Same treatment: this row appears and vanishes as somebody types, and
+            it sits directly above the Save button. */}
+        <SmoothHeight>
+          <div
+            className={`flex flex-wrap gap-1.5 ${
+              suggestions.length > 0 || canAddOwn ? 'pt-2' : ''
+            }`}
+          >
             {suggestions.map((note) => {
               const tint = noteTint(note)
               return (
@@ -255,7 +271,7 @@ export function NotePicker({
                   key={note}
                   type="button"
                   onClick={() => add(note)}
-                  className="press rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium"
+                  className="note-in press rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium"
                   style={{
                     borderColor: `color-mix(in oklab, ${tint} 34%, var(--hairline))`,
                     color: tint,
@@ -270,14 +286,14 @@ export function NotePicker({
               <button
                 type="button"
                 onClick={() => add(trimmed)}
-                className="press flex items-center gap-1.5 rounded-full border border-dashed border-accent px-3.5 py-1.5 text-[0.8125rem] font-medium text-accent"
+                className="note-in press flex items-center gap-1.5 rounded-full border border-dashed border-accent px-3.5 py-1.5 text-[0.8125rem] font-medium text-accent"
               >
                 <IconCheck className="h-3 w-3" strokeWidth={3} />
                 Add “{trimmed}”
               </button>
             )}
           </div>
-        )}
+        </SmoothHeight>
       </div>
     </div>
   )

@@ -185,6 +185,82 @@ check(
 await shot(page, 'picker')
 
 /* -------------------------------------------------------------------------- */
+console.log('\na chosen note arrives rather than appears:')
+
+/**
+ * Both halves of this are easy to get wrong in ways a still cannot show.
+ *
+ * The row of chosen notes has to make room rather than be given it — the first
+ * note, and every one that wraps onto a new line, moves the whole rest of the
+ * form. `Collapse` cannot do the second of those: once open it is `1fr`, which
+ * re-resolves to the new content height without any property changing, so
+ * nothing transitions. Hence a measured height, and hence a check that samples
+ * it mid-flight rather than trusting that a transition was declared.
+ */
+const trayHeight = () =>
+  page.evaluate(() => {
+    const el = [...document.querySelectorAll('div.overflow-hidden')].find((d) =>
+      d.style.transition.startsWith('height'),
+    )
+    return el ? +getComputedStyle(el).height.replace('px', '') : null
+  })
+const chipMotion = (name) =>
+  page.evaluate((n) => {
+    const el = [...document.querySelectorAll('button[aria-label]')].find(
+      (b) => b.getAttribute('aria-label') === `Remove ${n}`,
+    )
+    if (!el) return null
+    const s = getComputedStyle(el)
+    return { opacity: +s.opacity, transform: s.transform }
+  }, name)
+
+await page.getByRole('button', { name: /^Fruit/ }).first().click()
+await page.waitForTimeout(400)
+check((await trayHeight()) === 0, 'with nothing chosen the row takes no space at all')
+
+await page.getByRole('button', { name: 'Blackcurrant', exact: true }).click()
+const flight = []
+for (let i = 0; i < 6; i++) {
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)))
+  flight.push({ h: await trayHeight(), chip: await chipMotion('Blackcurrant') })
+}
+await page.waitForTimeout(600)
+const settled = { h: await trayHeight(), chip: await chipMotion('Blackcurrant') }
+
+const midChip = flight[2]?.chip
+check(
+  midChip !== null && midChip.opacity > 0 && midChip.opacity < 1,
+  `the chip fades in rather than being there (opacity ${midChip?.opacity?.toFixed(3)} mid-flight)`,
+)
+check(
+  midChip !== null && midChip.transform !== 'none',
+  `and rises into place from the list below it (${midChip?.transform})`,
+)
+check(settled.chip.transform === 'none' && settled.chip.opacity === 1, 'and settles at rest')
+check(
+  flight[0].h < settled.h && flight[5].h < settled.h && settled.h > 0,
+  `the row grows into its height rather than snapping to it (${flight[0].h} → ${flight[5].h} → ${settled.h})`,
+)
+
+// The case `Collapse` cannot do: already open, and gaining a wrapped row.
+let wrapped = null
+for (const n of ['Blueberry', 'Blackberry', 'Raspberry', 'Strawberry']) {
+  const before = await trayHeight()
+  await page.getByRole('button', { name: n, exact: true }).click()
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)))
+  const during = await trayHeight()
+  await page.waitForTimeout(500)
+  const after = await trayHeight()
+  if (after > before + 8) wrapped = { before, during, after }
+}
+check(wrapped !== null, 'choosing enough notes eventually wraps onto a second line')
+check(
+  wrapped !== null && wrapped.during < wrapped.after,
+  `and that row is grown into too, not jumped to (${wrapped?.before} → ${wrapped?.during} → ${wrapped?.after})`,
+)
+await shot(page, 'chosen')
+
+/* -------------------------------------------------------------------------- */
 console.log('\na word of your own becomes a note:')
 
 const input = page.getByLabel('Add a tasting note')
@@ -224,6 +300,15 @@ await shot(page, 'own-note')
 
 /* -------------------------------------------------------------------------- */
 console.log('\nit survives the round trip:')
+
+// Put the fruit back before saving. The History row caps at five notes and
+// counts the rest, so leaving them on would push the typed one out of view and
+// this would fail on the app being right.
+for (const n of ['Blackcurrant', 'Blueberry', 'Blackberry', 'Raspberry', 'Strawberry']) {
+  await page.getByRole('button', { name: `Remove ${n}` }).click()
+  await page.waitForTimeout(120)
+}
+await page.waitForTimeout(500)
 
 await page.getByRole('button', { name: 'Save brew' }).click()
 await page.waitForTimeout(2500)
