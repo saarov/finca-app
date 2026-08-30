@@ -6,6 +6,7 @@ import { isConfigured } from './lib/supabase'
 import { BottomNav } from './components/BottomNav'
 import { StatusBanner } from './components/StatusBanner'
 import { Toaster } from './components/Toaster'
+import { VersionNote } from './components/VersionNote'
 import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
 import { NewPassword } from './routes/NewPassword'
@@ -108,6 +109,9 @@ function Gate() {
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-40 flex flex-col items-center gap-2 px-6">
         <Toaster />
         <StatusBanner />
+        {/* Last, so it sits nearest the thumb: it is the only one of the three
+            that wants to be tapped. */}
+        <VersionNote />
       </div>
       <BottomNav />
     </BrewSessionProvider>

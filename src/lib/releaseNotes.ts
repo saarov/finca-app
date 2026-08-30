@@ -33,6 +33,7 @@ export const RELEASES: Release[] = [
     notes: [
       'About seventy tasting notes, in seven families. Blackcurrant and bergamot, molasses and marzipan, and the mouthfeel words too — juicy, silky, lingering. Tap along the row to move between families; one shows at a time. Every note is coloured like the thing it names, so caramel and cocoa are easy to pick out without reading every word.',
       'Tasted something that is not on the list? Type it in and it becomes a note like any other — coloured, saved with the brew, and listed beside the rest on your journal.',
+      'Finca now says when it has updated. A note appears above the tab bar naming the version you have just moved to, and tapping it opens this page. Ignore it and it takes itself away after a few seconds; either way it only ever appears once per release.',
       'Rating a brew is a slider. Drag along the track, poor at the left and excellent at the right, with the ten points of the scale marked underneath. The colour under any point never moves, so the same shade always means the same score. Clear sits beside the label if you would rather not leave a rating at all.',
     ],
   },
