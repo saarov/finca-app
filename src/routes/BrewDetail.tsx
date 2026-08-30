@@ -94,7 +94,21 @@ export function BrewDetail() {
         </Link>
       }
     >
-      <section className="rise rounded-lg bg-surface py-7 text-center shadow-sm">
+      {/* The card's vertical rhythm is a progression, not one gap repeated, and
+          it goes 10 · 16 · 24: the ratio sits 10 under the time because those
+          two are one fact stated twice, the rating stands 16 off because it is
+          a different fact, and the frame is 24, which has to be the largest
+          plain gap or the contents stop looking held rather than merely
+          contained. Levelling all of these up to one comfortable number is what
+          had made the card taller than the four things in it.
+
+          The hairline gets 16 on each side rather than air above and none
+          below: a rule with room on one side only reads as belonging to what
+          follows instead of as dividing two things. And where there is no
+          rating there is no rule either, so the notes take 20 instead — with
+          nothing drawn between them and the ratio, the gap is the only thing
+          keeping the chips off it. */}
+      <section className="rise rounded-lg bg-surface py-6 text-center shadow-sm">
         <div className="tnum font-display text-[3rem] leading-none tracking-tight">
           {brew.actual_time_s !== null ? formatBrewTime(brew.actual_time_s, brew.method) : '—'}
         </div>
@@ -111,7 +125,7 @@ export function BrewDetail() {
             in it is centred text. The slider needs real width, so it brings its
             own gutter and a cap that keeps it off the edges. */}
         {brew.rating !== null && (
-          <div className="mx-auto mt-5 max-w-[260px] px-5">
+          <div className="mx-auto mt-4 max-w-[260px] px-5">
             <RatingSlider value={brew.rating} />
           </div>
         )}
@@ -125,7 +139,7 @@ export function BrewDetail() {
         {brew.tasting_notes.length > 0 && (
           <div
             className={`mx-auto max-w-[300px] px-5 ${
-              brew.rating !== null ? 'mt-5 border-t border-hairline pt-5' : 'mt-5'
+              brew.rating !== null ? 'mt-4 border-t border-hairline pt-4' : 'mt-5'
             }`}
           >
             <div className="flex flex-wrap justify-center gap-1.5">
