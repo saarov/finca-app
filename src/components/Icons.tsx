@@ -29,13 +29,39 @@ function Svg({
   )
 }
 
-/** A pour-over cone above a cup, with a drop between them. */
+/**
+ * A dripper above a cup.
+ *
+ * Every decision here is about the 24px it is actually seen at.
+ *
+ * The cone ends in a flat outlet rather than a point. A point is a funnel — a
+ * thing you pour through — and the flat is the one detail that says this is a
+ * brewer with a hole in the bottom and a paper in it. Two units of flat
+ * between the corner curves is the least that still reads as a flat once the
+ * whole drawing is twenty-four pixels tall.
+ *
+ * The cup is wider than it used to be, and deep enough to be a bowl rather
+ * than a tray. The cone is the biggest thing here by some way, and the old cup
+ * was small enough under it that the icon hung off its own top edge.
+ *
+ * The gap between them is quoted in stroke, not in path. At the weight the
+ * active tab draws, the line eats nearly a unit off each side of it, so the
+ * 3.7 between the two shapes is 1.8 of actual daylight — close, which is the
+ * point: they should read as a dripper standing on a cup, one object, and the
+ * wider gaps tried on the way here read as two objects that happened to be
+ * stacked. Anything tighter and the two strokes close up at tab-bar size.
+ *
+ * The vertical centring is on the same reckoning, since the strokes on the
+ * outer edges count too: the paths sit a little high of centre so that the
+ * finished icon sits on it. And the whole thing is drawn to the extents its
+ * neighbours use — a hair under the bag, a hair over the clock — because what
+ * makes a row of icons look level is their ink, not their boxes.
+ */
 export function IconBrew(props: IconProps) {
   return (
     <Svg {...props}>
-      <path d="M4.6 4.9h14.8a1 1 0 0 1 .8 1.6l-4.7 6.2a1.4 1.4 0 0 1-1.1.5h-3.8a1.4 1.4 0 0 1-1.1-.5L3.8 6.5a1 1 0 0 1 .8-1.6z" />
-      <path d="M12 13.4v1.5" />
-      <path d="M7.9 17.1h8.2v1.2a2.9 2.9 0 0 1-2.9 2.9h-2.4a2.9 2.9 0 0 1-2.9-2.9z" />
+      <path d="M5.47 4.84Q4.9 3.9 6 3.9L18 3.9Q19.1 3.9 18.53 4.84L14.97 10.79Q14.3 11.9 13 11.9L11 11.9Q9.7 11.9 9.03 10.79Z" />
+      <path d="M7.3 15.6L16.7 15.6L16.7 17.85Q16.7 20.1 13.1 20.1L10.9 20.1Q7.3 20.1 7.3 17.85Z" />
     </Svg>
   )
 }
