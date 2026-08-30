@@ -164,6 +164,67 @@ check(
 )
 
 /* -------------------------------------------------------------------------- */
+console.log('\nthe thumb sticks to the finger:')
+
+/**
+ * The thing a slider is not allowed to do is lag.
+ *
+ * This shipped broken once and no assertion here noticed, because every check
+ * was on the value rather than on the motion: `transition: width none` is not
+ * valid CSS, assigning an invalid value to an inline style is a no-op rather
+ * than a reset, so the element kept the previous render's 260ms ease and spent
+ * the whole drag gliding towards the finger. The values were all correct the
+ * entire time. It took a screen recording off a phone to see it.
+ *
+ * So: press, jump a long way in a single move, give it one frame, and ask where
+ * the thumb actually is. Following, it is under the pointer. Eased over 260ms,
+ * one frame in, it has barely left.
+ */
+const lag = await (async () => {
+  const y = box.y + box.height / 2
+  const from = box.x + box.width * 0.15
+  const to = box.x + box.width * 0.85
+  await page.mouse.move(from, y)
+  await page.mouse.down()
+  await page.mouse.move(to, y)
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const p = await parts(page)
+  await page.mouse.up()
+  await page.waitForTimeout(400)
+  return { centre: p.thumb.x + p.thumb.w / 2, pointer: to, travel: to - from }
+})()
+check(
+  Math.abs(lag.centre - lag.pointer) < 12,
+  `one frame after a ${Math.round(lag.travel)}px jump the thumb is on the pointer, not easing after it (off by ${Math.round(lag.centre - lag.pointer)}px)`,
+)
+
+/* -------------------------------------------------------------------------- */
+console.log('\nthe scale is marked, and the marks line up with it:')
+
+const marks = await page.evaluate(() => {
+  const slider = document.querySelector('div[role="slider"]')
+  const pad = slider.firstElementChild
+  const row = [...pad.children].find((el) => el.className.includes('relative') && el !== pad.firstElementChild)
+  if (!row) return null
+  return [...row.children].map((el) => {
+    const r = el.getBoundingClientRect()
+    return { centre: r.x + r.width / 2, h: Math.round(r.height), lit: getComputedStyle(el).backgroundColor }
+  })
+})
+check(marks !== null && marks.length === 10, `ten marks, one per stop (${marks?.length})`)
+if (marks) {
+  // Each mark must sit where the thumb lands on it, not on a tenth of the row.
+  const worst = Math.max(
+    ...marks.map((m, i) => {
+      const want = high.track.x + (i / 9) * high.track.w
+      return Math.abs(m.centre - want)
+    }),
+  )
+  check(worst <= 1.5, `every mark sits under the value it names (worst ${worst.toFixed(1)}px)`)
+  check(marks[0].h > marks[1].h, 'the ends are taller than the steps between them')
+}
+
+/* -------------------------------------------------------------------------- */
 console.log('\nthe colour ramp is fixed to the track, not to the value:')
 
 const two = await dragTo(0.1)
@@ -180,6 +241,32 @@ check(
   two.thumbColour !== nine.thumbColour,
   `the thumb takes the colour under it (${two.thumbColour} → ${nine.thumbColour})`,
 )
+
+/* -------------------------------------------------------------------------- */
+console.log('\nthe readout is struck, not swapped:')
+
+/**
+ * Keyed elements, so the animation has to restart rather than only run once on
+ * mount. The numeral moves on every step and the word only when the band it
+ * names changes — asking the browser what is actually running is the only way
+ * to tell those two apart, since both look identical in a still.
+ */
+const running = async () =>
+  page.evaluate(() =>
+    document.getAnimations().map((a) => a.animationName ?? '').filter(Boolean),
+  )
+
+await slider.press('Home') // 1, Poor
+await page.waitForTimeout(400)
+await slider.press('ArrowRight') // 2, still Poor
+const withinBand = await running()
+check(withinBand.includes('rating-step'), 'the numeral restarts on a step inside the band')
+check(!withinBand.includes('rating-word'), 'and the word, saying the same thing, stays put')
+
+await page.waitForTimeout(400)
+await slider.press('ArrowRight') // 3, now Fair
+const acrossBand = await running()
+check(acrossBand.includes('rating-word'), 'the word moves when the band under it changes')
 
 /* -------------------------------------------------------------------------- */
 console.log('\nit answers a keyboard:')

@@ -420,6 +420,49 @@
   animation: stage-in 380ms var(--ease-out) backwards;
 }
 
+/* The rating readout, as the slider steps.
+
+   The score is the one number on the log sheet that is a judgement rather than
+   a measurement, and while a thumb is moving it is the only thing on screen
+   confirming where that judgement has landed. Swapping the glyph alone made a
+   drag feel like scrubbing a text field.
+
+   Deliberately tiny, and deliberately no fade. This replays on every one of the
+   ten steps, so anything with travel would strobe, and anything fading through
+   transparent would read as the numeral flickering rather than as it landing.
+   A little compression and release is enough to make the figure feel struck. */
+@keyframes rating-step {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@utility rating-step {
+  animation: rating-step 140ms var(--ease-spring) backwards;
+}
+
+/* The word underneath moves only when the band does — five times across the
+   whole scale rather than ten. It is a slower, softer change than the numeral
+   because it is a coarser fact, and because a word restarting its animation on
+   every step while saying the same thing is the definition of noise. */
+@keyframes rating-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.2rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility rating-word {
+  animation: rating-word 240ms var(--ease-out) backwards;
+}
+
 /* Skeletons sweep rather than blink. A whole block fading in and out reads as
    a placeholder flashing at you; a highlight travelling across it reads as
    something being drawn. */

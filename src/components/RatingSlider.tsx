@@ -72,7 +72,12 @@ export function RatingSlider({
   const dragging = dragPosition !== null
   const position = dragPosition ?? (value === null ? 0 : positionOf(value))
   const colour = value === null ? 'var(--faint)' : `var(--rating-${band(value)})`
-  const ease = dragging ? 'none' : '260ms var(--ease-out)'
+  // `0s`, not `none`. `transition: width none` fails to parse, and assigning an
+  // invalid value to an inline style is a no-op rather than a reset — so the
+  // element quietly kept the 260ms eased transition from the previous render
+  // and spent every drag easing towards the finger instead of sticking to it.
+  // On a phone that reads as lag, which is the one thing a slider may not do.
+  const ease = dragging ? '0s' : '260ms var(--ease-out)'
 
   /** Where on the track a pointer is: the raw position, and the point it picks. */
   const readPointer = (clientX: number): { position: number; value: number } => {
@@ -103,7 +108,7 @@ export function RatingSlider({
       {(value !== null || dragging) && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute rounded-full border-[3px] bg-surface shadow-sm"
+          className="pointer-events-none absolute rounded-full border-[3px] bg-surface"
           style={{
             top: -6,
             height: 22,
@@ -111,12 +116,61 @@ export function RatingSlider({
             borderColor: colour,
             left: `calc(${position} * (100% - ${THUMB_INSET * 2}px))`,
             transform: dragging ? 'scale(1.12)' : 'scale(1)',
-            transition: `left ${ease}, transform 180ms var(--ease-spring), border-color 260ms var(--ease-out)`,
+            // A held thumb grows a halo in its own colour rather than a heavier
+            // shadow: under a fingertip the thumb itself is hidden, and the
+            // halo is the part that still shows around the edge of the finger.
+            boxShadow: dragging
+              ? `0 0 0 7px color-mix(in oklab, ${colour} 20%, transparent)`
+              : 'var(--elev-sm)',
+            transition: `left ${ease}, transform 180ms var(--ease-spring), border-color 260ms var(--ease-out), box-shadow 180ms var(--ease-out)`,
           }}
         />
       )}
 
-      <div className="tnum mt-2.5 flex justify-between text-[0.6875rem] text-faint">
+      {/* Ten marks, at the ten places the thumb can actually stop.
+          
+          Without them this is a progress bar — a thing that fills — and a
+          rating is not a quantity of anything. The marks say the scale is
+          stepped and say where the steps are, which is what the arc's tick row
+          used to do before the ticks became a second control doing the first
+          one's job. These are marks, not buttons: the track above is already
+          tappable along its whole length.
+          
+          They are positioned by the same fraction as the thumb rather than
+          spread evenly through a flex row, because those two are not the same
+          places — ten equal columns would centre each mark half a slot away
+          from the value it names, and every one of them would sit slightly off
+          the thumb that lands on it.
+
+          The arithmetic still differs from the thumb's, because the two are
+          measured against different boxes. The thumb is an absolute child of
+          the padded wrapper, so its 100% includes the thumb's own overhang and
+          has to have it taken back out; this row is an ordinary block inside
+          that padding, so its 100% is already exactly the track. */}
+      <div aria-hidden="true" className="relative mt-2 h-[7px]">
+        {Array.from({ length: RATING_MAX }, (_, i) => i).map((i) => {
+          const n = i + 1
+          const end = n === 1 || n === RATING_MAX
+          return (
+            <span
+              key={n}
+              className="absolute top-0 w-px"
+              style={{
+                left: `${(i / (RATING_MAX - 1)) * 100}%`,
+                height: end ? 7 : 4,
+                transform: 'translateX(-50%)',
+                // The lit run takes the current value's colour, not each mark's
+                // own: five colours down one row reads as speckle, and one
+                // travelling colour reads as a reading being taken.
+                backgroundColor: value !== null && n <= value ? colour : 'var(--hairline)',
+                transition: 'background-color 260ms var(--ease-out)',
+              }}
+            />
+          )
+        })}
+      </div>
+
+      <div className="tnum mt-1 flex justify-between text-[0.6875rem] text-faint">
         <span>1</span>
         <span>{RATING_MAX}</span>
       </div>
@@ -139,13 +193,20 @@ export function RatingSlider({
         <span className="text-[0.8125rem] text-faint">{onChange ? 'Drag to rate' : 'Not rated'}</span>
       ) : (
         <>
+          {/* Keyed on the value so the animation restarts on every step, and on
+              the band so the word only moves when it actually changes. */}
           <span
-            className="tnum font-display text-[2rem] leading-none transition-colors"
+            key={value}
+            className="rating-step tnum font-display text-[2rem] leading-none transition-colors"
             style={{ color: colour }}
           >
             {value}
           </span>
-          <span className="mt-0.5 text-[0.8125rem] transition-colors" style={{ color: colour }}>
+          <span
+            key={`w${band(value)}`}
+            className="rating-word mt-0.5 text-[0.8125rem] transition-colors"
+            style={{ color: colour }}
+          >
             {ratingWord(value)}
           </span>
         </>
