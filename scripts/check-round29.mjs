@@ -343,6 +343,13 @@ for (const n of ['Blackcurrant', 'Blueberry', 'Blackberry', 'Raspberry', 'Strawb
 }
 await page.waitForTimeout(500)
 
+// A score too, since where the notes sit is a question about the card they
+// share with it.
+const rating = page.locator('div[role="slider"]')
+await rating.scrollIntoViewIfNeeded()
+await rating.press('End')
+await page.waitForTimeout(400)
+
 await page.getByRole('button', { name: 'Save brew' }).click()
 await page.waitForTimeout(2500)
 await page.goto(`${BASE}/history`, { waitUntil: 'networkidle' })
@@ -353,7 +360,86 @@ const row = await page.evaluate(() => {
 })
 check(row !== null && /Bubblegum/.test(row), `the typed note is on the History row (${row})`)
 
+// Filled in the log too, and readable at the smaller size. Knocked-out text at
+// eleven pixels blooms in a way the ratio alone does not warn about, so the
+// dense row wears the wash rather than the solid fill.
+const rowChips = await page.evaluate(() => {
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = 1
+  const ctx = cv.getContext('2d', { willReadFrequently: true })
+  const px = (css) => {
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, 1, 1)
+    ctx.fillStyle = css
+    ctx.fillRect(0, 0, 1, 1)
+    const d = ctx.getImageData(0, 0, 1, 1).data
+    return [d[0], d[1], d[2]]
+  }
+  const lum = (p) =>
+    p
+      .map((v) => {
+        const s = v / 255
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+      })
+      .reduce((a, v, i) => a + [0.2126, 0.7152, 0.0722][i] * v, 0)
+  const ratio = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+    return (x + 0.05) / (y + 0.05)
+  }
+  const row = document.querySelector('a[href^="/history/"]')
+  if (!row) return null
+  return [...row.querySelectorAll('span')]
+    .filter((el) => el.className.includes('rounded-full') && el.textContent.trim())
+    .map((el) => {
+      const st = getComputedStyle(el)
+      return {
+        note: el.textContent.trim(),
+        filled: st.backgroundColor !== 'rgba(0, 0, 0, 0)',
+        ratio: +ratio(px(st.color), px(st.backgroundColor)).toFixed(2),
+      }
+    })
+})
+check(rowChips !== null && rowChips.length > 0, `the row's notes are chips, not tinted words (${rowChips?.length})`)
+check(
+  rowChips !== null && rowChips.every((c) => c.filled),
+  'each one filled with its own colour',
+)
+check(
+  rowChips !== null && rowChips.every((c) => c.ratio >= 4.5),
+  `and readable at the smaller size (floor ${Math.min(...(rowChips ?? [{ ratio: 0 }]).map((c) => c.ratio))})`,
+)
+
 const href = await page.locator('a[href^="/history/"]').first().getAttribute('href')
+
+/* -------------------------------------------------------------------------- */
+console.log('\nthe notes sit with the score, as part of the result:')
+
+await page.goto(`${BASE}${href}`, { waitUntil: 'networkidle' })
+await page.waitForTimeout(1200)
+const placed = await page.evaluate(() => {
+  const rating = [...document.querySelectorAll('div[aria-label]')].find((d) =>
+    /of 10,/.test(d.getAttribute('aria-label')),
+  )
+  const note = [...document.querySelectorAll('span')].find(
+    (el) => el.textContent.trim() === 'Bubblegum' && el.className.includes('rounded-full'),
+  )
+  if (!rating || !note) return null
+  return {
+    sameCard: rating.closest('section') === note.closest('section'),
+    // The card is the first thing on the screen; a separate section would not be.
+    firstCard: note.closest('section') === document.querySelector('section'),
+    stillHasHeading: /TASTING NOTES/i.test(document.body.innerText),
+  }
+})
+check(placed !== null, 'the brew page shows both the score and the notes')
+check(placed && placed.sameCard, 'in the same card, not a screen apart')
+check(placed && placed.firstCard, 'and that card is the result card at the top')
+check(
+  placed && !placed.stillHasHeading,
+  'with no second Tasting notes section left behind further down',
+)
+await shot(page, 'result-card')
+
 await page.goto(`${BASE}${href}/edit`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(1000)
 check(

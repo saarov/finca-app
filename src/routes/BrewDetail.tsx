@@ -115,6 +115,28 @@ export function BrewDetail() {
             <RatingSlider value={brew.rating} />
           </div>
         )}
+
+        {/* The notes belong up here with the score rather than in a section of
+            their own further down. What a brew was is the time and the ratio;
+            how it went is the rating and the words, and those two were being
+            read a screen apart. A hairline rather than a heading: inside a card
+            this small, a second SECTION LABEL would announce them as a separate
+            subject again. */}
+        {brew.tasting_notes.length > 0 && (
+          <div
+            className={`mx-auto max-w-[300px] px-5 ${
+              brew.rating !== null ? 'mt-5 border-t border-hairline pt-5' : 'mt-5'
+            }`}
+          >
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {brew.tasting_notes.map((note) => (
+                <span key={note} className={NOTE_CHIP_CLASS} style={noteChipColours(note, true)}>
+                  {note}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="mt-6 rounded-lg bg-surface px-5 shadow-sm">
@@ -189,22 +211,6 @@ export function BrewDetail() {
                 </div>
               )
             })}
-          </div>
-        </section>
-      )}
-
-      {brew.tasting_notes.length > 0 && (
-        <section className="mt-8">
-          <SectionHeading>Tasting notes</SectionHeading>
-          <div className="flex flex-wrap gap-1.5">
-            {/* Solid, like every other note that is on a brew. These used to
-                be a pale wash with the hue as the label, which is the one
-                combination that fails to be readable. */}
-            {brew.tasting_notes.map((note) => (
-              <span key={note} className={NOTE_CHIP_CLASS} style={noteChipColours(note, true)}>
-                {note}
-              </span>
-            ))}
           </div>
         </section>
       )}

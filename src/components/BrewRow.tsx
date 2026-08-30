@@ -3,12 +3,12 @@ import { RatingScore } from './RatingSlider'
 
 import { IconCheck, IconChevron } from './Icons'
 import { methodLabel } from '../lib/methods'
-import { noteTint } from '../lib/tastingNotes'
+import { NOTE_CHIP_CLASS_SM, noteChipColours } from '../lib/tastingNotes'
 import { formatDate, formatTimeOfDay } from '../lib/format'
 import { formatBrewRatio, formatBrewTime } from '../lib/methods'
 import type { BrewWithBag } from '../lib/types'
 
-const NOTES_SHOWN = 5
+const NOTES_SHOWN = 4
 
 /** One line in the History feed or a coffee's brew list. */
 export function BrewRow({
@@ -39,7 +39,10 @@ export function BrewRow({
     .filter(Boolean)
     .join(' · ')
 
-  const shell = `press-subtle flex w-full items-center gap-3 border-b border-hairline py-4 text-left last:border-b-0${
+  // Top-aligned, not centred. A row with two lines of note chips is twice the
+  // height of one without, and centring left the score floating in the gap
+  // between the chip rows rather than beside the brew it scores.
+  const shell = `press-subtle flex w-full items-start gap-3 border-b border-hairline py-4 text-left last:border-b-0${
     enterDelayMs === undefined ? '' : ' rise'
   }`
   const style = enterDelayMs === undefined ? undefined : { animationDelay: `${enterDelayMs}ms` }
@@ -64,25 +67,35 @@ export function BrewRow({
         <div className="mt-0.5 truncate text-[0.8125rem] text-faint">{subtitle}</div>
 
         {/* How a cup tasted is the reason to scan the log at all, so it
-            belongs in the row rather than only behind a tap. Five, then a
-            count: enough to recognise a brew, short enough to stay one line
-            on a phone. */}
+            belongs in the row rather than only behind a tap — and as the same
+            filled chips it wears everywhere else, so a colour learned while
+            logging a brew is the colour you scan for later.
+
+            Four, then a count. It was five as plain tinted words on one
+            truncated line; chips are wider than the words they hold, and a
+            fifth pushed the row to a third line often enough to make the list
+            ragged. */}
         {brew.tasting_notes.length > 0 && (
-          <div className="mt-1 truncate text-[0.8125rem]">
-            {brew.tasting_notes.slice(0, NOTES_SHOWN).map((note, i) => (
-              <span key={note}>
-                {i > 0 && <span className="text-hairline"> · </span>}
-                <span style={{ color: noteTint(note) }}>{note}</span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            {brew.tasting_notes.slice(0, NOTES_SHOWN).map((note) => (
+              <span
+                key={note}
+                className={NOTE_CHIP_CLASS_SM}
+                style={noteChipColours(note, false)}
+              >
+                {note}
               </span>
             ))}
             {brew.tasting_notes.length > NOTES_SHOWN && (
-              <span className="text-faint"> +{brew.tasting_notes.length - NOTES_SHOWN}</span>
+              <span className="tnum text-[0.6875rem] text-faint">
+                +{brew.tasting_notes.length - NOTES_SHOWN}
+              </span>
             )}
           </div>
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2.5 pt-px">
         {brew.rating !== null && <RatingScore value={brew.rating} />}
         {selecting ? (
           <span
