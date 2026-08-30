@@ -229,6 +229,19 @@ export function noteTint(note: string): string {
 }
 
 /**
+ * The hue a note wears, by name rather than as a CSS variable.
+ *
+ * `noteTint` above is the answer for anything painted by the stylesheet, which
+ * is nearly everything. A share image is drawn on a canvas, where `var(--x)`
+ * means nothing and the colour has to be a value — so that one asks which hue
+ * and looks the value up itself. Null for a note somebody typed, which has no
+ * hue of its own and takes the accent wherever it is drawn.
+ */
+export function noteHue(note: string): NoteHue | null {
+  return HUE_OF_NOTE.get(note) ?? null
+}
+
+/**
  * How a note chip is painted, in either of its two states.
  *
  * One rule, in one place, because a note appears in four: the chosen row, the

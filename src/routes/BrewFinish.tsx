@@ -31,6 +31,7 @@ import { METHODS, iceSplit, stripStageTimes, targetWaterG } from '../lib/methods
 import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
 import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
 import { toast } from '../lib/toast'
+import { offerShare } from '../lib/shareOffer'
 import { compressImage } from '../lib/storage'
 import { GRIND_ADVICE, adviceShort, type GrindAdvice } from '../lib/grindAdvice'
 import { DialInAsk } from '../components/DialInSheet'
@@ -179,6 +180,11 @@ export function BrewFinish({
       const photo_path = photo ? await uploadBrewPhoto(photo) : null
       await createBrew({ ...row, bag_id: finalBagId, photo_path })
       toast('Brew saved')
+      // Only on this path. A queued brew has no row on the server yet, so a
+      // share screen opened against it would read as a brew that does not
+      // exist — offline the app says the one true thing it can, which is that
+      // the brew is safe.
+      offerShare(brewId)
       finish()
     } catch (e: unknown) {
       if (!isNetworkError(e)) {

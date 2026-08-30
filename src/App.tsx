@@ -6,6 +6,7 @@ import { isConfigured } from './lib/supabase'
 import { BottomNav } from './components/BottomNav'
 import { StatusBanner } from './components/StatusBanner'
 import { Toaster } from './components/Toaster'
+import { ShareOffer } from './components/ShareOffer'
 import { VersionNote } from './components/VersionNote'
 import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
@@ -20,6 +21,7 @@ import { CoffeeDetail } from './routes/CoffeeDetail'
 import { History } from './routes/History'
 import { BrewDetail } from './routes/BrewDetail'
 import { BrewEdit } from './routes/BrewEdit'
+import { BrewShare } from './routes/BrewShare'
 import { Settings } from './routes/Settings'
 
 export function App() {
@@ -96,6 +98,7 @@ function Gate() {
           <Route path="/history" element={<History />} />
           <Route path="/history/:id" element={<BrewDetail />} />
           <Route path="/history/:id/edit" element={<BrewEdit />} />
+          <Route path="/history/:id/share" element={<BrewShare />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/whats-new" element={<WhatsNew />} />
@@ -109,9 +112,12 @@ function Gate() {
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-40 flex flex-col items-center gap-2 px-6">
         <Toaster />
         <StatusBanner />
-        {/* Last, so it sits nearest the thumb: it is the only one of the three
-            that wants to be tapped. */}
+        {/* Last, nearest the thumb: these two are the ones that want to be
+            tapped. The share offer sits below the toast on purpose — the save
+            is the news and this is what you might do about it, and they are
+            read in that order. */}
         <VersionNote />
+        <ShareOffer />
       </div>
       <BottomNav />
     </BrewSessionProvider>

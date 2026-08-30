@@ -28,6 +28,15 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.7',
+    date: '2026-08-30',
+    notes: [
+      'A brew can be shared as a picture. Save one and Finca offers it; the offer waits until you take it or dismiss it, so nothing has to be caught before it vanishes. Choose a story, which fills a phone screen, or a card, which is the shape of a post. Both carry the coffee, the time, the recipe, what you set the grinder to and how you rated it, with your tasting notes in their own colours.',
+      'Every picture comes in a few backgrounds: the photograph of the brew, the photograph of the bag, or none at all. The plain ones have no background of their own, so they sit on whatever you put behind them — there are two of those for a story, one drawn to go on something light and one on something dark.',
+      'The story version is laid out to clear the space Instagram puts its own buttons in, at the top and the bottom, so nothing you meant to show gets covered by the reply box.',
+    ],
+  },
+  {
     version: 'v1.6',
     date: '2026-08-30',
     notes: [
