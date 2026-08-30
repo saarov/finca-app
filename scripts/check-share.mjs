@@ -138,9 +138,35 @@ await page.getByRole('link', { name: 'History' }).click()
 await page.waitForTimeout(900)
 check(!(await offer.isVisible().catch(() => false)), 'and it stays away')
 
-console.log('\nthe share screen:')
-const href = await page.locator('a[href^="/history/"]').first().getAttribute('href')
-await page.goto(`${base}${href}/share`, { waitUntil: 'networkidle' })
+console.log('\nany brew can be shared, not only the one just made:')
+await page.locator('a[href^="/history/"]').first().click()
+await page.waitForSelector('text=Brew this again')
+const shareLink = page.getByRole('link', { name: 'Share this brew' })
+check(await shareLink.isVisible(), 'a brew opened from the journal offers it')
+check(
+  await page.getByRole('button', { name: 'Brew this again' }).isVisible(),
+  'beside brewing it again, which is the other thing you do with a good one',
+)
+
+/*
+ * And it is deliberately not in the header, which has no room for one.
+ *
+ * This started there, beside Edit, and it does not fit: a second action costs
+ * the title 35pt, and measuring the header found it was already full without
+ * one — "French press · Iced", the longest title the app can write, needs
+ * 251pt of the 246 an Edit-only header leaves it. So the assertion is not
+ * "the title fits" (it does not, and never did, by five points), but that
+ * nothing has been added up there to make it worse.
+ */
+const headerActions = await page
+  .locator('header a, header button')
+  .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent.trim()))
+check(
+  JSON.stringify(headerActions) === JSON.stringify(['Back', 'Edit']),
+  `the header still carries one action and a way back (${headerActions.join(', ')})`,
+)
+
+await shareLink.click()
 await page.waitForTimeout(3200)
 
 check(await page.getByRole('button', { name: /^Story/ }).isVisible(), 'Story is offered')

@@ -98,6 +98,29 @@ export function IconSettings(props: IconProps) {
   )
 }
 
+/**
+ * The share glyph: a tray with something leaving it upwards.
+ *
+ * The one icon in this set that is not drawn for Finca. It is the shape iOS
+ * puts on every share control, and a hand-drawn alternative would be a worse
+ * icon for being more ours — this is a place where being instantly recognised
+ * beats being characteristic, because the whole point of it is that somebody
+ * looks at a header and knows without reading which one sends a picture.
+ *
+ * The tray is drawn as an open path rather than a closed box with the arrow
+ * over it: the gap is where the arrow leaves, and closing it would put a line
+ * across the one thing the icon is about.
+ */
+export function IconShare(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8.6 9.4H6.4a2 2 0 0 0-2 2v7.1a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-7.1a2 2 0 0 0-2-2h-2.2" />
+      <path d="M12 13.6V3.5" />
+      <path d="M8.5 7 12 3.5 15.5 7" />
+    </Svg>
+  )
+}
+
 export function IconBack(props: IconProps) {
   return (
     <Svg {...props}>

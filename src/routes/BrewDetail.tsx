@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { RatingSlider } from '../components/RatingSlider'
 import { Button, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '../components/ui'
+import { IconShare } from '../components/Icons'
 import { deleteBrew, getBrew } from '../lib/db'
 import { signedPhotoUrl } from '../lib/storage'
 import { adviceLabel } from '../lib/grindAdvice'
@@ -248,7 +249,17 @@ export function BrewDetail() {
         </section>
       )}
 
-      <div className="mt-9">
+      {/* The two things you can do with the coffee, as opposed to with the
+          record. Edit and Delete are record-keeping and live elsewhere; these
+          are here, together, because they are the two answers to "that was a
+          good one".
+
+          Not in the header beside Edit, which is where this started. A second
+          action there costs the title 35pt, and the title was already exactly
+          full: "French press · Iced" fitted with nothing to spare, and adding
+          anything clipped the end off it. A header with no room is a header
+          with no room, whether the new thing is a word or a glyph. */}
+      <div className="mt-9 flex flex-col gap-3">
         <Button
           variant="primary"
           full
@@ -260,6 +271,13 @@ export function BrewDetail() {
         >
           Brew this again
         </Button>
+        <Link
+          to={`/history/${brew.id}/share`}
+          className="press inline-flex w-full items-center justify-center gap-2.5 rounded-sm border border-hairline bg-surface px-5 py-3 text-[0.9375rem] font-semibold text-ink shadow-xs"
+        >
+          <IconShare className="h-[18px] w-[18px] text-accent" strokeWidth={1.8} />
+          Share this brew
+        </Link>
       </div>
 
       <section className="mt-10 border-t border-hairline pt-6">
