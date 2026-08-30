@@ -14,6 +14,7 @@ import {
   TextInput,
 } from '../components/ui'
 import { IconChevron, IconHistory } from '../components/Icons'
+import { NotePicker } from '../components/NotePicker'
 import { RatingField } from '../components/RatingSlider'
 import { PhotoInput } from '../components/PhotoInput'
 import { uploadBrewPhoto } from '../lib/storage'
@@ -27,7 +28,6 @@ import {
 import { CoffeePicker } from '../components/CoffeePicker'
 import { useBrewSession } from '../lib/brewSession'
 import { METHODS, iceSplit, stripStageTimes, targetWaterG } from '../lib/methods'
-import { NOTE_GROUPS, noteTint } from '../lib/tastingNotes'
 import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
 import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
 import { toast } from '../lib/toast'
@@ -110,9 +110,6 @@ export function BrewFinish({
       .catch(() => setCoffees([]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
-
-  const toggleNote = (note: string) =>
-    setNotes((prev) => (prev.includes(note) ? prev.filter((n) => n !== note) : [...prev, note]))
 
   const canSave = !saving && (newCoffee === null || newCoffee.name.trim().length > 0)
 
@@ -403,7 +400,7 @@ export function BrewFinish({
           )}
         </div>
 
-        <NotesStep selected={notes} onToggle={toggleNote} />
+        <NotePicker selected={notes} onChange={setNotes} />
 
         <Field label="Anything else">
           <textarea
@@ -549,47 +546,3 @@ function Summary({
   )
 }
 
-function NotesStep({
-  selected,
-  onToggle,
-}: {
-  selected: string[]
-  onToggle: (note: string) => void
-}) {
-  return (
-    <div>
-      <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
-        <Label>Tasting notes</Label>
-        {selected.length > 0 && (
-          <span className="tnum text-[0.8125rem] text-faint">{selected.length} chosen</span>
-        )}
-      </div>
-
-      <div className="space-y-4">
-        {NOTE_GROUPS.map((group) => (
-          <div key={group.id}>
-            <div
-              className="mb-2 text-[0.8125rem] font-medium"
-              style={{ color: `var(--note-${group.id})` }}
-            >
-              {group.label}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {group.notes.map((note) => (
-                <Chip
-                  key={note}
-                  size="sm"
-                  tint={noteTint(note)}
-                  selected={selected.includes(note)}
-                  onClick={() => onToggle(note)}
-                >
-                  {note}
-                </Chip>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}

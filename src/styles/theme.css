@@ -30,12 +30,38 @@
   --water-soft: #e3ebf2;
 
 
-  /* Tasting notes take the colour of what they taste of. */
-  --note-fruit: #b23a4b;
-  --note-floral: #7c5aa6;
-  --note-sweet: #a9702a;
-  --note-nutty: #7a5a3c;
-  --note-other: #4e7c5a;
+  /* Tasting notes take the colour of what they taste of, not of the family
+     they were filed under. Sixteen hues rather than seventy: blueberry and
+     blackcurrant are the same purple, and giving them separate tokens would be
+     noise dressed as fidelity. `lib/tastingNotes.ts` maps each note to one.
+
+     Every one of these is a chip's text and border against `--surface`, so
+     they are all darkened well past the fruit they name — a real lemon yellow
+     is unreadable on bone. `cream` is the awkward one: pale is the whole point
+     of it and pale is exactly what a light theme cannot spend, so it lands as
+     a soft tan and earns its distance from `nut` by being greener.
+
+     Every one of these clears 4.5:1 against `--surface`, checked rather than
+     eyeballed — the chips are 13px, which is nowhere near large-text size, and
+     six of these hues were first drawn a comfortable-looking shade too light.
+     `scripts/check-round29.mjs` measures them, so a future tweak that brightens
+     one back up fails there rather than on somebody's phone in the sun. */
+  --note-plum: #6b3b78;
+  --note-crimson: #b2314a;
+  --note-rose: #b45372;
+  --note-amber: #aa601d;
+  --note-gold: #8c6f18;
+  --note-lime: #667b1e;
+  --note-leaf: #3f7d4e;
+  --note-violet: #6a58a8;
+  --note-cream: #807250;
+  --note-caramel: #9d6827;
+  --note-cocoa: #6b4426;
+  --note-nut: #8a6440;
+  --note-ember: #a84f2a;
+  --note-moss: #5d6b45;
+  --note-wine: #8a3a55;
+  --note-slate: #6b6259;
 
   /* Rating ramp, poor to excellent. Earthy rather than signal red and green:
      a traffic-light palette would fight everything else on the page. */
@@ -73,11 +99,25 @@
   --water-soft: #1b2733;
 
 
-  --note-fruit: #d76c7c;
-  --note-floral: #a98cd0;
-  --note-sweet: #cf9a4d;
-  --note-nutty: #a8825e;
-  --note-other: #74ad88;
+  /* The same sixteen, lifted and desaturated. In the dark the constraint runs
+     the other way — these have to stay off white, or every chip reads as the
+     same pale outline and the point of colouring them is lost. */
+  --note-plum: #b088c4;
+  --note-crimson: #e0788c;
+  --note-rose: #e08fa6;
+  --note-amber: #e0954a;
+  --note-gold: #d8bc5a;
+  --note-lime: #b6cc63;
+  --note-leaf: #74bb85;
+  --note-violet: #a99ae0;
+  --note-cream: #ddcfa8;
+  --note-caramel: #d8a05e;
+  --note-cocoa: #b08258;
+  --note-nut: #c4a077;
+  --note-ember: #e08a63;
+  --note-moss: #a3b283;
+  --note-wine: #d2778f;
+  --note-slate: #a8a099;
 
   /* Depth in the dark comes from black, not from the warm cast. */
   --elev-xs: 0 1px 2px rgba(0, 0, 0, 0.3);

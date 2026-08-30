@@ -14,6 +14,7 @@ import {
   TextInput,
 } from '../components/ui'
 import { PhotoInput } from '../components/PhotoInput'
+import { NotePicker } from '../components/NotePicker'
 import { RatingField } from '../components/RatingSlider'
 import { CoffeePicker } from '../components/CoffeePicker'
 import { GRIND_ADVICE, type GrindAdvice } from '../lib/grindAdvice'
@@ -21,7 +22,6 @@ import { getBrew, listCoffees, updateBrew } from '../lib/db'
 import { toast } from '../lib/toast'
 import { deleteBagPhoto, signedPhotoUrl, uploadBrewPhoto } from '../lib/storage'
 import { METHODS, isMethodId, methodLabel } from '../lib/methods'
-import { NOTE_GROUPS, noteTint } from '../lib/tastingNotes'
 import { formatDate } from '../lib/format'
 import type { BrewWithBag, CoffeeWithBags } from '../lib/types'
 
@@ -215,35 +215,7 @@ export function BrewEdit() {
           <CoffeePicker coffees={coffees} bagId={bagId} onSelect={setBagId} />
         </div>
 
-        <div>
-          <div className="mb-3 border-b border-hairline pb-2">
-            <Label>Tasting notes</Label>
-          </div>
-          <div className="space-y-4">
-            {NOTE_GROUPS.map((group) => (
-              <div key={group.id}>
-                <div className="mb-2 text-[0.8125rem] text-faint">{group.label}</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {group.notes.map((note) => (
-                    <Chip
-                      key={note}
-                      size="sm"
-                      tint={noteTint(note)}
-                      selected={notes.includes(note)}
-                      onClick={() =>
-                        setNotes((prev) =>
-                          prev.includes(note) ? prev.filter((n) => n !== note) : [...prev, note],
-                        )
-                      }
-                    >
-                      {note}
-                    </Chip>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <NotePicker selected={notes} onChange={setNotes} />
 
         <Field label="Notes">
           <textarea
