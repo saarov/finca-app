@@ -14,7 +14,7 @@ import {
   TextInput,
 } from '../components/ui'
 import { IconChevron, IconHistory } from '../components/Icons'
-import { RatingField } from '../components/RatingDial'
+import { RatingField } from '../components/RatingSlider'
 import { PhotoInput } from '../components/PhotoInput'
 import { uploadBrewPhoto } from '../lib/storage'
 import {

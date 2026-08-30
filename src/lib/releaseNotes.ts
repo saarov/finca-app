@@ -28,6 +28,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.5',
+    date: '2026-08-30',
+    notes: [
+      'Rating a brew is a slider now. The old half-circle dial looked the part but asked you to swing a thumb around a curve, one-handed, on a form that was already scrolling — so it is a straight track you can drag along instead, red at the low end and green at the high one. The scale under your thumb never moves, so the same colour always means the same thing. Drag anywhere on it, or clear a rating you would rather not have given.',
+    ],
+  },
+  {
     version: 'v1.4.1',
     date: '2026-08-29',
     notes: [

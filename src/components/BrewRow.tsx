@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { RatingDial } from './RatingDial'
+import { RatingScore } from './RatingSlider'
 
 import { IconCheck, IconChevron } from './Icons'
 import { methodLabel } from '../lib/methods'
@@ -83,7 +83,7 @@ export function BrewRow({
       </div>
 
       <div className="flex shrink-0 items-center gap-2.5">
-        {brew.rating !== null && <RatingDial value={brew.rating} size="sm" />}
+        {brew.rating !== null && <RatingScore value={brew.rating} />}
         {selecting ? (
           <span
             aria-hidden="true"

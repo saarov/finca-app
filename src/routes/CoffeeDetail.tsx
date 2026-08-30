@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { RatingDial } from '../components/RatingDial'
+import { RatingScore } from '../components/RatingSlider'
 import {
   Button,
   EmptyState,
@@ -312,7 +312,7 @@ export function CoffeeDetail() {
           <div className="rounded-lg bg-accent-soft p-5 shadow-sm">
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-display text-lg tracking-tight">{methodLabel(best.method)}</span>
-              <RatingDial value={best.rating} size="sm" />
+              {best.rating !== null && <RatingScore value={best.rating} />}
             </div>
             <div className="tnum mt-2 text-[0.9375rem] text-muted">
               {round(best.dose_g ?? 0, 1)} g · {formatBrewRatio(best)} ·{' '}

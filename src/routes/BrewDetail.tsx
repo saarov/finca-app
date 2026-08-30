@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { RatingDial } from '../components/RatingDial'
+import { RatingSlider } from '../components/RatingSlider'
 import { Button, Chip, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '../components/ui'
 import { deleteBrew, getBrew } from '../lib/db'
 import { signedPhotoUrl } from '../lib/storage'
@@ -107,9 +107,12 @@ export function BrewDetail() {
             </span>
           )}
         </div>
+        {/* The hero card has no horizontal padding of its own — everything else
+            in it is centred text. The slider needs real width, so it brings its
+            own gutter and a cap that keeps it off the edges. */}
         {brew.rating !== null && (
-          <div className="mt-4 flex justify-center">
-            <RatingDial value={brew.rating} />
+          <div className="mx-auto mt-5 max-w-[260px] px-5">
+            <RatingSlider value={brew.rating} />
           </div>
         )}
       </section>
