@@ -24,11 +24,6 @@ const BASE = process.argv[2] || 'http://localhost:5173'
 const SHOTS = `${ROOT}/.shots/round29`
 await mkdir(SHOTS, { recursive: true })
 
-const HUES = [
-  'plum', 'crimson', 'rose', 'amber', 'gold', 'lime', 'leaf', 'violet',
-  'cream', 'caramel', 'cocoa', 'nut', 'ember', 'moss', 'wine', 'slate',
-]
-
 let failures = 0
 const check = (ok, msg) => {
   if (!ok) failures++
@@ -36,35 +31,58 @@ const check = (ok, msg) => {
 }
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png` })
 
-/** Contrast of every note hue against the surface a chip sits on. */
-const contrast = (page) =>
-  page.evaluate((hues) => {
-    const lum = (c) => {
-      const [r, g, b] = c
-        .match(/\d+(\.\d+)?/g)
-        .slice(0, 3)
-        .map(Number)
+/**
+ * The measured contrast of every note chip actually on screen, in both states.
+ *
+ * Two traps here, both of which this check fell into first time round.
+ *
+ * `color-mix` computes to `oklab(...)`, not `rgb(...)`. Anything that parses
+ * the computed string with an rgb-shaped regex reads the oklab coordinates as
+ * colour channels and reports confident nonsense — it claimed a floor of 2.48
+ * where the truth was 3.68. So the colours are painted onto a canvas and the
+ * pixels read back, which is the only answer that cannot be misparsed.
+ *
+ * And the thing to measure is the chip, not the palette. Checking each hue
+ * against `--surface` is right for a chosen chip, whose label is painted in
+ * `--surface` — but an unchosen one sits on a wash of its own colour, and that
+ * wash is most of the contrast gone. Reading `getComputedStyle` off the real
+ * buttons is what keeps the two states honest.
+ */
+const chipContrast = (page) =>
+  page.evaluate(() => {
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = 1
+    const ctx = cv.getContext('2d', { willReadFrequently: true })
+    const px = (css) => {
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, 1, 1)
+      ctx.fillStyle = css
+      ctx.fillRect(0, 0, 1, 1)
+      const d = ctx.getImageData(0, 0, 1, 1).data
+      return [d[0], d[1], d[2]]
+    }
+    const lum = (p) =>
+      p
         .map((v) => {
           const s = v / 255
           return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
         })
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        .reduce((a, v, i) => a + [0.2126, 0.7152, 0.0722][i] * v, 0)
+    const ratio = (a, b) => {
+      const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+      return (x + 0.05) / (y + 0.05)
     }
-    const probe = document.createElement('span')
-    document.body.appendChild(probe)
-    const resolve = (v) => {
-      probe.style.color = v
-      return getComputedStyle(probe).color
-    }
-    const surface = lum(resolve('var(--surface)'))
-    const out = {}
-    for (const h of hues) {
-      const [x, y] = [lum(resolve(`var(--note-${h})`)), surface].sort((a, b) => b - a)
-      out[h] = +((x + 0.05) / (y + 0.05)).toFixed(2)
-    }
-    probe.remove()
-    return out
-  }, HUES)
+    return [...document.querySelectorAll('button[aria-pressed], button[aria-label^="Remove "]')]
+      .filter((b) => b.className.includes('rounded-full') && b.textContent.trim())
+      .map((b) => {
+        const s = getComputedStyle(b)
+        return {
+          note: b.textContent.trim(),
+          chosen: b.getAttribute('aria-pressed') === 'true' || b.hasAttribute('aria-label'),
+          ratio: +ratio(px(s.color), px(s.backgroundColor)).toFixed(2),
+        }
+      })
+  })
 
 /** The picker's family row: what it can show, and what it is hiding. */
 const rail = (page) =>
@@ -106,23 +124,33 @@ if (await page.getByPlaceholder('you@example.com').isVisible().catch(() => false
 }
 
 /* -------------------------------------------------------------------------- */
-console.log('every note hue is readable, in both themes:')
+console.log('every note chip is readable, in both states and both themes:')
 
 for (const theme of ['light', 'dark']) {
   await page.evaluate((t) => localStorage.setItem('brew:theme', t), theme)
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.waitForTimeout(700)
-  const ratios = await contrast(page)
-  // 13px chips are nowhere near large-text size, so AA is the full 4.5.
-  const under = Object.entries(ratios).filter(([, v]) => v < 4.5)
-  check(
-    under.length === 0,
-    `${theme}: all sixteen clear 4.5:1 on the chip surface${
-      under.length ? ` — ${under.map(([k, v]) => `${k} ${v}`).join(', ')}` : ''
-    }`,
-  )
-  const spread = Object.values(ratios)
-  console.log(`         ${theme} range ${Math.min(...spread)}–${Math.max(...spread)}`)
+  await openLogSheet(page)
+  // Choose one so the solid state is on screen to be measured too.
+  await page.getByRole('button', { name: 'Blackcurrant', exact: true }).click()
+  await page.waitForTimeout(400)
+
+  const seen = []
+  for (const fam of ['Fruit', 'Citrus', 'Floral', 'Sweet', 'Nutty', 'Spice', 'Body']) {
+    await page.getByRole('button', { name: new RegExp('^' + fam) }).first().click()
+    await page.waitForTimeout(220)
+    seen.push(...(await chipContrast(page)))
+  }
+  const chosen = seen.filter((c) => c.chosen)
+  const offered = seen.filter((c) => !c.chosen)
+  for (const [label, set] of [['on the brew', chosen], ['on offer', offered]]) {
+    const under = set.filter((c) => c.ratio < 4.5)
+    const floor = Math.min(...set.map((c) => c.ratio))
+    check(
+      set.length > 0 && under.length === 0,
+      `${theme}, ${label}: ${set.length} chips, none under 4.5:1 (floor ${floor})${
+        under.length ? ` — ${under.slice(0, 4).map((c) => `${c.note} ${c.ratio}`).join(', ')}` : ''
+      }`,
+    )
+  }
 }
 await page.evaluate(() => localStorage.setItem('brew:theme', 'light'))
 
@@ -286,7 +314,12 @@ const accent = await page.evaluate(() => {
   p.remove()
   return c
 })
-check(kept && kept.colour === accent, `wearing the accent, the app's word for "yours" (${kept?.colour})`)
+// A chosen chip carries its colour as the fill, with the label knocked out —
+// so "yours" is an accent-filled chip, not accent lettering.
+check(
+  kept && kept.background === accent,
+  `filled with the accent, the app's word for "yours" (${kept?.background})`,
+)
 
 // Enter must not save the brew.
 await input.fill('Silky')

@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { RatingSlider } from '../components/RatingSlider'
-import { Button, Chip, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '../components/ui'
+import { Button, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '../components/ui'
 import { deleteBrew, getBrew } from '../lib/db'
 import { signedPhotoUrl } from '../lib/storage'
 import { adviceLabel } from '../lib/grindAdvice'
-import { noteTint } from '../lib/tastingNotes'
+import { NOTE_CHIP_CLASS, noteChipColours } from '../lib/tastingNotes'
 import { useAsync } from '../lib/useAsync'
 import { useBrewSession } from '../lib/brewSession'
 import {
@@ -197,10 +197,13 @@ export function BrewDetail() {
         <section className="mt-8">
           <SectionHeading>Tasting notes</SectionHeading>
           <div className="flex flex-wrap gap-1.5">
+            {/* Solid, like every other note that is on a brew. These used to
+                be a pale wash with the hue as the label, which is the one
+                combination that fails to be readable. */}
             {brew.tasting_notes.map((note) => (
-              <Chip key={note} size="sm" tint={noteTint(note)} selected>
+              <span key={note} className={NOTE_CHIP_CLASS} style={noteChipColours(note, true)}>
                 {note}
-              </Chip>
+              </span>
             ))}
           </div>
         </section>

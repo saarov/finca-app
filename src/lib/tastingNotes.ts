@@ -228,6 +228,44 @@ export function noteTint(note: string): string {
   return hue ? `var(--note-${hue})` : 'var(--accent)'
 }
 
+/**
+ * How a note chip is painted, in either of its two states.
+ *
+ * One rule, in one place, because a note appears in four: the chosen row, the
+ * family list, the suggestions under the field, and the brew page — and three
+ * of those had drifted into slightly different chips.
+ *
+ * On the brew is the colour at full strength with the label knocked out of it.
+ * That inversion is free: every hue is drawn to clear 4.5:1 against
+ * `--surface`, and `--surface` is exactly what the label is painted in, so a
+ * solid chip is as readable as any other in either theme.
+ *
+ * On offer is a wash of the same colour — but the label is *not* the bare hue.
+ * A label sitting on a wash of itself has given away most of the contrast the
+ * hue was picked for; the weakest of them measures 3.5:1 that way against the
+ * 4.5 this text size needs. Pulling it three quarters back towards `--ink`
+ * restores it, and `--ink` flips with the theme, so the one expression darkens
+ * the label on bone and lightens it on black.
+ *
+ * Both states are measured in `scripts/check-round29.mjs`, by painting the
+ * colours and reading the pixels back — `color-mix` computes to `oklab(...)`,
+ * so anything that parses the computed string as `rgb()` quietly reports
+ * nonsense.
+ */
+export function noteChipColours(note: string, chosen: boolean) {
+  const tint = noteTint(note)
+  return chosen
+    ? { backgroundColor: tint, borderColor: tint, color: 'var(--surface)' }
+    : {
+        backgroundColor: `color-mix(in oklab, ${tint} 22%, var(--surface))`,
+        borderColor: `color-mix(in oklab, ${tint} 34%, var(--surface))`,
+        color: `color-mix(in oklab, ${tint} 75%, var(--ink))`,
+      }
+}
+
+/** The shape of a note chip, shared so the four places agree. */
+export const NOTE_CHIP_CLASS = 'rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium'
+
 /** Whether a note is one of ours, as opposed to one somebody typed. */
 export function isKnownNote(note: string): boolean {
   return HUE_OF_NOTE.has(note)

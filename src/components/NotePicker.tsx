@@ -1,5 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { NOTE_GROUPS, isKnownNote, matchNotes, noteTint } from '../lib/tastingNotes'
+import {
+  NOTE_CHIP_CLASS,
+  NOTE_GROUPS,
+  isKnownNote,
+  matchNotes,
+  noteChipColours,
+} from '../lib/tastingNotes'
 import { IconCheck, IconClose } from './Icons'
 import { Label, SmoothHeight } from './ui'
 
@@ -133,26 +139,19 @@ export function NotePicker({
           arrival, not to the row redrawing itself. */}
       <SmoothHeight>
         <div className={`flex flex-wrap gap-1.5 ${selected.length > 0 ? 'pb-4' : ''}`}>
-          {selected.map((note) => {
-            const tint = noteTint(note)
-            return (
-              <button
-                key={note}
-                type="button"
-                onClick={() => toggle(note)}
-                aria-label={`Remove ${note}`}
-                className="note-in press flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium"
-                style={{
-                  borderColor: tint,
-                  color: tint,
-                  backgroundColor: `color-mix(in oklab, ${tint} 14%, var(--surface))`,
-                }}
-              >
-                {note}
-                <IconClose className="h-3 w-3" strokeWidth={2.5} />
-              </button>
-            )
-          })}
+          {selected.map((note) => (
+            <button
+              key={note}
+              type="button"
+              onClick={() => toggle(note)}
+              aria-label={`Remove ${note}`}
+              className={`note-in press flex items-center gap-1.5 ${NOTE_CHIP_CLASS}`}
+              style={noteChipColours(note, true)}
+            >
+              {note}
+              <IconClose className="h-3 w-3" strokeWidth={2.5} />
+            </button>
+          ))}
         </div>
       </SmoothHeight>
 
@@ -203,7 +202,6 @@ export function NotePicker({
 
       <div className="flex flex-wrap gap-1.5">
         {group.notes.map(({ name }) => {
-          const tint = noteTint(name)
           const on = selected.includes(name)
           return (
             <button
@@ -211,14 +209,8 @@ export function NotePicker({
               type="button"
               onClick={() => toggle(name)}
               aria-pressed={on}
-              className="press rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors"
-              style={{
-                borderColor: on ? tint : `color-mix(in oklab, ${tint} 34%, var(--hairline))`,
-                color: tint,
-                backgroundColor: on
-                  ? `color-mix(in oklab, ${tint} 16%, var(--surface))`
-                  : 'var(--surface)',
-              }}
+              className={`press transition-colors ${NOTE_CHIP_CLASS}`}
+              style={noteChipColours(name, on)}
             >
               {name}
             </button>
@@ -264,24 +256,17 @@ export function NotePicker({
               suggestions.length > 0 || canAddOwn ? 'pt-2' : ''
             }`}
           >
-            {suggestions.map((note) => {
-              const tint = noteTint(note)
-              return (
-                <button
-                  key={note}
-                  type="button"
-                  onClick={() => add(note)}
-                  className="note-in press rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium"
-                  style={{
-                    borderColor: `color-mix(in oklab, ${tint} 34%, var(--hairline))`,
-                    color: tint,
-                    backgroundColor: 'var(--surface)',
-                  }}
-                >
-                  {note}
-                </button>
-              )
-            })}
+            {suggestions.map((note) => (
+              <button
+                key={note}
+                type="button"
+                onClick={() => add(note)}
+                className={`note-in press ${NOTE_CHIP_CLASS}`}
+                style={noteChipColours(note, false)}
+              >
+                {note}
+              </button>
+            ))}
             {canAddOwn && (
               <button
                 type="button"
