@@ -178,7 +178,33 @@ export function BrewDetail() {
         </Link>
       </section>
 
-      <section className="mt-6 rounded-lg bg-surface px-5 shadow-sm">
+      {/* The other thing you do with a good one, up here with the result for
+          the same reason sharing is: both are answers to "that was a good
+          one", and an answer is only obvious while the thing it answers is
+          still on the screen. At the foot of the page it was three screens
+          below the score that would make anyone want to press it.
+
+          Under the card and not in it, unlike sharing. Sharing is about the
+          record — this exact time, this score, these words — so it can close
+          the card off. Brewing again is about the coffee, and a filled primary
+          button inside a card of numbers would turn the card into a form
+          rather than a statement of what happened.
+
+          16 above and 32 below, so it binds upward. Equal gaps would leave it
+          stranded between two cards, belonging to neither. */}
+      <Button
+        variant="primary"
+        full
+        className="mt-4 py-3.5"
+        onClick={() => {
+          repeat(brew)
+          navigate('/')
+        }}
+      >
+        Brew this again
+      </Button>
+
+      <section className="mt-8 rounded-lg bg-surface px-5 shadow-sm">
         {brew.bag ? (
           <Row
             label="Coffee"
@@ -273,26 +299,10 @@ export function BrewDetail() {
         </section>
       )}
 
-      {/* What you do with the coffee, as opposed to with the record. Edit and
-          Delete are record-keeping and live elsewhere. Sharing stood here too
-          for a version, as a second, quieter button under this one; it reads
-          better attached to the result it is about, and leaves the foot of the
-          screen with one unambiguous answer to "that was a good one" instead
-          of two buttons asking to be told apart. */}
-      <div className="mt-9">
-        <Button
-          variant="primary"
-          full
-          className="py-3.5"
-          onClick={() => {
-            repeat(brew)
-            navigate('/')
-          }}
-        >
-          Brew this again
-        </Button>
-      </div>
-
+      {/* What is left down here is record-keeping, which is the whole reason
+          the two things you do with the *coffee* went up to the card. This end
+          of the page is now one thing only — the destructive one — with
+          nothing above it to be pressed by mistake on the way. */}
       <section className="mt-10 border-t border-hairline pt-6">
         <Label>Log entry</Label>
         <div className="mt-3">

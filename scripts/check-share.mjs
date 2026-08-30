@@ -166,6 +166,31 @@ const inResultCard = await page.evaluate(() => {
 check(inResultCard, 'attached to the foot of the result card, not loose beneath it')
 
 /*
+ * Brewing it again sits with the result too, but under the card rather than in
+ * it: sharing is about this record, brewing again is about the coffee, and a
+ * filled primary button inside a card of numbers would read as a form. Both
+ * halves of that are asserted, because either one drifting would be a change
+ * nobody asked for.
+ */
+const againPlacement = await page.evaluate(() => {
+  const again = [...document.querySelectorAll('button')].find(
+    (b) => b.textContent.trim() === 'Brew this again',
+  )
+  const cards = [...document.querySelectorAll('section')]
+  const result = cards.find((c) => c.querySelector('.font-display'))
+  if (!again || !result) return null
+  return {
+    inside: result.contains(again),
+    // Above everything the card is not: the details, the stages, the delete.
+    beforeTheRest: cards
+      .filter((c) => c !== result)
+      .every((c) => again.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING),
+  }
+})
+check(againPlacement?.inside === false, 'brewing it again stands under the card, not inside it')
+check(againPlacement?.beforeTheRest === true, 'and above the details rather than three screens below them')
+
+/*
  * And it is deliberately not in the header, which has no room for one.
  *
  * This started there, beside Edit, and it does not fit: a second action costs
