@@ -20,6 +20,12 @@
   --accent-soft: #f4e7dc;
   --overrun: #b4761f;
   --danger: #9e3b2f;
+  /* The ground under a destructive button, as opposed to `--danger` the ink.
+     They are separate tokens because they are answerable to opposite things:
+     the ink has to stay legible *on* the page, and the fill has to keep white
+     legible on *it*. In the light theme one colour happens to do both jobs.
+     In the dark it cannot — see below. */
+  --danger-fill: #9e3b2f;
   /* Nothing to change. The accent is a warm red-brown, which reads as a
      flag; "spot on" is the one note that is not asking for anything. */
   --good: #4e8a4a;
@@ -93,6 +99,12 @@
   --accent-soft: #38271c;
   --overrun: #d2913a;
   --danger: #c4574a;
+  /* Lifted for legibility as text on a near-black page, `--danger` is too
+     pale to be a ground: white on it measures 4.37:1, under the 4.5 a 15px
+     semibold label needs. This is the same red taken down until white clears
+     it (5.2:1) while the button still separates from both the page and a card
+     (3.6:1 and 3.2:1, past the 3.0 a control needs to have an edge at all). */
+  --danger-fill: #b0503f;
   --good: #6fae68;
   --good-soft: #1f2b1e;
   --water: #6fa6ce;
@@ -151,6 +163,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-overrun: var(--overrun);
   --color-danger: var(--danger);
+  --color-danger-fill: var(--danger-fill);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-water: var(--water);

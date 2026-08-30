@@ -10,11 +10,31 @@ import { refreshPhotoUrl } from '../lib/storage'
 
 type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger'
 
+/**
+ * Four weights, and the only interesting one is `danger`.
+ *
+ * It used to be an outline: red text inside a red hairline on no background.
+ * That is the conventional shape for a destructive button and it was the wrong
+ * one here, because it made the most consequential control on a screen the
+ * faintest thing on it. On the Log entry section of a brew, "Delete brew" was
+ * a thin red rectangle sitting below a solid `primary` "Brew this again" — so
+ * the button that cannot be undone was quieter than the button that repeats a
+ * coffee, and the eye went to the wrong one first.
+ *
+ * Filled, it is the same weight as `primary` in a different colour, which is
+ * the honest reading: these are both the main action of the block they are in,
+ * and they differ in what they do, not in how much they matter.
+ *
+ * That leaves the confirm step to carry the escalation, and it still does — a
+ * bordered panel, a sentence saying what is lost, and a plain "Keep" beside
+ * the red one. The step from "ask" to "commit" is the panel appearing, not the
+ * button getting louder.
+ */
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-white border-transparent shadow-sm',
   secondary: 'bg-surface text-ink border-hairline shadow-xs',
   quiet: 'bg-transparent text-muted border-transparent',
-  danger: 'bg-transparent text-danger border-danger/40',
+  danger: 'bg-danger-fill text-white border-transparent shadow-sm',
 }
 
 export function Button({
