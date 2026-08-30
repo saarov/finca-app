@@ -19,13 +19,28 @@
   --accent: #b5552a;
   --accent-soft: #f4e7dc;
   --overrun: #b4761f;
-  --danger: #9e3b2f;
+  /* A red, not a darker terracotta.
+     
+     This was #9e3b2f, which sat at hue 35° against the accent's 49° with
+     nothing but lightness between them. That is fine while destructive
+     controls are outlines and the accent is the only filled thing on a
+     screen; it stopped being fine the moment both were solid, because "Brew
+     this again" and "Delete brew" then read as one colour used twice. Moving
+     to hue 22° roughly doubles the perceptual distance (ΔE2000 12 → 19 in
+     this theme, 18 → 27 in the dark one), and it does it by hue rather than
+     by lightness — which matters, because two shades of one hue read as the
+     same thing said louder, and these two mean opposite things.
+     
+     It lands near `--note-crimson`, deliberately. That is where a red lives
+     in a palette this warm, and a chip and a button are never mistaken for
+     each other anyway. */
+  --danger: #a4293a;
   /* The ground under a destructive button, as opposed to `--danger` the ink.
      They are separate tokens because they are answerable to opposite things:
      the ink has to stay legible *on* the page, and the fill has to keep white
      legible on *it*. In the light theme one colour happens to do both jobs.
      In the dark it cannot — see below. */
-  --danger-fill: #9e3b2f;
+  --danger-fill: #a4293a;
   /* Nothing to change. The accent is a warm red-brown, which reads as a
      flag; "spot on" is the one note that is not asking for anything. */
   --good: #4e8a4a;
@@ -98,13 +113,17 @@
   --accent: #d07b41;
   --accent-soft: #38271c;
   --overrun: #d2913a;
-  --danger: #c4574a;
+  /* The same move to hue 18°, and one thing fixed on the way past: the old
+     #c4574a measured 4.24:1 on this page, under the 4.5 that 13px account
+     button and the error notes need. This clears it at 5.1:1. */
+  --danger: #d4636f;
   /* Lifted for legibility as text on a near-black page, `--danger` is too
-     pale to be a ground: white on it measures 4.37:1, under the 4.5 a 15px
-     semibold label needs. This is the same red taken down until white clears
-     it (5.2:1) while the button still separates from both the page and a card
-     (3.6:1 and 3.2:1, past the 3.0 a control needs to have an edge at all). */
-  --danger-fill: #b0503f;
+     pale to be a ground: white on it measures 3.6:1, well under the 4.5 a
+     15px semibold label needs. This is the same red taken down until white
+     clears it (5.4:1) while the button still separates from both the page and
+     a card (3.4:1 and 3.1:1, past the 3.0 a control needs to have an edge at
+     all). */
+  --danger-fill: #b93f52;
   --good: #6fae68;
   --good-soft: #1f2b1e;
   --water: #6fa6ce;

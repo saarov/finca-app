@@ -19,6 +19,13 @@
  * panel — the sentence saying what is lost, and a plain button beside the red
  * one. So this checks that "Keep" never goes red too.
  *
+ * Round 32 added the third, which is the one that actually bit: filling the
+ * button was not enough while the red and the accent were neighbours. The old
+ * pair sat at hue 35° and 49° with only lightness between them, so "Brew this
+ * again" and "Delete brew" read as one colour used twice. The distance is
+ * measured here in CIEDE2000 rather than by eye, because "these look similar"
+ * is exactly the judgement a screenshot is worst at settling.
+ *
  * Nothing here ever clicks a confirm. It opens the panels, measures them and
  * backs out with Keep; Settings' account-erase panel is not opened at all.
  *
@@ -103,9 +110,79 @@ const measure = (page, name) =>
       fill: px(s.backgroundColor),
       onLabel: +ratio(px(s.color), px(s.backgroundColor)).toFixed(2),
       onGround: behind ? +ratio(px(s.backgroundColor), px(behind)).toFixed(2) : null,
+      // For a button that is *not* filled, the label sits on whatever is
+      // behind it, and measuring it against its own transparent background
+      // reports the ratio against white — which is how this check first
+      // claimed 3.61 for text that actually measures 5.13.
+      inkOnGround: behind ? +ratio(px(s.color), px(behind)).toFixed(2) : null,
       fontSize: parseFloat(s.fontSize),
     }
   }, name)
+
+/**
+ * CIEDE2000 between two sRGB triples.
+ *
+ * Not a simple channel distance: #b5552a and #9e3b2f differ by 23, 26 and 1
+ * in RGB and look like the same button, because RGB distance has nothing to
+ * do with how far apart two colours look. This is the standard that does.
+ *
+ * The threshold below is 16. That is well past "noticeably different" (about
+ * 2) and short of "opposite" (50) — the useful reading is that the pair must
+ * differ by more than a shade. The old accent-and-danger measured 11.6 and
+ * was the complaint; hue 22° instead of 35° puts it at 18.6.
+ */
+function deltaE(p, q) {
+  const lab = ([r, g, b]) => {
+    const lin = (c) => {
+      const s = c / 255
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+    }
+    const [R, G, B] = [lin(r), lin(g), lin(b)]
+    const xyz = [
+      (0.4124564 * R + 0.3575761 * G + 0.1804375 * B) / 0.95047,
+      0.2126729 * R + 0.7151522 * G + 0.072175 * B,
+      (0.0193339 * R + 0.119192 * G + 0.9503041 * B) / 1.08883,
+    ].map((t) => (t > 216 / 24389 ? Math.cbrt(t) : (841 / 108) * t + 4 / 29))
+    return [116 * xyz[1] - 16, 500 * (xyz[0] - xyz[1]), 200 * (xyz[1] - xyz[2])]
+  }
+  const rad = Math.PI / 180
+  const [L1, a1, b1] = lab(p)
+  const [L2, a2, b2] = lab(q)
+  const cb = (Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2
+  const g = 0.5 * (1 - Math.sqrt(cb ** 7 / (cb ** 7 + 25 ** 7)))
+  const [A1, A2] = [(1 + g) * a1, (1 + g) * a2]
+  const [C1, C2] = [Math.hypot(A1, b1), Math.hypot(A2, b2)]
+  const h = (y, x) => (Math.atan2(y, x) / rad + 360) % 360
+  const [h1, h2] = [C1 ? h(b1, A1) : 0, C2 ? h(b2, A2) : 0]
+  const dL = L2 - L1
+  const dC = C2 - C1
+  let dh = C1 * C2 === 0 ? 0 : h2 - h1
+  if (dh > 180) dh -= 360
+  if (dh < -180) dh += 360
+  const dH = 2 * Math.sqrt(C1 * C2) * Math.sin((dh * rad) / 2)
+  const Lb = (L1 + L2) / 2
+  const Cb = (C1 + C2) / 2
+  let hb = h1 + h2
+  if (C1 * C2 !== 0) {
+    hb = Math.abs(h1 - h2) <= 180 ? hb / 2 : hb < 360 ? (hb + 360) / 2 : (hb - 360) / 2
+  }
+  const T =
+    1 -
+    0.17 * Math.cos((hb - 30) * rad) +
+    0.24 * Math.cos(2 * hb * rad) +
+    0.32 * Math.cos((3 * hb + 6) * rad) -
+    0.2 * Math.cos((4 * hb - 63) * rad)
+  const Sl = 1 + (0.015 * (Lb - 50) ** 2) / Math.sqrt(20 + (Lb - 50) ** 2)
+  const Sc = 1 + 0.045 * Cb
+  const Sh = 1 + 0.015 * Cb * T
+  const Rt =
+    -Math.sin(2 * 30 * Math.exp(-(((hb - 275) / 25) ** 2)) * rad) *
+    2 *
+    Math.sqrt(Cb ** 7 / (Cb ** 7 + 25 ** 7))
+  return Math.sqrt(
+    (dL / Sl) ** 2 + (dC / Sc) ** 2 + (dH / Sh) ** 2 + Rt * (dC / Sc) * (dH / Sh),
+  )
+}
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ ...devices['iPhone 15 Pro'] })
@@ -157,7 +234,16 @@ for (const theme of ['light', 'dark']) {
   const again = await measure(page, 'Brew this again')
   check(
     again?.filled === true && deleteBrew?.filled === true,
-    'it carries the same weight as "Brew this again" above it, in a different colour',
+    'it carries the same weight as "Brew this again" above it',
+  )
+
+  // The two are a screen apart and mean opposite things, so they have to be
+  // two colours rather than two shades of one. This is the assertion the
+  // round-30 palette failed at 11.6.
+  const apart = again && deleteBrew ? deltaE(again.fill, deleteBrew.fill) : 0
+  check(
+    apart >= 16,
+    `and is a different colour from it, not a darker one (ΔE2000 ${apart.toFixed(1)})`,
   )
 
   await page.getByRole('button', { name: 'Delete brew' }).click()
@@ -197,6 +283,17 @@ for (const theme of ['light', 'dark']) {
   await page.getByRole('button', { name: 'Sign out' }).scrollIntoViewIfNeeded()
   await page.waitForTimeout(300)
   await shot(page, `${theme}-settings`)
+
+  // `--danger` the ink, not `--danger-fill` the ground. Deliberately still an
+  // outline — a solid bar for account deletion is a footgun on a settings
+  // screen — which makes it the one place the ink is load-bearing. In the
+  // dark theme it used to measure 4.24:1 at 13px, under the 4.5 that size
+  // needs; the round-32 hue shift is what lifted it.
+  const erase = await measure(page, 'Delete my account and everything in it')
+  check(
+    erase !== null && erase.filled === false && erase.inkOnGround >= 4.5,
+    `the account-delete text clears 4.5:1 as ink (${erase?.inkOnGround}, at ${erase?.fontSize}px)`,
+  )
 
   // The floating select bar is its own ground — a raised card over the list,
   // which is lighter than the page in the light theme and lighter again in
