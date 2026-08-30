@@ -28,6 +28,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.6',
+    date: '2026-08-30',
+    notes: [
+      'A pour-over has as many pours as you brew it with. Under the stage list there is a counter — three to start with, five at the most, one at the least — and adding or removing one re-divides the time and the water to fit. Pours you have already dragged keep their shape; the new one comes in on an even share of what is there, and taking it away again gives the plan back exactly as it was.',
+    ],
+  },
+  {
     version: 'v1.5',
     date: '2026-08-30',
     notes: [

@@ -85,6 +85,24 @@ export interface MethodDef {
   timeFormat: 'seconds' | 'clock'
   /** Whether brewing onto ice makes sense for this method. */
   supportsIce: boolean
+  /**
+   * How many pouring stages the plan may be built from, when the count is the
+   * user's to choose. `null` for a method whose stages are not a sequence of
+   * pours and so cannot sensibly gain another.
+   *
+   * Only pour-over has one. Its stages are repetitions of a single act —
+   * water onto the bed — so one more or one fewer is a recipe decision
+   * somebody makes on the day: a small dose is often three pours and a big
+   * one is often five. The other methods are not built that way. An AeroPress
+   * steep is not a second pour, and offering to add one there would not be
+   * adding a stage but inventing a step.
+   *
+   * The floor is one rather than zero because zero stages is exactly what the
+   * Staged pours switch already says, and two controls saying the same thing
+   * is one too many. The ceiling is five because past that the bar stops
+   * being readable on a phone and the plan stops being a plan.
+   */
+  pourRange: { min: number; max: number } | null
   stages: Stage[]
 }
 
@@ -105,6 +123,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     overrunLabel: 'over target',
     timeFormat: 'seconds',
     supportsIce: false,
+    pourRange: null,
     stages: [],
   },
   pourover: {
@@ -123,6 +142,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     overrunLabel: 'past drawdown',
     timeFormat: 'clock',
     supportsIce: true,
+    pourRange: { min: 1, max: 5 },
     stages: [
       // Only the bloom is timed. The pours are poured to a weight on the
       // scale, so a countdown for each of them would be telling you to watch
@@ -162,6 +182,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     overrunLabel: 'past press',
     timeFormat: 'clock',
     supportsIce: false,
+    pourRange: null,
     stages: [
       { id: 'pour', label: 'Pour', short: 'P', atS: 0, waterPct: 1, hint: 'All water, then stir once' },
       // The steep is a duration, so it counts down to the press.
@@ -185,6 +206,7 @@ export const METHODS: Record<MethodId, MethodDef> = {
     overrunLabel: 'past plunge',
     timeFormat: 'clock',
     supportsIce: false,
+    pourRange: null,
     stages: [
       { id: 'pour', label: 'Pour', short: 'P', atS: 0, waterPct: 1, hint: 'All water, stir to wet the grounds' },
       {
@@ -299,6 +321,15 @@ export function stageWaterG(stage: Stage, totalWaterG: number): number | null {
 export const MIN_STAGE_S = 5
 
 /**
+ * Minimum water a pouring stage may be squeezed to.
+ *
+ * Lives here beside its sibling rather than in the component that draws the
+ * bar, because adding a pour has to know whether there is room for one before
+ * it offers the button.
+ */
+export const MIN_STAGE_G = 5
+
+/**
  * Splits everything after the first pouring stage equally between the pours
  * that follow it.
  *
@@ -324,6 +355,258 @@ export function linkPourWeights(stages: Stage[]): Stage[] {
     const isLast = seen === pouring.length
     return { ...stage, waterPct: isLast ? 1 : bloomPct + share * (seen - 1) }
   })
+}
+
+/**
+ * The names a pour wears, by its place in the plan.
+ *
+ * The bloom is not in this list: it is the first pouring stage and keeps the
+ * name it was given, because what makes it a bloom is that a little water goes
+ * on first and sits, not where it comes in the order. Everything after it is
+ * counted.
+ */
+const POUR_LABELS = ['First pour', 'Second pour', 'Third pour', 'Fourth pour']
+
+const POUR_HINT = 'Steady spiral'
+const FINAL_POUR_HINT = 'Finish to full weight'
+
+/** The positions in `stages` of the stages that actually pour. */
+function pourIndices(stages: Stage[]): number[] {
+  const found: number[] = []
+  stages.forEach((stage, i) => {
+    if (stage.waterPct !== null) found.push(i)
+  })
+  return found
+}
+
+/**
+ * How many of the stages actually pour.
+ *
+ * This is the number somebody is choosing when they add or remove one, and it
+ * is deliberately not `stages.length`: a drawdown is a stage on the bar and a
+ * row in the list, but nobody calls it a pour, and a plan described as four
+ * pours when one of them pours nothing would be counting the wrong thing.
+ */
+export function pourCount(stages: Stage[]): number {
+  return stages.filter((s) => s.waterPct !== null).length
+}
+
+/**
+ * An id no other stage in the plan is using.
+ *
+ * Ids key the rows and go into the saved brew, so a plan that lost its third
+ * pour and gained another must not end up with two stages that have both
+ * answered to `pour3`.
+ */
+function freshPourId(stages: Stage[]): string {
+  const used = new Set(stages.map((s) => s.id))
+  for (let n = 1; ; n += 1) if (!used.has(`pour${n}`)) return `pour${n}`
+}
+
+/**
+ * Whether the bloom is held still while the rest of the plan re-divides.
+ *
+ * It is, whenever there will be at least one pour after it on both sides of
+ * the change. How long the coffee sits before the real pouring starts, and how
+ * much water it sits under, are decisions of their own — a bloom is two or
+ * three times the dose and about that long whatever else happens — and neither
+ * has any business moving because a fourth pour was added at the far end.
+ *
+ * The exception is a plan stripped back to the bloom alone. There is nothing
+ * else left to divide there, so a pour added to it has to come out of the
+ * bloom, and a plan that comes back down to it has to give it everything.
+ */
+function bloomHeld(before: number, after: number): boolean {
+  return Math.min(before, after) >= 2
+}
+
+/** Start points for consecutive durations laid end to end from `from`. */
+function startsFrom(from: number, durations: number[]): number[] {
+  const starts: number[] = []
+  let at = from
+  for (const duration of durations) {
+    starts.push(Math.round(at))
+    at += duration
+  }
+  return starts
+}
+
+/** Whether every stage laid out from `starts` to `to` is long enough to keep. */
+function spansClear(starts: number[], to: number, min: number): boolean {
+  return starts.every((at, i) => (i === starts.length - 1 ? to : starts[i + 1]) - at >= min)
+}
+
+/**
+ * The plan with one more pour in it, or `null` when there is no room for one.
+ *
+ * The pours after the bloom share out the span they already occupy — on the
+ * clock and on the scale both — and the new one comes in on an equal share of
+ * it. Everything keeps its proportions: a plan whose second pour was twice its
+ * third still has a second pour twice its third afterwards, only with all of
+ * them a little smaller to make room. That matters more than it sounds like it
+ * should, because the alternative — halving the last pour to make space — puts
+ * the new stage in as ten seconds hanging off the end of a three-minute brew,
+ * which is not a plan anybody would have written and has to be dragged
+ * straight afterwards.
+ *
+ * `removePour` gives the departing share back the same way, so adding a pour
+ * and taking it away again returns the plan you started from — exactly on the
+ * scale, and within a second on the clock, where whole seconds have to be
+ * rounded to. That is what makes the two buttons safe to press while thinking.
+ *
+ * The reverse trip is not symmetrical, and cannot be: removing a pour merges
+ * it into its neighbours and the split it had is gone, so adding one back
+ * divides what is there evenly rather than restoring a 114 g pour followed by
+ * a 96 g one. Merging loses something; that is what merging is.
+ *
+ * `null` rather than a squeezed plan when a share would come out smaller than
+ * a stage is allowed to be. The caller disables the control rather than
+ * offering a button that quietly does nothing.
+ */
+export function addPour(stages: Stage[], targetS: number, totalWaterG: number): Stage[] | null {
+  const pours = pourIndices(stages)
+  if (pours.length === 0) return null
+
+  const held = bloomHeld(pours.length, pours.length + 1) ? 1 : 0
+  const moving = pours.slice(held)
+  const n = moving.length
+  const lastPour = pours[pours.length - 1]
+
+  // --- the clock ------------------------------------------------------------
+  // An untimed plan has no span to divide, so the new pour is untimed with the
+  // rest of them and there is nothing here that can refuse.
+  const timedPlan = stages[pours[0]].atS !== null
+  let starts: number[] | null = null
+
+  if (timedPlan) {
+    const from = stages[moving[0]].atS ?? 0
+    const to =
+      lastPour === stages.length - 1 ? targetS : (stages[lastPour + 1].atS ?? targetS)
+    const durations = moving.map((index, i) => {
+      const ends = i === n - 1 ? to : (stages[moving[i + 1]].atS ?? to)
+      return ends - (stages[index].atS ?? 0)
+    })
+    const scale = n / (n + 1)
+    starts = startsFrom(from, [...durations.map((d) => d * scale), (to - from) / (n + 1)])
+    if (!spansClear(starts, to, MIN_STAGE_S)) return null
+  }
+
+  // --- the water ------------------------------------------------------------
+  // Cumulative fractions on the way in and out; the shares between them are
+  // what actually gets re-divided.
+  const fromPct = held === 0 ? 0 : (stages[pours[held - 1]].waterPct ?? 0)
+  const shares = moving.map((index, i) => {
+    const previous = i === 0 ? fromPct : (stages[moving[i - 1]].waterPct ?? 0)
+    return (stages[index].waterPct ?? 0) - previous
+  })
+  const scale = n / (n + 1)
+  const nextShares = [...shares.map((share) => share * scale), (1 - fromPct) / (n + 1)]
+  if (nextShares.some((share) => share * totalWaterG < MIN_STAGE_G)) return null
+
+  let running = fromPct
+  const pcts = nextShares.map((share) => (running += share))
+  // The last pour reaches the full weight exactly, rather than the sum of a
+  // handful of fractions that ought to come to one.
+  pcts[pcts.length - 1] = 1
+
+  // Its place after the bloom, which is the count as it stands: three pouring
+  // stages already means a bloom and two pours, so the next one is the third.
+  const ordinal = pours.length
+  const added: Stage = {
+    id: freshPourId(stages),
+    label: POUR_LABELS[ordinal - 1] ?? `Pour ${ordinal}`,
+    short: String(ordinal),
+    atS: starts ? starts[n] : null,
+    waterPct: 1,
+    hint: FINAL_POUR_HINT,
+  }
+
+  const next = stages.map((stage, index) => {
+    const place = moving.indexOf(index)
+    if (place === -1) return stage
+    return {
+      ...stage,
+      atS: starts ? starts[place] : stage.atS,
+      waterPct: pcts[place],
+      // Only the last pour finishes to the full weight, and it is no longer
+      // this one, so it should stop saying so.
+      hint: stage.hint === FINAL_POUR_HINT ? POUR_HINT : stage.hint,
+    }
+  })
+
+  return [...next.slice(0, lastPour + 1), added, ...next.slice(lastPour + 1)]
+}
+
+/**
+ * The plan with its last pour taken out of it, or `null` when there is only
+ * one left to keep.
+ *
+ * The share it was holding — of the clock and of the water both — goes back to
+ * the pours it came from in the proportions they already have, which is
+ * `addPour` run backwards: a pour that was just added leaves the plan as it
+ * found it. Reaching the full weight is a job the departing stage was doing,
+ * so that is handed on too.
+ *
+ * The floor of one is the whole reason this returns `null` rather than an
+ * empty plan. A pour-over with no stages at all is something the app can
+ * already say, with the Staged pours switch, and it should go on saying it in
+ * one place only.
+ */
+export function removePour(stages: Stage[], targetS: number): Stage[] | null {
+  const pours = pourIndices(stages)
+  if (pours.length <= 1) return null
+
+  const held = bloomHeld(pours.length, pours.length - 1) ? 1 : 0
+  const moving = pours.slice(held)
+  const dropped = pours[pours.length - 1]
+  const kept = moving.slice(0, -1)
+  const lastKept = kept[kept.length - 1]
+
+  // --- the clock ------------------------------------------------------------
+  const timedPlan = stages[pours[0]].atS !== null
+  let starts: number[] | null = null
+
+  if (timedPlan) {
+    const from = stages[moving[0]].atS ?? 0
+    const to =
+      dropped === stages.length - 1 ? targetS : (stages[dropped + 1].atS ?? targetS)
+    const durations = kept.map((index, i) => (stages[moving[i + 1]].atS ?? 0) - (stages[index].atS ?? 0))
+    const occupied = durations.reduce((sum, d) => sum + d, 0)
+    // Every kept pour grows by the same factor, so the span closes exactly and
+    // the shape of what is left is the shape it had.
+    const scale = occupied > 0 ? (to - from) / occupied : 1
+    starts = startsFrom(from, durations.map((d) => d * scale))
+  }
+
+  // --- the water ------------------------------------------------------------
+  const fromPct = held === 0 ? 0 : (stages[pours[held - 1]].waterPct ?? 0)
+  const shares = kept.map((index, i) => {
+    const previous = i === 0 ? fromPct : (stages[kept[i - 1]].waterPct ?? 0)
+    return (stages[index].waterPct ?? 0) - previous
+  })
+  const total = shares.reduce((sum, share) => sum + share, 0)
+  const scale = total > 0 ? (1 - fromPct) / total : 1
+  let running = fromPct
+  const pcts = shares.map((share) => (running += share * scale))
+  pcts[pcts.length - 1] = 1
+
+  return stages
+    .filter((_, index) => index !== dropped)
+    .map((stage, index) => {
+      // The filter shifted everything after the removed pour down by one, and
+      // every index gathered above was taken before that happened.
+      const original = index < dropped ? index : index + 1
+      const place = kept.indexOf(original)
+      if (place === -1) return stage
+      return {
+        ...stage,
+        atS: starts ? starts[place] : stage.atS,
+        waterPct: pcts[place],
+        // A bloom left on its own keeps its own instruction: it is the whole
+        // pour now, but saturating the bed is still what you do with it.
+        hint: original === lastKept && original !== pours[0] ? FINAL_POUR_HINT : stage.hint,
+      }
+    })
 }
 
 /**

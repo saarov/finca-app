@@ -50,6 +50,14 @@ export function SegmentedBar({
 
   const edges = [0, ...boundaries, total]
 
+  // The segments fade along their sequence, and the step has to be small
+  // enough that the ramp still reaches the bottom rather than flattening out
+  // partway along. A fixed 0.22 did that for the four-stage plans this bar
+  // was built for and ran out at six, where the last three segments came out
+  // the same shade and stopped reading as an order. Compressed only when it
+  // has to be, so every plan that fitted before is painted exactly as it was.
+  const fadeStep = Math.min(0.22, 0.72 / Math.max(1, labels.length - 1))
+
   /** How far a boundary may travel before it would crush a neighbour. */
   const limitsFor = (index: number) => ({
     lower: edges[index] + minSegment,
@@ -87,7 +95,7 @@ export function SegmentedBar({
                   // A graded ramp rather than distinct hues: the segments are
                   // a sequence, and one accent keeps the palette honest.
                   backgroundColor: tint,
-                  opacity: Math.max(0.28, 1 - i * 0.22),
+                  opacity: Math.max(0.28, 1 - i * fadeStep),
                 }}
                 className="flex h-full items-center justify-center overflow-hidden border-r border-ground last:border-r-0"
               >

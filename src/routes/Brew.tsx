@@ -30,6 +30,7 @@ import {
   METHOD_LIST,
   METHODS,
   MIN_ICE_PCT,
+  MIN_STAGE_S,
   iceSplit,
   linkPourWeights,
   rescaleStages,
@@ -198,7 +199,14 @@ export function Brew() {
                   })
                 }
                 step={15}
-                min={15}
+                // A staged plan cannot be squeezed below what its own stages
+                // need: every stage has a floor of MIN_STAGE_S, and a target
+                // shorter than their sum leaves rescaling with nowhere to put
+                // the last of them. Five pours and a drawdown ask for half a
+                // minute, which is well under any pour-over anybody sets, so
+                // the floor only ever bites on a plan being deliberately
+                // squashed.
+                min={staged ? Math.max(15, MIN_STAGE_S * setup.stages.length) : 15}
                 max={3600}
               />
             ) : (
@@ -239,6 +247,7 @@ export function Brew() {
                 onChange={(stages) => patchSetup({ stages })}
                 timed={setup.timedStages}
                 onTimed={(timedStages) => patchSetup({ timedStages })}
+                pourRange={def.pourRange}
                 linkPours={setup.linkPours}
                 onLinkPours={(linkPours) =>
                   patchSetup({
