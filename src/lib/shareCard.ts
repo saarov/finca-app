@@ -339,8 +339,15 @@ interface Facts {
 function facts(brew: BrewWithBag): Facts {
   const coffee = brew.bag?.coffee ?? null
   const water = recipeWaterG(brew)
+  // Stages the brew actually reached. A plan is three or four pours long and a
+  // person can stop after the second, which leaves stages timed past the end of
+  // the brew: the bar divides the elapsed time between them, so one that starts
+  // after the clock stopped takes more than the whole width and the segments
+  // run off the side of the card. Whatever was never poured is not part of the
+  // picture of what happened.
+  const end = brew.actual_time_s ?? brew.target_time_s ?? 0
   const stages = brew.stages
-    .filter((s) => s.atS !== null)
+    .filter((s) => s.atS !== null && s.atS < end)
     .map((s) => ({ label: s.label, at: s.atS as number }))
 
   return {
@@ -362,7 +369,7 @@ function facts(brew: BrewWithBag): Facts {
     ratingOf: brew.rating !== null ? `${brew.rating}` : '—',
     notes: brew.tasting_notes.slice(0, 4),
     stages,
-    stagesEnd: brew.actual_time_s ?? brew.target_time_s ?? 0,
+    stagesEnd: end,
   }
 }
 
