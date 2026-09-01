@@ -160,8 +160,13 @@ export function shareVariants(has: { brewPhoto: boolean; bagPhoto: boolean }): S
 type Ctx = CanvasRenderingContext2D
 
 function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  const radius = Math.min(r, w / 2, h / 2)
   ctx.beginPath()
+  roundRectPath(ctx, x, y, w, h, r)
+}
+
+/** The same shape, appended to whatever path is already open. */
+function roundRectPath(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  const radius = Math.min(r, w / 2, h / 2)
   ctx.moveTo(x + radius, y)
   ctx.arcTo(x + w, y, x + w, y + h, radius)
   ctx.arcTo(x + w, y + h, x, y + h, radius)
@@ -446,19 +451,26 @@ const STORY_SIDE = 84
  * the top of the block up into the photograph, never push the footer down
  * under Instagram's reply field. Which means the height has to be known before
  * anything is drawn, so every piece states its own.
+ *
+ * Everything here, and every type size in `drawStory`, is about a tenth smaller
+ * than it first shipped at. The story was drawn to be read as a picture of
+ * numbers, and it was: the block ran so far up the frame that the photograph
+ * behind it was a texture rather than a coffee. The writing is still the
+ * largest thing on a phone held at arm's length, and the ninety pixels this
+ * gives back at the top of the block are ninety pixels of somebody's brew.
  */
 const S = {
-  nameLine: 106,
-  nameBaseline: 80,
-  roaster: 42,
-  hero: 244,
-  timeBaseline: 208,
-  gapRule: 50,
-  gapAfterRule: 44,
-  stats: 83,
-  gapChips: 46,
-  gapFoot: 54,
-  foot: 48,
+  nameLine: 96,
+  nameBaseline: 72,
+  roaster: 39,
+  hero: 220,
+  timeBaseline: 187,
+  gapRule: 46,
+  gapAfterRule: 40,
+  stats: 78,
+  gapChips: 42,
+  gapFoot: 50,
+  foot: 44,
 }
 
 function drawStory(ctx: Ctx, f: Facts, photo: HTMLImageElement | null, scheme: 'light' | 'dark') {
@@ -467,14 +479,14 @@ function drawStory(ctx: Ctx, f: Facts, photo: HTMLImageElement | null, scheme: '
   const t = onDark ? BONE : PAPER
   const ramp = onDark ? RAMP_DARK : RAMP_LIGHT
   const chipScheme: 'light' | 'dark' = onDark ? 'dark' : 'light'
-  const chipSize: ChipSize = { font: 29, padX: 31, padY: 14, gap: 14 }
+  const chipSize: ChipSize = { font: 26, padX: 28, padY: 13, gap: 13 }
   const left = STORY_SIDE
   const right = w - STORY_SIDE
   const inner = right - left
 
   // Measured before anything is painted, because the scrim has to know where
   // the writing starts.
-  const nameFont = `600 100px ${DISPLAY}`
+  const nameFont = `600 90px ${DISPLAY}`
   const nameLines = wrap(ctx, f.name, nameFont, inner)
   const chipH = chipsHeight(ctx, f.notes, inner, chipSize)
 
@@ -496,7 +508,7 @@ function drawStory(ctx: Ctx, f: Facts, photo: HTMLImageElement | null, scheme: '
   if (photo) {
     cover(ctx, photo, 0, 0, w, h)
     // The scrim is placed against the writing, not against the frame. A fixed
-    // ramp is fine until a two-line coffee name pushes the block 106px further
+    // ramp is fine until a two-line coffee name pushes the block 96px further
     // up and the name lands on the brightest part of somebody's bag; anchoring
     // the dark to `blockTop` means the photograph keeps every pixel above the
     // text and none of it below, whatever the brew turns out to say.
@@ -504,22 +516,30 @@ function drawStory(ctx: Ctx, f: Facts, photo: HTMLImageElement | null, scheme: '
     // The band at the very top is separate and always there: Instagram draws
     // its account row and close button in white, and a photograph of a pale
     // bag on a pale table swallows both.
+    //
+    // It is a scrim and not a floor. It used to reach 0.97 at the bottom edge,
+    // which is black: the lower third of every story was the same dark
+    // rectangle whatever had been photographed, and a picture of the coffee
+    // ended up showing none of it where it mattered. These stops stop short of
+    // that — enough to hold bone-white type over an unknown photograph, and
+    // little enough that the cup, the counter and the light in the room are
+    // still there behind the numbers.
     const at = (px: number) => Math.min(1, Math.max(0, px / h))
     gradient(ctx, 0, 0, w, h, [
-      [0, 'rgba(14,10,7,0.6)'],
-      [at(SAFE_TOP - 60), 'rgba(14,10,7,0.16)'],
-      [at(blockTop - 210), 'rgba(14,10,7,0.2)'],
-      [at(blockTop + 30), 'rgba(14,10,7,0.78)'],
-      [at(blockTop + 260), 'rgba(14,10,7,0.94)'],
-      [1, 'rgba(14,10,7,0.97)'],
+      [0, 'rgba(14,10,7,0.5)'],
+      [at(SAFE_TOP - 60), 'rgba(14,10,7,0.12)'],
+      [at(blockTop - 210), 'rgba(14,10,7,0.16)'],
+      [at(blockTop + 30), 'rgba(14,10,7,0.58)'],
+      [at(blockTop + 260), 'rgba(14,10,7,0.76)'],
+      [1, 'rgba(14,10,7,0.82)'],
     ])
   }
 
-  dripper(ctx, left, SAFE_TOP, 40, t.accent)
-  text(ctx, `${f.method} · ${f.date}`.toUpperCase(), left + 56, SAFE_TOP + 29, {
-    font: `600 25px ${SANS}`,
+  dripper(ctx, left, SAFE_TOP, 38, t.accent)
+  text(ctx, `${f.method} · ${f.date}`.toUpperCase(), left + 54, SAFE_TOP + 27, {
+    font: `600 23px ${SANS}`,
     fill: t.muted,
-    track: 3.75,
+    track: 3.45,
   })
 
   for (let i = 0; i < nameLines.length; i += 1) {
@@ -528,23 +548,23 @@ function drawStory(ctx: Ctx, f: Facts, photo: HTMLImageElement | null, scheme: '
   }
 
   if (f.under) {
-    text(ctx, f.under, left, y + 30, { font: `29px ${SANS}`, fill: t.muted })
+    text(ctx, f.under, left, y + 28, { font: `27px ${SANS}`, fill: t.muted })
     y += S.roaster
   }
 
   // The time, with the ratio standing at its shoulder rather than under it —
   // side by side is the only arrangement that fits a 9:16 frame without the
   // numerals having to shrink.
-  text(ctx, f.time, left, y + S.timeBaseline, { font: `600 250px ${DISPLAY}`, fill: t.ink })
-  text(ctx, 'RATIO', right, y + 84, {
-    font: `600 21px ${SANS}`,
+  text(ctx, f.time, left, y + S.timeBaseline, { font: `600 225px ${DISPLAY}`, fill: t.ink })
+  text(ctx, 'RATIO', right, y + 76, {
+    font: `600 20px ${SANS}`,
     fill: t.faint,
     align: 'right',
-    track: 2.94,
+    track: 2.8,
   })
-  text(ctx, f.ratio, right, y + 148, { font: `600 64px ${DISPLAY}`, fill: t.ink, align: 'right' })
-  text(ctx, `${f.dose} → ${f.water}`, right, y + 194, {
-    font: `28px ${SANS}`,
+  text(ctx, f.ratio, right, y + 134, { font: `600 58px ${DISPLAY}`, fill: t.ink, align: 'right' })
+  text(ctx, `${f.dose} → ${f.water}`, right, y + 175, {
+    font: `26px ${SANS}`,
     fill: t.muted,
     align: 'right',
   })
@@ -554,7 +574,7 @@ function drawStory(ctx: Ctx, f: Facts, photo: HTMLImageElement | null, scheme: '
   ctx.fillRect(left, y, inner, 1)
   y += 1 + S.gapAfterRule
 
-  statRow(ctx, f, left, right, y, t, ramp, { k: 21, v: 48, of: 29 })
+  statRow(ctx, f, left, right, y, t, ramp, { k: 20, v: 44, of: 27 })
   y += S.stats
 
   if (chipH) {
@@ -564,13 +584,13 @@ function drawStory(ctx: Ctx, f: Facts, photo: HTMLImageElement | null, scheme: '
   }
 
   y += S.gapFoot
-  mark(ctx, left, y, 44, t.ink)
-  text(ctx, 'Finca', left + 58, y + 34, { font: `600 38px ${DISPLAY}`, fill: t.ink })
-  text(ctx, 'fincacafe.casa', right, y + 32, {
-    font: `26px ${SANS}`,
+  mark(ctx, left, y, 40, t.ink)
+  text(ctx, 'Finca', left + 53, y + 31, { font: `600 35px ${DISPLAY}`, fill: t.ink })
+  text(ctx, 'fincacafe.casa', right, y + 30, {
+    font: `24px ${SANS}`,
     fill: t.faint,
     align: 'right',
-    track: 1.04,
+    track: 0.96,
   })
 }
 
@@ -623,6 +643,22 @@ function statRow(
    the transparent version of this one needs no second inking the way the story
    does. The paper is part of the drawing.                                     */
 
+/**
+ * The card's paper when there is a photograph behind it.
+ *
+ * `PAPER.surface` with a little taken out of it, so the brew or the bag is
+ * faintly there under the writing rather than sealed off behind it. It is a
+ * small number on purpose: everything on the card is inked for paper, and the
+ * ink has to hold over whatever somebody photographed. At this strength the
+ * photograph reads as the grain of the card — the shape of a cup, the light off
+ * a counter — and the numbers are as black on it as they are on the plain one.
+ *
+ * Stated as a literal rather than composed from `PAPER.surface` because
+ * `check-share.mjs` compares the palette against `theme.css` value for value,
+ * and a colour the app has no token for does not belong in that comparison.
+ */
+const CARD_GLASS = 'rgba(255,253,249,0.82)'
+
 const CARD_INSET_X = 96
 const CARD_INSET_Y = 146
 const CARD_PAD_X = 60
@@ -635,9 +671,12 @@ function drawCard(ctx: Ctx, f: Facts, photo: HTMLImageElement | null) {
 
   if (photo) {
     cover(ctx, photo, 0, 0, w, h)
+    // Lighter than it was, because the card is no longer opaque: this scrim is
+    // now half of what stands between the photograph and the ink on top of it,
+    // and two heavy layers make a grey rectangle out of a coffee.
     gradient(ctx, 0, 0, w, h, [
-      [0, 'rgba(14,10,7,0.5)'],
-      [1, 'rgba(14,10,7,0.62)'],
+      [0, 'rgba(14,10,7,0.42)'],
+      [1, 'rgba(14,10,7,0.54)'],
     ])
   }
 
@@ -646,7 +685,16 @@ function drawCard(ctx: Ctx, f: Facts, photo: HTMLImageElement | null) {
   const cw = w - CARD_INSET_X * 2
   const ch = h - CARD_INSET_Y * 2
 
+  // The shadow is painted through a hole cut in the shape of the card, so it
+  // lands beside and beneath the paper and never underneath it. A canvas shadow
+  // is the shape blurred and offset, which for the inside of a filled rectangle
+  // is a solid wash: draw it the ordinary way under paper this thin and what
+  // shows through the card is its own shadow rather than the photograph.
   ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, 0, w, h)
+  roundRectPath(ctx, cx, cy, cw, ch, 52)
+  ctx.clip('evenodd')
   ctx.shadowColor = 'rgba(40,28,18,0.22)'
   ctx.shadowBlur = 90
   ctx.shadowOffsetY = 40
@@ -654,6 +702,10 @@ function drawCard(ctx: Ctx, f: Facts, photo: HTMLImageElement | null) {
   roundRect(ctx, cx, cy, cw, ch, 52)
   ctx.fill()
   ctx.restore()
+
+  ctx.fillStyle = photo ? CARD_GLASS : t.surface
+  roundRect(ctx, cx, cy, cw, ch, 52)
+  ctx.fill()
 
   const left = cx + CARD_PAD_X
   const right = cx + cw - CARD_PAD_X
