@@ -22,3 +22,15 @@ todo.md
 
 # Promo material: reads the app, never ships with it.
 promo
+
+# The Claude Design export: the authored previews, the converter's config and
+# notes, its staged scripts with their own node_modules (27MB), and the built
+# bundle. The durable half is committed and belongs on GitHub; the build reads
+# none of it.
+#
+# Named here rather than left to .gitignore, because the committed half is not
+# gitignored at all — and the deploy uploads the working tree, so tracked files
+# reach the server unless something says otherwise.
+.design-sync
+ds-bundle
+.ds-sync

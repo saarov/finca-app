@@ -43,3 +43,23 @@ brag-output/
 # Live-mode session state. The config regenerates on the next boot; the
 # journals and roots are per-machine and per-session.
 .impeccable/live/
+
+# Claude Design sync. The staged converter with its own node_modules, and the
+# generated bundle, are tooling and build output: regenerated on demand, never
+# hand-edited, and large. The durable half of `.design-sync/` — config.json,
+# NOTES.md, conventions.md and the authored previews — IS committed, so a fresh
+# clone can re-sync without re-deriving any of the work.
+#
+# None of it reaches production. `.vercelignore` keeps the whole lot out of the
+# deploy, which matters because `npm run deploy` uploads the working tree rather
+# than a git ref — so being gitignored is not, on its own, enough to keep a file
+# off the server.
+.ds-sync/
+ds-bundle/
+.design-sync/.cache/
+.design-sync/learnings/
+.design-sync/node_modules
+
+# The app CSS the sync feeds to preview cards. Hash-named in dist/, so it is
+# copied to a stable path by cfg.buildCmd; regenerable, never hand-edited.
+.design-sync/compiled.css
