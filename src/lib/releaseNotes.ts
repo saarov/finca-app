@@ -34,6 +34,16 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.8',
+    date: '2026-09-25',
+    notes: [
+      'Save a recipe and load it in one tap. The card above the timer shows the recipe, the numbers it comes to, and what your last brew said about the grind — tap the name to pick, save or edit a recipe.',
+      'Each coffee has a dial-in chart: every rated brew placed by grind and rating, so you can see where it tastes best. Tap a dot to open that brew.',
+      'Coffees without a photo get a cover of their own, coloured by their tasting notes.',
+      'In Settings, choose whether you write grind settings as numbers or words. Numbers is the default and brings up the number pad; the chart needs it.',
+    ],
+  },
+  {
     version: 'v1.7.1',
     date: '2026-09-01',
     notes: [
