@@ -21,7 +21,7 @@ export function Privacy() {
       back={session ? '/settings' : '/'}
     >
       <div className="space-y-8 pb-4">
-        <p className="text-[0.9375rem] leading-relaxed text-muted">
+        <p className="text-body leading-relaxed text-muted">
           Finca is a personal project, made by one person, shared with friends. It is not a
           business and there is nothing to sell — least of all your coffee notes.
         </p>
@@ -103,7 +103,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function P({ children }: { children: React.ReactNode }) {
-  return <p className="text-[0.9375rem] leading-relaxed text-muted">{children}</p>
+  return <p className="text-body leading-relaxed text-muted">{children}</p>
 }
 
 function B({ children }: { children: React.ReactNode }) {

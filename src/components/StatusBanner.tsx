@@ -35,7 +35,7 @@ export function StatusBanner() {
     >
       {/* Amber, not red: waiting is not failing, and nothing here is lost. */}
       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-overrun" aria-hidden="true" />
-      <span className="truncate text-[0.875rem] font-medium text-ground">{message}</span>
+      <span className="truncate text-small font-medium text-ground">{message}</span>
 
       {/* Retry only where there is something to retry. Offline, the queue goes
           out on its own the moment the connection comes back. */}
@@ -46,7 +46,7 @@ export function StatusBanner() {
           <button
             type="button"
             onClick={() => void sync()}
-            className="press -mr-1.5 shrink-0 rounded-full px-2 text-[0.875rem] font-medium text-ground/70 underline underline-offset-2"
+            className="press -mr-1.5 shrink-0 rounded-full px-2 text-small font-medium text-ground/70 underline underline-offset-2"
           >
             Retry
           </button>

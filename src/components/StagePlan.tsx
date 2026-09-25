@@ -140,7 +140,7 @@ export function StagePlan({
         <section className="pb-6">
           <div className="mb-2 flex items-baseline justify-between">
             <Label>Time</Label>
-            <span className="tnum text-[0.8125rem] text-faint">{formatClock(targetS)} total</span>
+            <span className="tnum text-caption text-muted">{formatClock(targetS)} total</span>
           </div>
           <SegmentedBar
             total={targetS}
@@ -166,7 +166,7 @@ export function StagePlan({
         <section className="pb-6">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <Label className="text-water">Water</Label>
-            <span className="tnum text-[0.8125rem] text-faint">
+            <span className="tnum text-caption text-muted">
               {Math.round(totalWaterG)} g total
             </span>
           </div>
@@ -195,7 +195,7 @@ export function StagePlan({
             <div className="mt-3 flex items-center justify-end gap-x-5 gap-y-2">
               {onTimed && (
                 <label className="flex items-center gap-2">
-                  <span className="text-[0.8125rem] text-muted">Timed</span>
+                  <span className="text-caption text-muted">Timed</span>
                   <Switch
                     checked={timed}
                     label="Count the stages against the clock"
@@ -205,7 +205,7 @@ export function StagePlan({
               )}
               {onLinkPours && pouring.length > 2 && (
                 <label className="flex items-center gap-2">
-                  <span className="text-[0.8125rem] text-muted">Equal pours</span>
+                  <span className="text-caption text-muted">Equal pours</span>
                   {/* Blue, because what it moves is the water bar. */}
                   <Switch
                     checked={linkPours}
@@ -252,19 +252,19 @@ export function StagePlan({
                   active ? 'text-accent' : ''
                 }`}
               >
-                <span className="truncate text-[0.9375rem]">{stage.label}</span>
+                <span className="truncate text-body">{stage.label}</span>
                 {timed && (
-                  <span className="tnum w-12 text-right text-[0.875rem]">
+                  <span className="tnum w-12 text-right text-small">
                     {formatClock(durationOf(i))}
                   </span>
                 )}
                 <span
-                  className={`tnum w-14 text-right text-[0.875rem] ${active ? '' : 'text-muted'}`}
+                  className={`tnum w-14 text-right text-small ${active ? '' : 'text-muted'}`}
                 >
                   {added === null ? '—' : `${added} g`}
                 </span>
                 <span
-                  className={`tnum w-14 text-right text-[0.875rem] ${active ? '' : 'text-faint'}`}
+                  className={`tnum w-14 text-right text-small ${active ? '' : 'text-faint'}`}
                 >
                   {cumulative === null ? '—' : `${cumulative} g`}
                 </span>
@@ -294,7 +294,7 @@ export function StagePlan({
               >
                 −
               </StepButton>
-              <span className="tnum flex items-center px-1 text-[0.9375rem] text-ink">
+              <span className="tnum flex items-center px-1 text-body text-ink">
                 {pours} {pours === 1 ? 'pour' : 'pours'}
               </span>
               <StepButton

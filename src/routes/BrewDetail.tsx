@@ -4,6 +4,7 @@ import { Screen } from '../components/Screen'
 import { RatingSlider } from '../components/RatingSlider'
 import { Button, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '../components/ui'
 import { IconShare } from '../components/Icons'
+import { coverHues } from '../components/CoverArt'
 import { deleteBrew, getBrew } from '../lib/db'
 import { signedPhotoUrl } from '../lib/storage'
 import { adviceLabel } from '../lib/grindAdvice'
@@ -63,6 +64,15 @@ export function BrewDetail() {
     )
   }
 
+  // The coffee's cover colour; for a brew with no coffee, the colour of its
+  // own first tasting note, and failing that a hue picked from the method.
+  const coffee = brew.bag?.coffee
+  const [hue] = coverHues({
+    name: coffee?.name ?? brew.method,
+    roast_level: coffee?.roast_level ?? null,
+    notes: coffee?.notes || brew.tasting_notes.join(', ') || null,
+  })
+
   const overrun =
     brew.actual_time_s !== null && brew.target_time_s !== null
       ? brew.actual_time_s - brew.target_time_s
@@ -90,7 +100,7 @@ export function BrewDetail() {
       subtitle={`${formatDate(brew.brewed_at)} · ${formatTimeOfDay(brew.brewed_at)}`}
       back="/history"
       action={
-        <Link to={`/history/${brew.id}/edit`} className="block p-2 text-[0.8125rem] text-accent">
+        <Link to={`/history/${brew.id}/edit`} className="block p-2 text-caption text-accent">
           Edit
         </Link>
       }
@@ -125,8 +135,15 @@ export function BrewDetail() {
           full: "French press · Iced" fitted with nothing to spare, and adding
           anything clipped the end off it. A header with no room is a header
           with no room, whether the new thing is a word or a glyph. */}
-      <section className="rise overflow-hidden rounded-lg bg-surface pt-6 text-center shadow-sm">
-        <div className="tnum font-display text-[3rem] leading-none tracking-tight">
+      {/* Tinted with the coffee's own colour — the first hue of its cover on
+          the Beans shelf — so each brew looks like the coffee it was made
+          from rather than like every other result. A wash, not a fill: at
+          10% every ink on the card keeps its contrast. */}
+      <section
+        className="rise overflow-hidden rounded-lg pt-6 text-center shadow-sm"
+        style={{ backgroundColor: `color-mix(in oklab, var(--note-${hue}) 10%, var(--surface))` }}
+      >
+        <div className="tnum font-display text-hero leading-none tracking-tight">
           {brew.actual_time_s !== null ? formatBrewTime(brew.actual_time_s, brew.method) : '—'}
         </div>
         <div className="tnum mt-2.5 text-sm text-muted">
@@ -161,7 +178,11 @@ export function BrewDetail() {
           >
             <div className="flex flex-wrap justify-center gap-1.5">
               {brew.tasting_notes.map((note) => (
-                <span key={note} className={NOTE_CHIP_CLASS} style={noteChipColours(note, true)}>
+                // The soft tint, as in History, not the solid fill. Solid is
+                // for the share picture, where the chips are the design; on a
+                // card already washed in the coffee's colour, a row of solid
+                // chips was the loudest thing on the page.
+                <span key={note} className={NOTE_CHIP_CLASS} style={noteChipColours(note, false)}>
                   {note}
                 </span>
               ))}
@@ -171,7 +192,7 @@ export function BrewDetail() {
 
         <Link
           to={`/history/${brew.id}/share`}
-          className="press mt-6 flex items-center justify-center gap-2 border-t border-hairline py-3.5 text-[0.8125rem] font-semibold text-accent"
+          className="press mt-6 flex items-center justify-center gap-2 border-t border-hairline py-3.5 text-caption font-semibold text-accent"
         >
           <IconShare className="h-4 w-4" strokeWidth={1.9} />
           Share this brew
@@ -214,12 +235,12 @@ export function BrewDetail() {
                   {brew.bag.coffee.name}
                 </Link>
               ) : (
-                <span className="text-faint">Coffee deleted</span>
+                <span className="text-muted">Coffee deleted</span>
               )
             }
           />
         ) : (
-          <Row label="Coffee" value={<span className="text-faint">Not attached to a coffee</span>} />
+          <Row label="Coffee" value={<span className="text-muted">Not attached to a coffee</span>} />
         )}
         {brew.bag?.roast_date && (
           <Row label="Bag roasted" value={formatDate(brew.bag.roast_date)} />
@@ -265,13 +286,13 @@ export function BrewDetail() {
                   className="flex items-baseline justify-between gap-3 border-b border-hairline py-2.5 last:border-b-0"
                 >
                   <span className="flex items-baseline gap-2.5">
-                    <span className="tnum w-9 text-[0.8125rem] text-faint">
+                    <span className="tnum w-9 text-caption text-faint">
                       {stage.atS === null ? '—' : formatClock(stage.atS)}
                     </span>
-                    <span className="text-[0.9375rem]">{stage.label}</span>
+                    <span className="text-body">{stage.label}</span>
                   </span>
                   {water !== null && (
-                    <span className="tnum text-[0.9375rem] text-muted">to {water} g</span>
+                    <span className="tnum text-body text-muted">to {water} g</span>
                   )}
                 </div>
               )
@@ -283,7 +304,7 @@ export function BrewDetail() {
       {brew.notes && (
         <section className="mt-8">
           <SectionHeading>Notes</SectionHeading>
-          <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-muted">
+          <p className="whitespace-pre-line text-body leading-relaxed text-muted">
             {brew.notes}
           </p>
         </section>

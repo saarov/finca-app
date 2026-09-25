@@ -69,7 +69,11 @@ export interface Brew {
 export interface BrewWithBag extends Brew {
   bag:
     | (Pick<Bag, 'id' | 'roast_date'> & {
-        coffee: Pick<Coffee, 'id' | 'name' | 'roaster' | 'photo_path'> | null
+        /** Roast level and notes ride along for the colour the coffee wears. */
+        coffee: Pick<
+          Coffee,
+          'id' | 'name' | 'roaster' | 'photo_path' | 'roast_level' | 'notes'
+        > | null
       })
     | null
 }

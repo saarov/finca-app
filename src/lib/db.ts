@@ -16,7 +16,7 @@ import type {
 
 /** A brew reaches its coffee through the bag it was made from. */
 const BREW_WITH_BAG =
-  '*, bag:bags(id, roast_date, coffee:coffees(id, name, roaster, photo_path))'
+  '*, bag:bags(id, roast_date, coffee:coffees(id, name, roaster, photo_path, roast_level, notes))'
 
 async function requireUserId(): Promise<string> {
   const { data, error } = await supabase.auth.getUser()

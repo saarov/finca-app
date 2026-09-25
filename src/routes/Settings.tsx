@@ -90,6 +90,7 @@ export function Settings() {
         <div className="flex flex-wrap gap-1.5">
           {THEMES.map((theme) => (
             <Chip
+              choice
               key={theme.id}
               selected={preference === theme.id}
               onClick={() => setPreference(theme.id)}
@@ -102,12 +103,13 @@ export function Settings() {
 
       <section className="mt-9">
         <SectionHeading>Start delay</SectionHeading>
-        <p className="mb-3 text-[0.8125rem] leading-relaxed text-faint">
+        <p className="mb-3 text-caption leading-relaxed text-muted">
           A count-in after pressing Start, so the kettle can be in hand before the clock runs.
         </p>
         <div className="flex flex-wrap gap-1.5">
           {START_DELAY_OPTIONS.map((seconds) => (
             <Chip
+              choice
               key={seconds}
               selected={startDelayS === seconds}
               onClick={() => setStartDelayS(seconds)}
@@ -128,7 +130,7 @@ export function Settings() {
             onBlur={persistGrinder}
           />
         </Field>
-        {saved && <p className="mt-2 text-[0.8125rem] text-accent">Saved</p>}
+        {saved && <p className="mt-2 text-caption text-accent">Saved</p>}
 
         {/* Under the grinder's name because it is a fact about the grinder:
             some have a numbered scale, some are set by feel. */}
@@ -137,6 +139,7 @@ export function Settings() {
           <div className="mt-2 flex flex-wrap gap-1.5">
             {GRIND_FORMATS.map((option) => (
               <Chip
+                choice
                 key={option.id}
                 selected={grindFormat === option.id}
                 onClick={() => {
@@ -149,7 +152,7 @@ export function Settings() {
               </Chip>
             ))}
           </div>
-          <p className="mt-2 text-[0.8125rem] leading-relaxed text-faint">
+          <p className="mt-2 text-caption leading-relaxed text-muted">
             {grindFormat === 'numbers'
               ? 'A number on your grinder’s scale, typed on a number pad. Each coffee charts its ratings against it.'
               : 'Anything you like — “medium-fine”, “2 turns”. Without numbers there is no dial-in chart.'}
@@ -217,7 +220,7 @@ export function Settings() {
             // in a hairline and at the smaller size, so it stays quieter than
             // Sign out above it. The weight should match the consequence, and
             // the consequence is only reached after typing DELETE.
-            className="press mt-4 block w-full rounded-sm border border-danger/30 py-2.5 text-center text-[0.8125rem] font-medium text-danger"
+            className="press mt-4 block w-full rounded-sm border border-danger/30 py-2.5 text-center text-caption font-medium text-danger"
           >
             Delete my account and everything in it
           </button>
@@ -227,18 +230,18 @@ export function Settings() {
       <section className="mt-10 border-t border-hairline pt-6">
         <Label>About</Label>
 
-        <p className="mt-3 flex items-baseline gap-2 font-display text-[1.0625rem] tracking-tight text-ink">
+        <p className="mt-3 flex items-baseline gap-2 font-display text-lead tracking-tight text-ink">
           Finca
           <FincaMark className="h-[0.83em] shrink-0 translate-y-[0.04em]" />
         </p>
-        <p className="mt-1 text-[0.875rem] text-muted">Finca — Spanish for coffee farm.</p>
-        <p className="mt-1 text-[0.875rem] text-muted">
+        <p className="mt-1 text-small text-muted">Finca — Spanish for coffee farm.</p>
+        <p className="mt-1 text-small text-muted">
           Made by Saar Ovadia ·{' '}
           <a
             href="https://instagram.com/saar.ov"
             target="_blank"
             rel="noreferrer noopener"
-            className="text-accent"
+            className="-my-3 inline-block py-3 text-accent"
           >
             @saar.ov
           </a>
@@ -247,28 +250,28 @@ export function Settings() {
         {/* The build sits next to the version because this is a PWA: a phone
             can still be running a service worker from an older deploy, and a
             bug report needs to say which one. */}
-        <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[0.8125rem]">
+        <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption">
           <span className="tnum text-faint">
             {formatVersion(__APP_VERSION__)} · build {__APP_BUILD__}
           </span>
-          <Link to="/whats-new" className="text-accent">
+          <Link to="/whats-new" className="-my-3 inline-block py-3 text-accent">
             What's new?
           </Link>
         </p>
 
-        <p className="mt-4 text-[0.8125rem] leading-relaxed text-faint">
+        <p className="mt-4 text-caption leading-relaxed text-muted">
           Coffees, bags and brews are stored on Finca's own server and are readable only by this
           account. Sign in on any device to see the same journal.
         </p>
 
         {/* Named as a person rather than a support address, because it is one:
             an invitation that promises a team nobody has is worse than none. */}
-        <p className="mt-3 text-[0.8125rem] leading-relaxed text-faint">
+        <p className="mt-3 text-caption leading-relaxed text-muted">
           Found something broken, want it to do something it does not, or just have a thought about
           it? Send me a message — it goes to me, and I read all of them.
         </p>
 
-        <Link to="/privacy" className="mt-3 block text-[0.8125rem] text-accent">
+        <Link to="/privacy" className="mt-0.5 block py-2.5 text-caption text-accent">
           What Finca keeps about you
         </Link>
       </section>

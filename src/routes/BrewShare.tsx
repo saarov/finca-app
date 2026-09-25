@@ -252,12 +252,15 @@ export function BrewShare() {
               type="button"
               aria-pressed={on}
               onClick={() => setFormat(value)}
+              // Filled when chosen, like every other one-of-a-set choice in
+              // the app (the method, the theme); it was a white thumb on a
+              // grey track here, a third way of saying "selected".
               className={`press flex-1 rounded-xs py-2 transition-colors ${
-                on ? 'bg-surface text-ink shadow-xs' : 'text-muted'
+                on ? 'bg-accent-fill text-white shadow-sm' : 'text-muted'
               }`}
             >
-              <span className="block text-[0.875rem] font-semibold">{label}</span>
-              <span className={`block text-[0.6875rem] ${on ? 'text-faint' : 'text-faint'}`}>
+              <span className="block text-small font-semibold">{label}</span>
+              <span className={`block text-micro ${on ? 'text-white' : 'text-muted'}`}>
                 {hint}
               </span>
             </button>
@@ -302,7 +305,7 @@ export function BrewShare() {
                   </Chequer>
                 </span>
                 <span
-                  className={`mt-1.5 block text-center text-[0.625rem] leading-tight ${
+                  className={`mt-1.5 block text-center text-micro leading-tight ${
                     on ? 'font-semibold text-ink' : 'text-muted'
                   }`}
                 >
@@ -349,7 +352,7 @@ export function BrewShare() {
         <Button variant="primary" full className="py-3.5" disabled={!canSend} onClick={send}>
           {sharesFiles ? 'Share…' : 'Save image'}
         </Button>
-        <p className="mt-3 text-center text-[0.75rem] text-faint">
+        <p className="mt-3 text-center text-caption text-muted">
           {sharesFiles
             ? 'Opens the share sheet — Instagram, Messages, or Save Image.'
             : 'Saves the picture to this device.'}

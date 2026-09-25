@@ -62,7 +62,7 @@ export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () =
                 type="button"
                 onClick={() => setSheet('list')}
                 aria-label={loaded ? `Recipe: ${loaded.name}. Change recipe` : 'Recipes'}
-                className="press -my-1 -ml-1 flex min-w-0 items-center gap-1 rounded-sm px-1 py-1 text-[0.9375rem] font-medium"
+                className="press -my-2.5 -ml-1 flex min-h-11 min-w-0 items-center gap-1 rounded-sm px-1 py-2.5 text-body font-medium"
               >
                 <span className={`truncate ${loaded ? 'text-ink' : 'text-muted'}`}>
                   {loaded ? loaded.name : 'Recipes'}
@@ -78,12 +78,12 @@ export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () =
             <button
               type="button"
               onClick={onAdjust}
-              className="press -my-1 shrink-0 px-1 py-1 text-[0.8125rem] font-medium text-accent"
+              className="press -my-2.5 -mr-2 shrink-0 px-2 py-3 text-caption font-medium text-accent"
             >
               Adjust
             </button>
           </div>
-          <Facts facts={setupFacts(setup)} className="mt-1.5 text-[1.0625rem]" />
+          <Facts facts={setupFacts(setup)} className="mt-1.5 text-lead" />
         </div>
         {note}
       </section>
@@ -226,7 +226,7 @@ function RecipeSheet({
 
   const list =
     recipes.length === 0 ? (
-      <p className="text-[0.875rem] leading-relaxed text-muted">
+      <p className="text-small leading-relaxed text-muted">
         Nothing saved for {methodLabel(setup.method).toLowerCase()} yet. Set the brew up the way you
         like it and save it here — next time it is one tap.
       </p>
@@ -247,7 +247,7 @@ function RecipeSheet({
               >
                 <span className="min-w-0 flex-1">
                   <span
-                    className={`block truncate text-[0.9375rem] font-medium ${
+                    className={`block truncate text-body font-medium ${
                       active ? 'text-accent' : 'text-ink'
                     }`}
                   >
@@ -255,7 +255,7 @@ function RecipeSheet({
                   </span>
                   <Facts
                     facts={setupFacts(setupFromRecipe(recipe), true)}
-                    className="mt-0.5 truncate text-[0.8125rem] !text-muted"
+                    className="mt-0.5 truncate text-caption !text-muted"
                   />
                 </span>
                 {active && <IconCheck className="h-4 w-4 shrink-0 text-accent" strokeWidth={2} />}
@@ -295,7 +295,7 @@ function RecipeSheet({
         <span className="label">
           {editing ? (changed ? 'Will be saved as' : 'Unchanged') : methodLabel(setup.method)}
         </span>
-        <Facts facts={setupFacts(setup, true)} className="mt-1.5 text-[0.9375rem]" />
+        <Facts facts={setupFacts(setup, true)} className="mt-1.5 text-body" />
       </div>
 
       {error && (
@@ -324,7 +324,7 @@ function RecipeSheet({
             <button
               type="button"
               onClick={() => setConfirmingDelete(true)}
-              className="text-[0.8125rem] font-medium text-danger"
+              className="text-caption font-medium text-danger"
             >
               Delete recipe
             </button>

@@ -127,7 +127,7 @@ export function VersionNote() {
         // so the ten seconds is stated once. Same two keyframes as the toast:
         // this is the same kind of object and should arrive the same way.
         style={{
-          animation: `toast-in 320ms var(--ease-spring) both, toast-out ${LEAVE_MS}ms var(--ease-out) ${
+          animation: `toast-in var(--duration-base) var(--ease-spring) both, toast-out ${LEAVE_MS}ms var(--ease-out) ${
             VISIBLE_MS - LEAVE_MS
           }ms both`,
         }}
@@ -141,7 +141,7 @@ export function VersionNote() {
             faces the pill actually has. The toast's tick is fixed for exactly
             the same reason. */}
         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: '#b5552a' }} aria-hidden="true" />
-        <span className="truncate text-[0.875rem] font-medium text-ground">
+        <span className="truncate text-small font-medium text-ground">
           Updated to {version} — what's new
         </span>
         <IconChevron className="h-4 w-4 shrink-0 text-ground/60" />

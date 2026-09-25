@@ -213,7 +213,7 @@ export function Sheet({
             </div>
           )}
           <header className="flex items-center justify-between gap-3 px-6 pb-4 pt-2">
-            <h2 className="font-display text-[1.375rem] tracking-tight text-ink">{title}</h2>
+            <h2 className="font-display text-title tracking-tight text-ink">{title}</h2>
           </header>
         </div>
 

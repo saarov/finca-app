@@ -53,26 +53,26 @@ export function StageTicker({
           */
           <li
             key={stage.id}
-            className={`flex items-baseline gap-3 border-b border-hairline py-2.5 transition-[color,opacity] duration-500 ease-[var(--ease-out)] ${
+            className={`flex items-baseline gap-3 border-b border-hairline py-2.5 transition-[color,opacity] duration-(--duration-slow) ease-[var(--ease-out)] ${
               isPast ? 'opacity-40' : ''
             } ${isCurrent ? 'text-accent' : ''}`}
           >
             {timed && (
               <span
-                className={`tnum w-10 shrink-0 text-[0.8125rem] transition-colors duration-500 ease-[var(--ease-out)] ${isCurrent ? '' : 'text-faint'}`}
+                className={`tnum w-10 shrink-0 text-caption transition-colors duration-(--duration-slow) ease-[var(--ease-out)] ${isCurrent ? '' : 'text-faint'}`}
               >
                 {stage.atS === null ? '—' : formatClock(stage.atS)}
               </span>
             )}
 
-            <span className="min-w-0 flex-1 truncate text-[0.9375rem]">{stage.label}</span>
+            <span className="min-w-0 flex-1 truncate text-body">{stage.label}</span>
 
             {remaining !== null && (
-              <span className="tnum shrink-0 text-[0.8125rem] opacity-70">{remaining}s left</span>
+              <span className="tnum shrink-0 text-caption opacity-70">{remaining}s left</span>
             )}
 
             <span
-              className={`tnum w-16 shrink-0 text-right text-[1rem] ${
+              className={`tnum w-16 shrink-0 text-right text-lead ${
                 isCurrent ? '' : 'text-muted'
               }`}
             >

@@ -168,7 +168,7 @@ export function CoffeeDetail() {
       subtitle={coffee.roaster}
       back="/beans"
       action={
-        <Link to={`/beans/${coffee.id}/edit`} className="block p-2 text-[0.8125rem] text-accent">
+        <Link to={`/beans/${coffee.id}/edit`} className="block p-2 text-caption text-accent">
           Edit
         </Link>
       }
@@ -193,7 +193,7 @@ export function CoffeeDetail() {
       </section>
 
       {coffee.notes && (
-        <p className="mt-5 whitespace-pre-line text-[0.9375rem] leading-relaxed text-muted">
+        <p className="mt-5 whitespace-pre-line text-body leading-relaxed text-muted">
           {coffee.notes}
         </p>
       )}
@@ -205,7 +205,7 @@ export function CoffeeDetail() {
             !addingBag && (
               <button
                 type="button"
-                className="flex items-center gap-1 text-[0.8125rem] text-accent"
+                className="flex items-center gap-1 text-caption text-accent"
                 onClick={() => setAddingBag(todayISODate())}
               >
                 <IconPlus className="h-3.5 w-3.5" strokeWidth={2} />
@@ -240,7 +240,7 @@ export function CoffeeDetail() {
         )}
 
         {bags.length === 0 ? (
-          <p className="text-[0.8125rem] leading-relaxed text-faint">
+          <p className="text-caption leading-relaxed text-muted">
             No bags yet. Add one so brews of this coffee have a roast date.
           </p>
         ) : (
@@ -254,7 +254,7 @@ export function CoffeeDetail() {
                 >
                   <span className="min-w-0">
                     <span
-                      className={`flex items-center gap-2 truncate text-[0.9375rem] ${
+                      className={`flex items-center gap-2 truncate text-body ${
                         bag.finished_at ? 'text-muted' : ''
                       }`}
                     >
@@ -268,7 +268,7 @@ export function CoffeeDetail() {
                         </span>
                       )}
                     </span>
-                    <span className="tnum block text-[0.8125rem] text-faint">
+                    <span className="tnum block text-caption text-muted">
                       {formatOffRoast(bag.roast_date)} · {count} brew{count === 1 ? '' : 's'}
                     </span>
                   </span>
@@ -280,7 +280,7 @@ export function CoffeeDetail() {
                       type="button"
                       onClick={() => toggleFinished(bag)}
                       disabled={busy}
-                      className="text-[0.8125rem] text-accent"
+                      className="text-caption text-accent"
                     >
                       {/* "Mark finished" rather than "Finished": on a bag
                           that is still open, the shorter word reads as a
@@ -294,7 +294,7 @@ export function CoffeeDetail() {
                         type="button"
                         onClick={() => removeBag(bag)}
                         disabled={busy}
-                        className="text-[0.8125rem] text-danger"
+                        className="text-caption text-danger"
                       >
                         Remove
                       </button>
@@ -315,14 +315,14 @@ export function CoffeeDetail() {
               <span className="font-display text-lg tracking-tight">{methodLabel(best.method)}</span>
               {best.rating !== null && <RatingScore value={best.rating} />}
             </div>
-            <div className="tnum mt-2 text-[0.9375rem] text-muted">
+            <div className="tnum mt-2 text-body text-muted">
               {round(best.dose_g ?? 0, 1)} g · {formatBrewRatio(best)} ·{' '}
               {best.actual_time_s !== null ? formatBrewTime(best.actual_time_s, best.method) : '—'}
               {best.water_temp_c !== null && ` · ${round(best.water_temp_c, 0)} °C`}
               {best.grind_setting && ` · grind ${best.grind_setting}`}
             </div>
             {best.tasting_notes.length > 0 && (
-              <div className="mt-2 text-[0.8125rem] text-muted">{best.tasting_notes.join(' · ')}</div>
+              <div className="mt-2 text-caption text-muted">{best.tasting_notes.join(' · ')}</div>
             )}
             <Button
               className="mt-3.5"

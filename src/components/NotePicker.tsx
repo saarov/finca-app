@@ -120,7 +120,7 @@ export function NotePicker({
           <button
             type="button"
             onClick={() => onChange([])}
-            className="press -my-1 py-1 text-[0.6875rem] font-medium text-accent"
+            className="press -my-1 py-1 text-micro font-medium text-accent"
           >
             Clear {selected.length}
           </button>
@@ -183,12 +183,12 @@ export function NotePicker({
                 type="button"
                 onClick={() => setFamily(g.id)}
                 aria-pressed={on}
-                className={`press-subtle relative shrink-0 whitespace-nowrap px-2.5 py-2 text-[0.8125rem] transition-colors ${
+                className={`press-subtle relative shrink-0 whitespace-nowrap px-2.5 py-2 text-caption transition-colors ${
                   on ? 'font-medium text-ink' : 'text-faint'
                 }`}
               >
                 {g.short}
-                {count > 0 && <span className="tnum ml-1 text-[0.6875rem] text-accent">{count}</span>}
+                {count > 0 && <span className="tnum ml-1 text-micro text-accent">{count}</span>}
                 <span
                   aria-hidden="true"
                   className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full transition-opacity"
@@ -244,7 +244,7 @@ export function NotePicker({
             placeholder="Something else you tasted"
             aria-label="Add a tasting note"
             enterKeyHint="done"
-            className="w-full rounded-sm border border-hairline bg-surface px-4 py-2.5 text-[0.9375rem] text-ink shadow-xs transition-shadow placeholder:text-faint focus:shadow-sm"
+            className="w-full rounded-sm border border-hairline bg-surface px-4 py-2.5 text-body text-ink shadow-xs transition-shadow placeholder:text-faint focus:shadow-sm"
           />
         </div>
 
@@ -271,7 +271,7 @@ export function NotePicker({
               <button
                 type="button"
                 onClick={() => add(trimmed)}
-                className="note-in press flex items-center gap-1.5 rounded-full border border-dashed border-accent px-3.5 py-1.5 text-[0.8125rem] font-medium text-accent"
+                className="note-in press flex items-center gap-1.5 rounded-full border border-dashed border-accent px-3.5 py-1.5 text-caption font-medium text-accent"
               >
                 <IconCheck className="h-3 w-3" strokeWidth={3} />
                 Add “{trimmed}”

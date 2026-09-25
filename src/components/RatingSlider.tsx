@@ -72,12 +72,15 @@ export function RatingSlider({
   const dragging = dragPosition !== null
   const position = dragPosition ?? (value === null ? 0 : positionOf(value))
   const colour = value === null ? 'var(--faint)' : `var(--rating-${band(value)})`
+  // The ramp is for the bar; the score and the word are text, and take the
+  // same hue at a strength that can be read. See `--rating-ink-*`.
+  const ink = value === null ? 'var(--faint)' : `var(--rating-ink-${band(value)})`
   // `0s`, not `none`. `transition: width none` fails to parse, and assigning an
   // invalid value to an inline style is a no-op rather than a reset — so the
-  // element quietly kept the 260ms eased transition from the previous render
+  // element quietly kept the eased transition from the previous render
   // and spent every drag easing towards the finger instead of sticking to it.
   // On a phone that reads as lag, which is the one thing a slider may not do.
-  const ease = dragging ? '0s' : '260ms var(--ease-out)'
+  const ease = dragging ? '0s' : 'var(--duration-quick) var(--ease-out)'
 
   /** Where on the track a pointer is: the raw position, and the point it picks. */
   const readPointer = (clientX: number): { position: number; value: number } => {
@@ -122,7 +125,7 @@ export function RatingSlider({
             boxShadow: dragging
               ? `0 0 0 7px color-mix(in oklab, ${colour} 20%, transparent)`
               : 'var(--elev-sm)',
-            transition: `left ${ease}, transform 180ms var(--ease-spring), border-color 260ms var(--ease-out), box-shadow 180ms var(--ease-out)`,
+            transition: `left ${ease}, transform var(--duration-tap) var(--ease-spring), border-color var(--duration-quick) var(--ease-out), box-shadow var(--duration-tap) var(--ease-out)`,
           }}
         />
       )}
@@ -163,14 +166,14 @@ export function RatingSlider({
                 // own: five colours down one row reads as speckle, and one
                 // travelling colour reads as a reading being taken.
                 backgroundColor: value !== null && n <= value ? colour : 'var(--hairline)',
-                transition: 'background-color 260ms var(--ease-out)',
+                transition: 'background-color var(--duration-quick) var(--ease-out)',
               }}
             />
           )
         })}
       </div>
 
-      <div className="tnum mt-1 flex justify-between text-[0.6875rem] text-faint">
+      <div className="tnum mt-1 flex justify-between text-micro text-faint">
         <span>1</span>
         <span>{RATING_MAX}</span>
       </div>
@@ -190,22 +193,22 @@ export function RatingSlider({
       className="mt-2 flex min-h-[3.25rem] flex-col items-center justify-center"
     >
       {value === null ? (
-        <span className="text-[0.8125rem] text-faint">{onChange ? 'Drag to rate' : 'Not rated'}</span>
+        <span className="text-caption text-faint">{onChange ? 'Drag to rate' : 'Not rated'}</span>
       ) : (
         <>
           {/* Keyed on the value so the animation restarts on every step, and on
               the band so the word only moves when it actually changes. */}
           <span
             key={value}
-            className="rating-step tnum font-display text-[2rem] leading-none transition-colors"
-            style={{ color: colour }}
+            className="rating-step tnum font-display text-screen leading-none transition-colors"
+            style={{ color: ink }}
           >
             {value}
           </span>
           <span
             key={`w${band(value)}`}
-            className="rating-word mt-0.5 text-[0.8125rem] transition-colors"
-            style={{ color: colour }}
+            className="rating-word mt-0.5 text-caption transition-colors"
+            style={{ color: ink }}
           >
             {ratingWord(value)}
           </span>
@@ -300,9 +303,11 @@ export function RatingScore({ value }: { value: number }) {
           }}
         />
       </span>
+      {/* A fixed column, right-aligned, so a 10 and a 7 end on the same edge
+          and a list of scores lines its bars up down the page. */}
       <span
-        className="tnum text-[0.8125rem] font-semibold leading-none"
-        style={{ color: `var(--rating-${band(value)})` }}
+        className="tnum w-[1.3em] text-right text-caption font-semibold leading-none"
+        style={{ color: `var(--rating-ink-${band(value)})` }}
       >
         {value}
       </span>
@@ -329,7 +334,7 @@ export function RatingField({
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="press -my-1 py-1 text-[0.6875rem] font-medium text-accent"
+            className="press -my-1 py-1 text-micro font-medium text-accent"
           >
             Clear
           </button>

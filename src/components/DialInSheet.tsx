@@ -84,11 +84,11 @@ function Spectrum({ method }: { method: string }) {
       </div>
 
       <div className="mt-3 flex items-start justify-between gap-4 border-t border-hairline pt-2.5">
-        <span className="text-[0.75rem] leading-tight text-faint">
+        <span className="text-caption leading-tight text-muted">
           <span className="label block text-muted">← Coarser</span>
           for bitter, slow
         </span>
-        <span className="text-right text-[0.75rem] leading-tight text-faint">
+        <span className="text-right text-caption leading-tight text-muted">
           <span className="label block text-muted">Finer →</span>
           for sour, fast
         </span>
@@ -110,13 +110,13 @@ function CaseCard({ item }: { item: DialInCase }) {
   return (
     <div className="rounded-lg bg-surface p-4 shadow-sm">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[0.9375rem] font-medium leading-snug text-ink">{item.taste}</p>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[0.6875rem] font-medium ${tone.chip}`}>
+        <p className="text-body font-medium leading-snug text-ink">{item.taste}</p>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-micro font-medium ${tone.chip}`}>
           {label(item.advice)}
         </span>
       </div>
-      {item.behaviour && <p className="mt-1 text-[0.8125rem] text-muted">{item.behaviour}</p>}
-      <p className="mt-2 text-[0.8125rem] leading-relaxed text-faint">{item.because}</p>
+      {item.behaviour && <p className="mt-1 text-caption text-muted">{item.behaviour}</p>}
+      <p className="mt-2 text-caption leading-relaxed text-muted">{item.because}</p>
     </div>
   )
 }
@@ -142,7 +142,7 @@ export function DialInReference({
 
   return (
     <Sheet open={open} title="Dial-in assistant" onClose={onClose}>
-      <p className="mb-4 text-[0.875rem] leading-relaxed text-muted">
+      <p className="mb-4 text-small leading-relaxed text-muted">
         Finer grounds hold the water longer and give up more; coarser grounds let it through and
         give up less. Everything below is that, applied to {methodLabel(method).toLowerCase()}.
       </p>
@@ -156,12 +156,12 @@ export function DialInReference({
       </div>
 
       {guide.caveat && (
-        <p className="mt-4 rounded-lg bg-accent-soft px-4 py-3 text-[0.8125rem] leading-relaxed text-accent">
+        <p className="mt-4 rounded-lg bg-accent-soft px-4 py-3 text-caption leading-relaxed text-accent">
           {guide.caveat}
         </p>
       )}
 
-      <p className="mt-4 text-[0.8125rem] leading-relaxed text-faint">
+      <p className="mt-4 text-caption leading-relaxed text-muted">
         One step at a time, and only one thing per brew. Two changes at once and the next cup
         cannot tell you which of them worked.
       </p>
@@ -231,14 +231,14 @@ export function DialInAsk({
             <Spectrum method={method} />
           </div>
           {guide.caveat && (
-            <p className="mt-4 rounded-lg bg-accent-soft px-4 py-3 text-[0.8125rem] leading-relaxed text-accent">
+            <p className="mt-4 rounded-lg bg-accent-soft px-4 py-3 text-caption leading-relaxed text-accent">
               {guide.caveat}
             </p>
           )}
         </>
       ) : (
         <>
-          <p className="mb-4 text-[0.875rem] leading-relaxed text-muted">
+          <p className="mb-4 text-small leading-relaxed text-muted">
             Pick whichever is closest. It sets the note this brew leaves for the next one.
           </p>
           <div className="space-y-2">
@@ -249,9 +249,9 @@ export function DialInAsk({
                 onClick={() => setPicked(item)}
                 className="press block w-full rounded-lg bg-surface p-4 text-left shadow-sm"
               >
-                <p className="text-[0.9375rem] font-medium leading-snug text-ink">{item.taste}</p>
+                <p className="text-body font-medium leading-snug text-ink">{item.taste}</p>
                 {item.behaviour && (
-                  <p className="mt-1 text-[0.8125rem] text-muted">{item.behaviour}</p>
+                  <p className="mt-1 text-caption text-muted">{item.behaviour}</p>
                 )}
               </button>
             ))}

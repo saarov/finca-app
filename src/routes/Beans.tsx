@@ -59,7 +59,7 @@ export function Beans() {
         <Link
           to="/beans/new"
           aria-label="Add a coffee"
-          className="press flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white shadow-sm"
+          className="press flex h-11 w-11 items-center justify-center rounded-full bg-accent-fill text-white shadow-sm"
         >
           <IconPlus className="h-5 w-5" strokeWidth={2} />
         </Link>
@@ -161,14 +161,20 @@ function CoffeeCard({
         )}
       </div>
       <div className="mt-3 px-0.5">
-        <div className="font-display text-[1.0625rem] leading-snug tracking-tight text-ink">
-          {coffee.name}
-        </div>
+        {/* A drawn cover already carries the name, set large, and the
+            roaster above it — printing both again underneath said everything
+            twice. A photographed bag says neither in a form the app can rely
+            on, so it keeps its caption. */}
+        {url && (
+          <div className="font-display text-lead leading-snug tracking-tight text-ink">
+            {coffee.name}
+          </div>
+        )}
         {/* Roaster and the freshest bag on one line: two stacked greys made
             the cards different heights, which broke the grid's rhythm. */}
-        <div className="tnum mt-1 truncate text-[0.8125rem] text-muted">
+        <div className={`tnum truncate text-caption text-muted ${url ? 'mt-1' : ''}`}>
           {[
-            coffee.roaster,
+            url ? coffee.roaster : null,
             bagCount === 0 ? 'No bags yet' : formatOffRoastShort(fresh?.roast_date),
             bagCount > 1 ? `${bagCount} bags` : null,
           ]

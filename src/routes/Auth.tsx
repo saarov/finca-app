@@ -105,10 +105,10 @@ export function Auth() {
       <InstallHint />
       <div className="mx-auto flex min-h-dvh max-w-[420px] flex-col justify-center px-6 py-12">
         <header className="mb-9">
-          <h1 className="font-display text-[2.75rem] leading-none tracking-tight">
+          <h1 className="font-display text-hero leading-none tracking-tight">
             Finca
           </h1>
-          <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted">
+          <p className="mt-2.5 text-body leading-relaxed text-muted">
             A brewing log. What went in, how long it took, and whether it was
             any good.
           </p>
@@ -201,7 +201,7 @@ export function Auth() {
         {/* Offered before the account is made, not after. A notice you can
             only reach once you have already handed over the data is a record
             of the decision rather than a part of making it. */}
-        <p className="mt-6 text-center text-[0.8125rem] text-faint">
+        <p className="mt-6 text-center text-caption text-muted">
           <Link to="/privacy" className="text-muted underline">
             What Finca keeps about you
           </Link>

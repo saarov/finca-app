@@ -128,13 +128,13 @@ export function CoffeePicker({
               </span>
               <span className="min-w-0 flex-1">
                 <span
-                  className={`block truncate text-[0.9375rem] ${
+                  className={`block truncate text-body ${
                     isSelected ? 'text-accent' : 'text-ink'
                   }`}
                 >
                   {coffee.name}
                 </span>
-                <span className="block truncate text-[0.8125rem] text-faint">
+                <span className="block truncate text-caption text-muted">
                   {[
                     coffee.roaster,
                     fresh
@@ -165,7 +165,7 @@ export function CoffeePicker({
                           onNewBag?.(null)
                           onSelect(bag.id)
                         }}
-                        className={`press rounded-full border px-3.5 py-1.5 text-[0.8125rem] transition-colors ${
+                        className={`press rounded-full border px-3.5 py-1.5 text-caption transition-colors ${
                           bag.id === bagId && !newBag
                             ? 'border-accent bg-accent-soft text-accent'
                             : 'border-hairline bg-surface text-muted'
@@ -183,7 +183,7 @@ export function CoffeePicker({
                           newBag ? null : { coffeeId: coffee.id, roastDate: todayISODate() },
                         )
                       }
-                      className={`press flex items-center gap-1 rounded-full border px-3.5 py-1.5 text-[0.8125rem] transition-colors ${
+                      className={`press flex items-center gap-1 rounded-full border px-3.5 py-1.5 text-caption transition-colors ${
                         newBag
                           ? 'border-accent bg-accent-soft text-accent'
                           : 'border-hairline bg-surface text-muted'

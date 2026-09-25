@@ -18,6 +18,7 @@ export function BrewRow({
   enterDelayMs,
   selecting = false,
   selected = false,
+  fresh = false,
   onToggle,
 }: {
   brew: BrewWithBag
@@ -29,6 +30,8 @@ export function BrewRow({
   /** While choosing brews to act on, the row picks instead of opening. */
   selecting?: boolean
   selected?: boolean
+  /** The brew just saved: greeted once with a fading wash. See `fresh-row`. */
+  fresh?: boolean
   onToggle?: () => void
 }) {
   const subtitle = [
@@ -42,8 +45,10 @@ export function BrewRow({
   // Top-aligned, not centred. A row with two lines of note chips is twice the
   // height of one without, and centring left the score floating in the gap
   // between the chip rows rather than beside the brew it scores.
+  // A fresh row skips the cascade: it is the newest, so it would rise first
+  // anyway, and one element can only run one animation from a class.
   const shell = `press-subtle flex w-full items-start gap-3 border-b border-hairline py-4 text-left last:border-b-0${
-    enterDelayMs === undefined ? '' : ' rise'
+    fresh ? ' fresh-row -mx-3 rounded-sm px-3' : enterDelayMs === undefined ? '' : ' rise'
   }`
   const style = enterDelayMs === undefined ? undefined : { animationDelay: `${enterDelayMs}ms` }
 
@@ -51,20 +56,20 @@ export function BrewRow({
     <>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="truncate text-[0.9375rem] text-ink">{methodLabel(brew.method)}</span>
+          <span className="truncate text-body text-ink">{methodLabel(brew.method)}</span>
           {brew.is_iced && (
-            <span className="shrink-0 rounded-xs border border-water/40 bg-water-soft px-1.5 py-px text-[0.6875rem] tracking-wide text-water">
+            <span className="shrink-0 rounded-xs border border-water/40 bg-water-soft px-1.5 py-px text-micro tracking-wide text-water">
               Iced
             </span>
           )}
-          <span className="tnum shrink-0 text-[0.8125rem] text-muted">
+          <span className="tnum shrink-0 text-caption text-muted">
             {formatBrewRatio(brew)}
           </span>
-          <span className="tnum shrink-0 text-[0.8125rem] text-faint">
+          <span className="tnum shrink-0 text-caption text-muted">
             {brew.actual_time_s !== null ? formatBrewTime(brew.actual_time_s, brew.method) : '—'}
           </span>
         </div>
-        <div className="mt-0.5 truncate text-[0.8125rem] text-faint">{subtitle}</div>
+        <div className="mt-0.5 truncate text-caption text-muted">{subtitle}</div>
 
         {/* How a cup tasted is the reason to scan the log at all, so it
             belongs in the row rather than only behind a tap — and as the same
@@ -87,7 +92,7 @@ export function BrewRow({
               </span>
             ))}
             {brew.tasting_notes.length > NOTES_SHOWN && (
-              <span className="tnum text-[0.6875rem] text-faint">
+              <span className="tnum text-micro text-muted">
                 +{brew.tasting_notes.length - NOTES_SHOWN}
               </span>
             )}
@@ -101,7 +106,7 @@ export function BrewRow({
           <span
             aria-hidden="true"
             className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border transition-colors ${
-              selected ? 'border-accent bg-accent text-white' : 'border-hairline'
+              selected ? 'border-accent-fill bg-accent-fill text-white' : 'border-hairline'
             }`}
           >
             {selected && <IconCheck className="h-3.5 w-3.5" strokeWidth={3} />}

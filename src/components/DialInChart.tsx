@@ -57,7 +57,7 @@ export function DialInChart({ brews }: { brews: BrewWithBag[] }) {
                 setMethod(id)
                 setSelected(null)
               }}
-              className={`press rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors ${
+              className={`press rounded-full border px-3.5 py-1.5 text-caption font-medium transition-colors ${
                 id === current
                   ? 'border-accent/60 bg-accent-soft text-accent'
                   : 'border-hairline text-muted'
@@ -418,7 +418,7 @@ function Caption({ set, selected }: { set: MethodSet; selected: string | null })
 
   if (!point) {
     return (
-      <p className="mt-3 text-[0.8125rem] leading-relaxed text-faint">
+      <p className="mt-3 text-caption leading-relaxed text-muted">
         Tap a dot to see that brew.
         {set.unplaced > 0 &&
           ` ${set.unplaced} rated brew${set.unplaced === 1 ? ' has' : 's have'} a grind without a number, so ${set.unplaced === 1 ? 'it is' : 'they are'} not shown.`}
@@ -432,7 +432,7 @@ function Caption({ set, selected }: { set: MethodSet; selected: string | null })
       to={`/history/${brew.id}`}
       className="press mt-3 flex items-baseline justify-between gap-3 rounded-sm bg-raised px-3.5 py-2.5"
     >
-      <span className="tnum min-w-0 truncate text-[0.875rem] text-ink">
+      <span className="tnum min-w-0 truncate text-small text-ink">
         {/* Day and month only: with the year, the time is what got cut off. */}
         {brew.grind_setting} ·{' '}
         {new Date(brew.brewed_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
@@ -441,8 +441,8 @@ function Caption({ set, selected }: { set: MethodSet; selected: string | null })
         )}
       </span>
       <span
-        className="tnum shrink-0 text-[0.875rem] font-semibold"
-        style={{ color: `var(--rating-${ratingBand(point.rating)})` }}
+        className="tnum shrink-0 text-small font-semibold"
+        style={{ color: `var(--rating-ink-${ratingBand(point.rating)})` }}
       >
         {point.rating} · {ratingWord(point.rating)}
       </span>

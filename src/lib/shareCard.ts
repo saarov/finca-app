@@ -43,9 +43,9 @@ const PAPER = {
   surface: '#fffdf9',
   ink: '#1a1714',
   muted: '#6b6259',
-  faint: '#9a9187',
+  faint: '#857c72',
   hairline: '#ddd5c9',
-  accent: '#b5552a',
+  accent: '#ac4d21',
   seg: '#e8e0d3',
   segEmpty: '#f0eae0',
 }

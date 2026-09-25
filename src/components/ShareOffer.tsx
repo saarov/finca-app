@@ -26,7 +26,7 @@ export function ShareOffer() {
   return (
     <div className="pointer-events-auto w-full max-w-[420px]">
       <div
-        style={{ animation: 'toast-in 320ms var(--ease-spring) both' }}
+        style={{ animation: 'toast-in var(--duration-base) var(--ease-spring) both' }}
         className="flex items-stretch gap-1 rounded-lg border border-hairline bg-surface p-1 shadow-lg"
       >
         <button
@@ -46,10 +46,10 @@ export function ShareOffer() {
             </g>
           </svg>
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.9375rem] font-semibold leading-tight text-ink">
+            <span className="block text-body font-semibold leading-tight text-ink">
               Share this brew
             </span>
-            <span className="block text-[0.78125rem] leading-tight text-faint">
+            <span className="block text-caption leading-tight text-muted">
               A story, or a card
             </span>
           </span>

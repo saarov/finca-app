@@ -14,11 +14,35 @@
   --raised: #f2ede4;
   --ink: #1a1714;
   --muted: #6b6259;
-  --faint: #9a9187;
+  /* The quietest ink: placeholders, the inactive tabs, a figure that is not
+     set. It was #9a9187, which measured 2.8:1 on the page — pleasant, and
+     below what anything meant to be read can get away with. Taking it all the
+     way to 4.5 would have landed it on top of `--muted` (the two would be 0.9
+     apart), and a hierarchy of two identical greys is not a hierarchy. So it
+     stops at 3.9, and anything somebody actually has to read — the Settings
+     explanations, the hints under a switch, the line under each brew — is set
+     in `--muted` instead. Faint is for what can be missed. */
+  --faint: #857c72;
   --hairline: #ddd5c9;
-  --accent: #b5552a;
+  /* Nudged from #b5552a, which measured 4.03:1 as text on its own soft tint —
+     every selected chip, and the "last brew" note. This clears 4.5 there and
+     on every page ground, and white on it goes from 4.89 to 5.3. Side by side
+     the two are hard to tell apart; that is the point. */
+  --accent: #ac4d21;
+  /* A filled accent control — Start, Save, the selected method. In this
+     theme the accent already carries white, so the fill is the same colour.
+     In the dark it cannot be; see below. Same split as ink and fill for
+     `--danger`. */
+  --accent-fill: #ac4d21;
   --accent-soft: #f4e7dc;
-  --overrun: #b4761f;
+  /* Text on a full-strength tint — the first segment of the stage bar. White
+     here; in the dark theme the tints are lifted too far for white to read
+     on them, and the page's own near-black does instead. */
+  --on-strong: #ffffff;
+  /* Darker than the #b4761f it was, which read 3.45:1 as the "0:12 over"
+     line. Still amber and still clear of the terracotta by hue (38° against
+     20°), which is what tells the two apart on the timer. */
+  --overrun: #9a5e00;
   /* A red, not a darker terracotta.
      
      This was #9e3b2f, which sat at hue 35° against the accent's 49° with
@@ -43,7 +67,9 @@
   --danger-fill: #a4293a;
   /* Nothing to change. The accent is a warm red-brown, which reads as a
      flag; "spot on" is the one note that is not asking for anything. */
-  --good: #4e8a4a;
+  /* #4e8a4a measured 3.53:1 on its own tint, which is where it is always
+     used as text ("Spot on", "This is the version you are running"). */
+  --good: #3c7839;
   --good-soft: #e7efe3;
   /* Water. Dusty rather than saturated, so it sits on bone beside the
      terracotta instead of fighting it. */
@@ -99,6 +125,18 @@
   --rating-4: #7e8f3a;
   --rating-5: #4e8a4a;
 
+  /* The same ramp as text. A bar or a dot needs 3:1 to be seen; a 13px score
+     or the word "Good" needs 4.5 to be read, and the middle of the ramp —
+     the ochre and the olive — measured 2.8 to 3.5. Rather than darken the
+     ramp itself, which would turn the ochre muddy on every bar, the text
+     gets its own steps: the same hues, taken down until each clears 4.5 on
+     every ground it appears on. */
+  --rating-ink-1: #a8412c;
+  --rating-ink-2: #a55719;
+  --rating-ink-3: #8b6600;
+  --rating-ink-4: #63731a;
+  --rating-ink-5: #3e793a;
+
   color-scheme: light;
 }
 
@@ -108,15 +146,25 @@
   --raised: #2c2724;
   --ink: #ede7de;
   --muted: #a29889;
-  --faint: #7a7167;
-  --hairline: #302b26;
-  --accent: #d07b41;
+  /* Here faint can clear 4.5 on a card and still sit well apart from muted,
+     so it does. */
+  --faint: #8d847a;
+  /* #302b26 measured 1.18:1 against a card — the rows of a brew's stats were
+     one grey block in the dark. Still a hairline, just one that is there. */
+  --hairline: #3d3731;
+  --accent: #d17c42;
+  /* White on the dark accent measured 3.2:1 — Start, Stop, Save brew, the
+     selected method, all under the 4.5 a 15px label needs. The fill is the
+     same orange taken down until white clears it (4.6), while the accent as
+     text stays bright enough to read on the near-black page. */
+  --accent-fill: #b15f21;
   --accent-soft: #38271c;
+  --on-strong: #151311;
   --overrun: #d2913a;
   /* The same move to hue 18°, and one thing fixed on the way past: the old
      #c4574a measured 4.24:1 on this page, under the 4.5 that 13px account
      button and the error notes need. This clears it at 5.1:1. */
-  --danger: #d4636f;
+  --danger: #dd6b76;
   /* Lifted for legibility as text on a near-black page, `--danger` is too
      pale to be a ground: white on it measures 3.6:1, well under the 4.5 a
      15px semibold label needs. This is the same red taken down until white
@@ -162,6 +210,13 @@
   --rating-4: #97a94f;
   --rating-5: #6fae68;
 
+  /* Only the red needed lifting to read on a card in the dark. */
+  --rating-ink-1: #dd6d5f;
+  --rating-ink-2: #ce7a3e;
+  --rating-ink-3: #c9a046;
+  --rating-ink-4: #97a94f;
+  --rating-ink-5: #6fae68;
+
   color-scheme: dark;
 }
 
@@ -180,6 +235,7 @@
   --color-hairline: var(--hairline);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-fill: var(--accent-fill);
   --color-overrun: var(--overrun);
   --color-danger: var(--danger);
   --color-danger-fill: var(--danger-fill);
@@ -201,6 +257,20 @@
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'Helvetica Neue', sans-serif;
 
+  /* The type scale. Eighteen arbitrary sizes had grown up in the markup, some
+     a quarter-pixel apart (12.5px next to 13px), which is not a scale but a
+     series of guesses. These are the steps; every size in the app is one of
+     them. No line-heights attached, on purpose — the arbitrary sizes these
+     replaced carried none either, so nothing reflows. */
+  --text-micro: 0.6875rem; /*   11px — labels, chip text in dense rows */
+  --text-caption: 0.8125rem; /* 13px — secondary lines, hints */
+  --text-small: 0.875rem; /*   14px — compact body */
+  --text-body: 0.9375rem; /*   15px — reading text, row values */
+  --text-lead: 1.0625rem; /*   17px — the line that matters in a card */
+  --text-title: 1.375rem; /*   22px — sheet titles, a stage name */
+  --text-screen: 1.75rem; /*   28px — screen titles, a big readout */
+  --text-hero: 2.75rem; /*     44px — the one number a screen is about */
+
   /* Radius scale, redefined rather than added to. Every `rounded-sm` already
      in the markup is a control and every `rounded-xs` a thumbnail, so
      changing what those names mean rounds the whole app at once instead of
@@ -219,6 +289,17 @@
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* One duration vocabulary, to go with the easings. There were seventeen
+     values between 140 and 500ms, most within 20ms of another; nobody can see
+     the difference between 220 and 240, but a system with four steps is one
+     somebody can keep to. The sheet keeps its own, which are tuned against
+     its drag physics, and so do the logo's pour and the skeleton's sweep,
+     which are gestures rather than transitions. */
+  --duration-tap: 160ms; /*   a press, a colour settling */
+  --duration-quick: 240ms; /* small things arriving: a chip, a word */
+  --duration-base: 320ms; /*  a panel opening, a toast */
+  --duration-slow: 440ms; /*  the brew's own moments: waking, a stage */
 }
 
 @layer base {
@@ -294,7 +375,7 @@
 }
 
 @utility label {
-  font-size: 0.6875rem;
+  font-size: var(--text-micro);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--muted);
@@ -328,7 +409,7 @@
    --------------------------------------------------------------------------- */
 
 @utility press {
-  transition: transform 220ms var(--ease-spring), opacity 160ms var(--ease-out);
+  transition: transform var(--duration-quick) var(--ease-spring), opacity var(--duration-tap) var(--ease-out);
 
   &:active {
     transform: scale(0.97);
@@ -337,7 +418,7 @@
 
 /** For rows and list items, where a full 3% shrink is too much. */
 @utility press-subtle {
-  transition: transform 220ms var(--ease-spring), opacity 160ms var(--ease-out);
+  transition: transform var(--duration-quick) var(--ease-spring), opacity var(--duration-tap) var(--ease-out);
 
   &:active {
     transform: scale(0.99);
@@ -345,7 +426,7 @@
 }
 
 @utility rise {
-  animation: rise 420ms var(--ease-out) both;
+  animation: rise var(--duration-slow) var(--ease-out) both;
 }
 
 @keyframes rise {
@@ -366,6 +447,7 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
@@ -408,7 +490,7 @@
      element with an opacity animation in effect gets a stacking context — which
      trapped the log sheet underneath the tab bar's z-30. `backwards` covers the
      frame before the animation starts and then lets go. */
-  animation: route-in 200ms var(--ease-out) backwards;
+  animation: route-in var(--duration-quick) var(--ease-out) backwards;
 }
 
 /* Starting a brew, in three beats that run top to bottom: the numerals wake,
@@ -445,17 +527,17 @@
 }
 
 @utility timer-wake {
-  animation: timer-wake 420ms var(--ease-spring) both;
+  animation: timer-wake var(--duration-slow) var(--ease-spring) both;
 }
 
 @utility track-draw {
-  animation: track-draw 460ms var(--ease-out) both;
+  animation: track-draw var(--duration-slow) var(--ease-out) both;
 }
 
 @utility controls-in {
   /* Last in, and only just — the delay is what makes it read as a sequence
      rather than three things happening at once. */
-  animation: controls-in 300ms var(--ease-out) 90ms both;
+  animation: controls-in var(--duration-base) var(--ease-out) 90ms both;
 }
 
 /* Handing over from one stage to the next.
@@ -489,7 +571,7 @@
   /* `backwards`, never `both`: a filling transform leaves a permanent
      stacking context behind, which is what once trapped the log sheet under
      the tab bar. */
-  animation: stage-in 380ms var(--ease-out) backwards;
+  animation: stage-in var(--duration-slow) var(--ease-out) backwards;
 }
 
 /* A tasting note arriving in the chosen row.
@@ -515,7 +597,7 @@
 }
 
 @utility note-in {
-  animation: note-in 260ms var(--ease-out) backwards;
+  animation: note-in var(--duration-quick) var(--ease-out) backwards;
 }
 
 /* The rating readout, as the slider steps.
@@ -539,7 +621,7 @@
 }
 
 @utility rating-step {
-  animation: rating-step 140ms var(--ease-spring) backwards;
+  animation: rating-step var(--duration-tap) var(--ease-spring) backwards;
 }
 
 /* The word underneath moves only when the band does — five times across the
@@ -558,7 +640,7 @@
 }
 
 @utility rating-word {
-  animation: rating-word 240ms var(--ease-out) backwards;
+  animation: rating-word var(--duration-quick) var(--ease-out) backwards;
 }
 
 /* Skeletons sweep rather than blink. A whole block fading in and out reads as
@@ -622,13 +704,13 @@
 
 @utility toast-in {
   animation:
-    toast-in 320ms var(--ease-spring) both,
-    toast-out 260ms var(--ease-out) 1640ms both;
+    toast-in var(--duration-base) var(--ease-spring) both,
+    toast-out var(--duration-quick) var(--ease-out) 1640ms both;
 }
 
 @utility toast-tick {
   stroke-dasharray: 22;
-  animation: toast-tick 340ms var(--ease-out) 140ms both;
+  animation: toast-tick var(--duration-base) var(--ease-out) 140ms both;
 }
 
 /* The mark tipping to pour. Held at the bottom of the arc rather than
@@ -658,4 +740,25 @@
      element a permanent stacking context, which is what once trapped the log
      sheet under the tab bar. */
   animation: mark-pour 1100ms var(--ease-in-out);
+}
+
+/* The brew just saved, arriving in the journal.
+
+   Saving drops you back on the Brew tab, and the next time History opens the
+   new entry is simply one row among many — the same size and shade as last
+   Tuesday's. A wash of the accent that fades over a second says "this one"
+   once, at the moment it is new, and then gets out of the way. Background
+   only: the row itself does not move, because the list around it is already
+   cascading in and a second movement would compete with it. */
+@keyframes fresh-row {
+  from {
+    background-color: var(--accent-soft);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@utility fresh-row {
+  animation: fresh-row 1200ms var(--ease-out) 200ms backwards;
 }

@@ -34,7 +34,7 @@ export function Toaster() {
             strokeLinejoin="round"
           />
         </svg>
-        <span className="text-[0.9375rem] font-medium text-ground">{toast.message}</span>
+        <span className="text-body font-medium text-ground">{toast.message}</span>
       </div>
     </div>
   )

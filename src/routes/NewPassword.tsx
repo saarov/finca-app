@@ -40,10 +40,10 @@ export function NewPassword() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[420px] flex-col justify-center px-6 py-12">
       <header className="mb-9">
-        <h1 className="font-display text-[2.75rem] leading-none tracking-tight">
+        <h1 className="font-display text-hero leading-none tracking-tight">
           Finca
         </h1>
-        <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted">
+        <p className="mt-2.5 text-body leading-relaxed text-muted">
           Set a new password{user?.email ? ` for ${user.email}` : ""}. Your
           brews are all still here.
         </p>

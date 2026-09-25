@@ -20,21 +20,21 @@ export function WhatsNew() {
             {/* Not a Label: that utility uppercases, and "V1.0" is not how
                 the version is written anywhere else. */}
             <div className="mb-2 flex items-baseline justify-between gap-3 border-b border-hairline pb-2">
-              <span className="font-display text-[1.0625rem] tracking-tight text-ink">
+              <span className="font-display text-lead tracking-tight text-ink">
                 {release.version}
               </span>
-              <span className="tnum shrink-0 text-[0.8125rem] text-faint">
+              <span className="tnum shrink-0 text-caption text-muted">
                 {formatDate(release.date)}
               </span>
             </div>
 
             {release.version === running && (
-              <p className="mb-3 text-[0.8125rem] text-good">This is the version you are running.</p>
+              <p className="mb-3 text-caption text-good">This is the version you are running.</p>
             )}
 
             <ul className="space-y-3">
               {release.notes.map((note) => (
-                <li key={note} className="text-[0.9375rem] leading-relaxed text-muted">
+                <li key={note} className="text-body leading-relaxed text-muted">
                   {note}
                 </li>
               ))}

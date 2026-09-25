@@ -137,7 +137,15 @@ export function formatDayHeading(iso: string): string {
   if (diffDays === 0) return 'Today'
   if (diffDays === 1) return 'Yesterday'
   if (diffDays < 7) return d.toLocaleDateString(undefined, { weekday: 'long' })
-  return formatDate(iso)
+  // "Sat, Aug 30" rather than "Aug 30, 2026": the weekday is what a memory of
+  // a brew is attached to, and the year only earns its place once it is not
+  // this one.
+  return d.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  })
 }
 
 /**

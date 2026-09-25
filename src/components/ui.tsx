@@ -31,7 +31,9 @@ type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger'
  * button getting louder.
  */
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-white border-transparent shadow-sm',
+  // The fill, not the accent: in the dark theme the accent is lifted for
+  // reading on the page and white on it falls short. See `--accent-fill`.
+  primary: 'bg-accent-fill text-white border-transparent shadow-sm',
   secondary: 'bg-surface text-ink border-hairline shadow-xs',
   quiet: 'bg-transparent text-muted border-transparent',
   danger: 'bg-danger-fill text-white border-transparent shadow-sm',
@@ -46,7 +48,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={`press inline-flex items-center justify-center gap-2 rounded-sm border px-5 py-3 text-[0.9375rem] font-semibold disabled:opacity-40 ${
+      className={`press inline-flex items-center justify-center gap-2 rounded-sm border px-5 py-3 text-body font-semibold disabled:opacity-40 ${
         BUTTON_STYLES[variant]
       } ${full ? 'w-full' : ''} ${className}`}
     />
@@ -83,10 +85,15 @@ export function Row({
   onClick?: () => void
   className?: string
 }) {
+  // The key in sentence case and the muted ink, not the uppercase label.
+  // Every row of every stats card used to announce its key in the same small
+  // capitals as the section heading above it, so a card of seven rows was
+  // seven headings and the actual headings stopped reading as any. The label
+  // style is for sections now; a key is just the quieter half of a pair.
   const content = (
     <>
-      <span className="label">{label}</span>
-      <span className={`tnum text-right text-[0.9375rem] ${className}`}>{value}</span>
+      <span className="text-caption text-muted">{label}</span>
+      <span className={`tnum text-right text-body ${className}`}>{value}</span>
     </>
   )
   if (onClick) {
@@ -130,10 +137,10 @@ export function Field({
     <label className="block min-w-0">
       <span className="mb-1.5 flex items-baseline justify-between gap-2">
         <span className="label">{label}</span>
-        {trailing && <span className="tnum shrink-0 text-[0.6875rem] text-faint">{trailing}</span>}
+        {trailing && <span className="tnum shrink-0 text-micro text-faint">{trailing}</span>}
       </span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-faint">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
   )
 }
@@ -180,7 +187,7 @@ export function Stepper({
   return (
     <StepperShell onDecrease={() => nudge(-step)} onIncrease={() => nudge(step)}>
       {prefix && (
-        <span className="tnum shrink-0 pl-1 text-[1.0625rem] text-muted">{prefix}</span>
+        <span className="tnum shrink-0 pl-1 text-lead text-muted">{prefix}</span>
       )}
       <input
         type="text"
@@ -198,7 +205,7 @@ export function Stepper({
             round(Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : min)), decimals),
           )
         }}
-        className="tnum w-auto shrink-0 bg-transparent text-center text-[1.0625rem] outline-none"
+        className="tnum w-auto shrink-0 bg-transparent text-center text-lead outline-none"
 
       />
       {suffix && <span className="min-w-0 truncate pr-1 text-xs text-faint">{suffix}</span>}
@@ -255,7 +262,7 @@ export function DurationStepper({
         }}
         aria-label="Minutes and seconds"
         size={5}
-        className="tnum w-auto shrink-0 bg-transparent text-center text-[1.0625rem] outline-none"
+        className="tnum w-auto shrink-0 bg-transparent text-center text-lead outline-none"
       />
       <span className="shrink-0 pr-1 text-xs text-faint">min</span>
     </StepperShell>
@@ -324,7 +331,7 @@ export function OptionalStepper({
               : null,
           )
         }}
-        className="tnum w-auto shrink-0 bg-transparent text-center text-[1.0625rem] outline-none placeholder:text-faint"
+        className="tnum w-auto shrink-0 bg-transparent text-center text-lead outline-none placeholder:text-faint"
       />
       {suffix && <span className="min-w-0 truncate pr-1 text-xs text-faint">{suffix}</span>}
     </StepperShell>
@@ -346,7 +353,7 @@ function StepperShell({
         type="button"
         onClick={onDecrease}
         aria-label="Decrease"
-        className="press flex w-10 shrink-0 items-center justify-center rounded-xs text-lg text-muted"
+        className="press flex w-11 shrink-0 items-center justify-center rounded-xs text-lg text-muted"
       >
         −
       </button>
@@ -355,7 +362,7 @@ function StepperShell({
         type="button"
         onClick={onIncrease}
         aria-label="Increase"
-        className="press flex w-10 shrink-0 items-center justify-center rounded-xs text-lg text-muted"
+        className="press flex w-11 shrink-0 items-center justify-center rounded-xs text-lg text-muted"
       >
         +
       </button>
@@ -391,7 +398,8 @@ export function Switch({
   tone?: 'accent' | 'water'
 }) {
   // Spelled out rather than composed: Tailwind only ships classes it can see.
-  const on = tone === 'water' ? 'border-water bg-water shadow-xs' : 'border-accent bg-accent shadow-xs'
+  const on =
+    tone === 'water' ? 'border-water bg-water shadow-xs' : 'border-accent-fill bg-accent-fill shadow-xs'
 
   return (
     <button
@@ -406,12 +414,12 @@ export function Switch({
       className="-m-2 shrink-0 p-2 disabled:opacity-40"
     >
       <span
-        className={`relative flex h-[26px] w-[44px] items-center rounded-full border transition-colors duration-200 ${
+        className={`relative flex h-[26px] w-[44px] items-center rounded-full border transition-colors duration-(--duration-quick) ${
           checked ? on : 'border-hairline bg-raised'
         }`}
       >
         <span
-          className={`absolute h-[19px] w-[19px] rounded-full shadow-xs transition-transform duration-200 ${
+          className={`absolute h-[19px] w-[19px] rounded-full shadow-xs transition-transform duration-(--duration-quick) ${
             checked ? 'translate-x-[22px] bg-white' : 'translate-x-[3px] bg-surface'
           }`}
         />
@@ -431,11 +439,24 @@ export function Chip({
   size = 'md',
   tone = 'accent',
   tint,
+  choice = false,
 }: {
   selected?: boolean
   children: ReactNode
   onClick?: () => void
   size?: 'sm' | 'md'
+  /**
+   * One of a set where exactly one is on — the theme, the start delay, story
+   * or card. Selected, it is filled, the way the method pills on the Brew tab
+   * are, because that is the same kind of choice. Without it the chip is a
+   * toggle (a tasting note, a family) and selected is a soft tint of its
+   * colour: several of those are on at once, and a row of solid fills would
+   * shout.
+   *
+   * There were three selected styles for the same idea before — filled on
+   * Brew, an outlined tint in Settings, a grey fill on Share.
+   */
+  choice?: boolean
   /** `good` for a choice that reports nothing is wrong. */
   tone?: 'accent' | 'good'
   /** An explicit colour, for chips that carry their own meaning. */
@@ -459,12 +480,16 @@ export function Chip({
       aria-pressed={selected}
       style={tinted}
       className={`press rounded-full border font-medium transition-colors ${
-        size === 'sm' ? 'px-3.5 py-1.5 text-[0.8125rem]' : 'px-4 py-2 text-sm'
+        // The medium chip is a whole control on its own — Settings is built
+        // from them — so it gets the full 44pt a thumb needs.
+        size === 'sm' ? 'px-3.5 py-1.5 text-caption' : 'min-h-11 px-4 py-2 text-sm'
       } ${
         selected
           ? tinted
             ? ''
-            : tone === 'good'
+            : choice
+              ? 'border-transparent bg-accent-fill text-white shadow-sm'
+              : tone === 'good'
               ? 'border-good bg-good-soft text-good'
               : 'border-accent bg-accent-soft text-accent'
           : 'border-hairline bg-surface text-muted shadow-xs'
@@ -490,7 +515,7 @@ export function Spinner({ className = '' }: { className?: string }) {
 
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2.5 py-16 text-sm text-faint">
+    <div className="flex items-center justify-center gap-2.5 py-16 text-sm text-muted">
       <Spinner />
       {label}
     </div>
@@ -631,7 +656,7 @@ export function Collapse({
 }
 
 /** How long a Collapse takes to open. */
-export const COLLAPSE_MS = 340
+export const COLLAPSE_MS = 320
 
 /**
  * Bring something a press has just opened into view, once it has finished
@@ -784,7 +809,7 @@ export function Photo({
       onLoad={() => setLoaded(true)}
       onError={onError}
       style={{ transitionProperty: 'opacity, transform' }}
-      className={`duration-500 ease-out ${loaded ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0'} ${className}`}
+      className={`duration-(--duration-slow) ease-out ${loaded ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0'} ${className}`}
     />
   )
 }
@@ -863,7 +888,7 @@ export function EmptyState({
         the wrong tool here — it only rescues single-word orphans. Ignored
         where unsupported, so the worst case is the wrap we already had.
       */}
-      <p className="text-balance font-display text-[1.25rem] leading-tight tracking-tight text-ink">
+      <p className="text-balance font-display text-title leading-tight tracking-tight text-ink">
         {title}
       </p>
       {body && (

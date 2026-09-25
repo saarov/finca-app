@@ -316,11 +316,11 @@ export function noteChipColours(note: string, chosen: boolean) {
 }
 
 /** The shape of a note chip, shared so every place agrees. */
-export const NOTE_CHIP_CLASS = 'rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium'
+export const NOTE_CHIP_CLASS = 'rounded-full border px-3.5 py-1.5 text-caption font-medium'
 
 /** The same chip for a History row, where a note is not the point of the line. */
 export const NOTE_CHIP_CLASS_SM =
-  'rounded-full border px-2 py-px text-[0.6875rem] font-medium whitespace-nowrap'
+  'rounded-full border px-2 py-px text-micro font-medium whitespace-nowrap'
 
 /** Whether a note is one of ours, as opposed to one somebody typed. */
 export function isKnownNote(note: string): boolean {

@@ -50,13 +50,13 @@ export function SegmentedBar({
 
   const edges = [0, ...boundaries, total]
 
-  // The segments fade along their sequence, and the step has to be small
-  // enough that the ramp still reaches the bottom rather than flattening out
-  // partway along. A fixed 0.22 did that for the four-stage plans this bar
-  // was built for and ran out at six, where the last three segments came out
-  // the same shade and stopped reading as an order. Compressed only when it
-  // has to be, so every plan that fitted before is painted exactly as it was.
-  const fadeStep = Math.min(0.22, 0.72 / Math.max(1, labels.length - 1))
+  // The segments after the first fade along their sequence, from 60% down to
+  // a floor of 28% (see `strength` below for why the first stands apart). The
+  // step has to be small enough that the ramp still reaches the floor rather
+  // than flattening out partway: with five pours and a drawdown, six
+  // segments, a fixed step ran out and the last few came out the same shade
+  // and stopped reading as an order. So it compresses to fit the plan.
+  const fadeStep = Math.min(0.16, 0.32 / Math.max(1, labels.length - 2))
 
   /** How far a boundary may travel before it would crush a neighbour. */
   const limitsFor = (index: number) => ({
@@ -86,6 +86,21 @@ export function SegmentedBar({
           {labels.map((label, i) => {
             const width = ((edges[i + 1] - edges[i]) / total) * 100
             const short = shortLabels?.[i]
+            /*
+             * Faded by mixing the tint into the card rather than by opacity.
+             * Opacity faded the label along with the colour — the later
+             * stages' letters measured 1.4:1 — and no choice of label colour
+             * can survive being made transparent.
+             *
+             * The first segment is the tint at full strength and every later
+             * one starts from 60%, rather than a smooth ramp from the top.
+             * That gap is what makes the labels work: a full tint carries
+             * `--on-strong` (white in the light theme, the page's near-black
+             * in the dark), and anything at 60% or below carries the ink
+             * colour, both at 4.5:1 or better in either theme. The ramp
+             * in between is where neither light nor dark text could be read.
+             */
+            const strength = i === 0 ? 1 : Math.max(0.28, 0.6 - (i - 1) * fadeStep)
             return (
               <div
                 key={label + i}
@@ -94,15 +109,17 @@ export function SegmentedBar({
                   width: `${width}%`,
                   // A graded ramp rather than distinct hues: the segments are
                   // a sequence, and one accent keeps the palette honest.
-                  backgroundColor: tint,
-                  opacity: Math.max(0.28, 1 - i * fadeStep),
+                  backgroundColor: `color-mix(in oklab, ${tint} ${Math.round(strength * 100)}%, var(--surface))`,
                 }}
                 className="flex h-full items-center justify-center overflow-hidden border-r border-ground last:border-r-0"
               >
                 {/* Dropped below roughly 30px of segment, where it would
                     collide with the handle sitting on the boundary. */}
                 {short && width >= 11 && (
-                  <span className="select-none text-[0.6875rem] font-semibold tracking-wide text-white/90">
+                  <span
+                    className="select-none text-micro font-semibold tracking-wide"
+                    style={{ color: i === 0 ? 'var(--on-strong)' : 'var(--ink)' }}
+                  >
                     {short}
                   </span>
                 )}

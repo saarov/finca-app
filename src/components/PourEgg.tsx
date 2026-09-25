@@ -74,7 +74,7 @@ export function usePourEgg() {
   const line = (
     <Collapse open={index >= 0 && lines.length > 0} animateOnMount={false}>
       <div className="mb-5 rounded-lg bg-surface px-4 py-3 shadow-xs">
-        <p className="text-[0.875rem] leading-relaxed text-muted">{lines[Math.max(0, index)]}</p>
+        <p className="text-small leading-relaxed text-muted">{lines[Math.max(0, index)]}</p>
       </div>
     </Collapse>
   )

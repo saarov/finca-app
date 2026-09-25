@@ -9,7 +9,12 @@ const TABS = [
 
 export function BottomNav() {
   return (
-    <nav className="safe-b fixed inset-x-0 bottom-0 z-30 bg-ground/85 backdrop-blur-xl">
+    // A hairline along the top, always: this bar sits over scrolling content
+    // on every screen, and under an 85% blur the rows passing beneath it
+    // smeared into it with no edge to say where the page stopped. Drawn as an
+    // inset shadow rather than a border so the bar stays 69px — everything
+    // that floats above it is measured against that.
+    <nav className="safe-b fixed inset-x-0 bottom-0 z-30 bg-ground/85 shadow-[inset_0_1px_0_var(--hairline)] backdrop-blur-xl">
       <div className="mx-auto flex max-w-[680px]">
         {TABS.map(({ to, label, Icon, end }) => (
           <NavLink
@@ -27,13 +32,13 @@ export function BottomNav() {
                 {/* The active icon lifts and thickens rather than only
                     changing colour, so the tab reads at a glance. */}
                 <Icon
-                  className={`h-[24px] w-[24px] transition-transform duration-300 ${
+                  className={`h-[24px] w-[24px] transition-transform duration-(--duration-base) ${
                     isActive ? '-translate-y-0.5' : ''
                   }`}
                   strokeWidth={isActive ? 1.9 : 1.5}
                 />
                 <span
-                  className={`text-[0.6875rem] tracking-[0.04em] ${isActive ? 'font-semibold' : ''}`}
+                  className={`text-micro tracking-[0.04em] ${isActive ? 'font-semibold' : ''}`}
                 >
                   {label}
                 </span>

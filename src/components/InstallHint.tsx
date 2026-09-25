@@ -91,7 +91,7 @@ export function InstallHint() {
   return (
     <Sheet open={open} title={title} onClose={dismiss}>
       <div className="space-y-6">
-        <p className="text-[0.9375rem] leading-relaxed text-muted">
+        <p className="text-body leading-relaxed text-muted">
           Added to the home screen it runs full screen, keeps the display awake while a brew is
           timing, and opens even without a connection.
         </p>
@@ -99,10 +99,10 @@ export function InstallHint() {
         <ol className="space-y-4">
           {steps.map((step, i) => (
             <li key={step} className="flex gap-3.5">
-              <span className="tnum mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[0.8125rem] font-semibold text-accent">
+              <span className="tnum mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-caption font-semibold text-accent">
                 {i + 1}
               </span>
-              <span className="text-[0.9375rem] leading-snug text-ink">{step}</span>
+              <span className="text-body leading-snug text-ink">{step}</span>
             </li>
           ))}
         </ol>

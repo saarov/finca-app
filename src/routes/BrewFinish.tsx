@@ -31,6 +31,7 @@ import { useBrewSession } from '../lib/brewSession'
 import { METHODS, iceSplit, stripStageTimes, targetWaterG } from '../lib/methods'
 import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
 import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
+import { markFresh } from '../lib/freshBrew'
 import { toast } from '../lib/toast'
 import { offerShare } from '../lib/shareOffer'
 import { compressImage } from '../lib/storage'
@@ -161,6 +162,9 @@ export function BrewFinish({
       setNewBag(null)
       setNewCoffee(null)
       clear()
+      // History greets it with a wash when it next opens. Queued saves too:
+      // the row is in the list either way, from the read cache or the queue.
+      markFresh(brewId)
       onSaved()
     }
 
@@ -257,7 +261,7 @@ export function BrewFinish({
           {/* Grouped with the fields it qualifies rather than floated above
               them on a negative margin, which crowded the labels. */}
           {iced && (
-            <p className="mb-3 rounded-lg bg-raised px-4 py-3 text-[0.8125rem] leading-relaxed text-muted">
+            <p className="mb-3 rounded-lg bg-raised px-4 py-3 text-caption leading-relaxed text-muted">
               Iced at {Math.round(setup.icePct)}% — the figure below is the water poured over the
               grounds, not counting the ice.
             </p>
@@ -295,7 +299,7 @@ export function BrewFinish({
               as belonging to them. */}
           {lastGrind?.advice && (
             <p
-              className={`mb-3 rounded-lg px-4 py-3 text-[0.8125rem] leading-relaxed ${
+              className={`mb-3 rounded-lg px-4 py-3 text-caption leading-relaxed ${
                 lastGrind.advice === 'perfect'
                   ? 'bg-good-soft text-good'
                   : 'bg-accent-soft text-accent'
@@ -325,7 +329,7 @@ export function BrewFinish({
               <button
                 type="button"
                 onClick={() => setDialIn(true)}
-                className="press -my-1 py-1 text-[0.6875rem] font-medium text-accent"
+                className="press -my-1 py-1 text-micro font-medium text-accent"
               >
                 Dial-in assistant
               </button>
@@ -359,7 +363,7 @@ export function BrewFinish({
             {newCoffee ? (
               <button
                 type="button"
-                className="text-[0.8125rem] text-muted"
+                className="text-caption text-muted"
                 onClick={() => setNewCoffee(null)}
               >
                 Cancel
@@ -367,7 +371,7 @@ export function BrewFinish({
             ) : (
               <button
                 type="button"
-                className="text-[0.8125rem] text-accent"
+                className="text-caption text-accent"
                 onClick={() => {
                   setNewCoffee(emptyCoffeeDraft())
                   setNewBag(null)
@@ -480,7 +484,7 @@ function TimeFix({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`press mx-auto flex items-center gap-2 rounded-full border py-1.5 pl-3 pr-2.5 text-[0.8125rem] font-medium transition-colors ${
+        className={`press mx-auto flex items-center gap-2 rounded-full border py-1.5 pl-3 pr-2.5 text-caption font-medium transition-colors ${
           corrected
             ? 'border-accent bg-accent-soft text-accent'
             : 'border-hairline bg-surface text-muted shadow-xs'
@@ -489,7 +493,7 @@ function TimeFix({
         <IconHistory className="h-4 w-4 shrink-0" />
         {corrected ? 'Time corrected — change it' : 'Forgot to stop the timer?'}
         <IconChevron
-          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ease-[var(--ease-out)] ${
+          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-(--duration-quick) ease-[var(--ease-out)] ${
             open ? 'rotate-90' : ''
           }`}
         />
@@ -510,7 +514,7 @@ function TimeFix({
             <button
               type="button"
               onClick={onReset}
-              className="mt-2.5 block text-[0.8125rem] text-accent"
+              className="mt-2.5 block text-caption text-accent"
             >
               Back to {formatElapsed(timedS * 1000)} from the timer
             </button>
@@ -539,7 +543,7 @@ function Summary({
   return (
     <div className="rounded-lg bg-surface py-5 text-center shadow-sm">
       <div className="label">{method}</div>
-      <div className="tnum mt-1.5 font-display text-[2.5rem] leading-none tracking-tight">
+      <div className="tnum mt-1.5 font-display text-hero leading-none tracking-tight">
         {elapsed}
       </div>
       <div className="tnum mt-2 text-sm text-muted">

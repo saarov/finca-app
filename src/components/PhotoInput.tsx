@@ -97,8 +97,8 @@ export function PhotoInput({
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-accent">
               <IconCamera className="h-5 w-5" />
             </span>
-            <span className="mt-2 text-[0.9375rem] text-ink">Add a photo</span>
-            <span className="text-[0.8125rem] text-faint">Optional</span>
+            <span className="mt-2 text-body text-ink">Add a photo</span>
+            <span className="text-caption text-faint">Optional</span>
           </div>
           <div className="flex divide-x divide-hairline border-t border-hairline">
             <PhotoAction icon={<IconCamera className="h-4 w-4" />} label="Camera" onClick={openCamera} />
@@ -127,7 +127,7 @@ function PhotoAction({
     <button
       type="button"
       onClick={onClick}
-      className="press-subtle flex flex-1 items-center justify-center gap-2 py-3 text-[0.875rem] font-medium text-muted"
+      className="press-subtle flex flex-1 items-center justify-center gap-2 py-3 text-small font-medium text-muted"
     >
       {icon}
       {label}

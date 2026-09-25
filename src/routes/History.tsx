@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { takeFresh } from '../lib/freshBrew'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { Button, Chip, EmptyState, ErrorNote, Label, ListSkeleton } from '../components/ui'
@@ -25,6 +26,9 @@ export function History() {
   const [icedOnly, setIcedOnly] = useState(false)
   const [sort, setSort] = useState<'recent' | 'rating'>('recent')
   const [showFilters, setShowFilters] = useState(false)
+  // Read once, on arrival: the wash plays the first time the list is seen
+  // after a save and never again.
+  const [freshId] = useState(takeFresh)
 
   const filtered = useMemo(() => {
     return (brews ?? []).filter(
@@ -126,14 +130,14 @@ export function History() {
               onClick={() =>
                 setPicked(everyShownPicked ? new Set() : new Set(allShown))
               }
-              className="press-subtle rounded-full px-2.5 py-2 text-[0.875rem] text-accent"
+              className="press-subtle rounded-full px-2.5 py-2 text-small text-accent"
             >
               {everyShownPicked ? 'None' : 'All'}
             </button>
             <button
               type="button"
               onClick={leaveSelection}
-              className="press-subtle rounded-full px-2.5 py-2 text-[0.875rem] text-muted"
+              className="press-subtle rounded-full px-2.5 py-2 text-small text-muted"
             >
               Done
             </button>
@@ -144,7 +148,7 @@ export function History() {
               <button
                 type="button"
                 onClick={() => setSelecting(true)}
-                className="press-subtle rounded-full px-2.5 py-2 text-[0.875rem] text-muted"
+                className="press-subtle min-h-11 rounded-full px-3 py-2.5 text-small text-muted"
               >
                 Select
               </button>
@@ -153,7 +157,7 @@ export function History() {
               type="button"
               aria-label="Filter"
               onClick={() => setShowFilters((v) => !v)}
-              className={`block p-2 ${filtering || sort !== 'recent' ? 'text-accent' : 'text-muted'}`}
+              className={`-m-0.5 block p-3 ${filtering || sort !== 'recent' ? 'text-accent' : 'text-muted'}`}
             >
               <IconFilter className="h-5 w-5" />
             </button>
@@ -166,10 +170,10 @@ export function History() {
           <div>
             <Label>Sort by</Label>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <Chip size="sm" selected={sort === 'recent'} onClick={() => setSort('recent')}>
+              <Chip size="sm" choice selected={sort === 'recent'} onClick={() => setSort('recent')}>
                 Most recent
               </Chip>
-              <Chip size="sm" selected={sort === 'rating'} onClick={() => setSort('rating')}>
+              <Chip size="sm" choice selected={sort === 'rating'} onClick={() => setSort('rating')}>
                 Highest rated
               </Chip>
             </div>
@@ -215,7 +219,7 @@ export function History() {
           {(filtering || sort !== 'recent') && (
             <button
               type="button"
-              className="text-[0.8125rem] text-accent"
+              className="text-caption text-accent"
               onClick={() => {
                 setMethod(null)
                 setCoffeeId(null)
@@ -253,12 +257,13 @@ export function History() {
 
       {sort === 'rating'
         ? (
-            <div className="overflow-hidden rounded-lg bg-surface px-4 shadow-sm">
+            <div>
               {ordered.map((brew, i) => (
                 <BrewRow
                   key={brew.id}
                   brew={brew}
                   showDate
+                  fresh={brew.id === freshId}
                   enterDelayMs={enterDelay(i)}
                   selecting={selecting}
                   selected={picked.has(brew.id)}
@@ -268,15 +273,24 @@ export function History() {
             </div>
           )
         : days.map(([heading, rows], group) => (
-            <section key={heading} className="mb-7">
-              <div className="mb-2 px-1">
-                <Label>{heading}</Label>
-              </div>
-              <div className="overflow-hidden rounded-lg bg-surface px-4 shadow-sm">
+            /*
+              A journal, not a settings list. Each day used to be a white card
+              under an uppercase label, which made History the same shape as
+              Settings and a brew's stats — every screen one stack of boxes.
+              The rows sit on the page now, between hairlines, under a heading
+              that reads like a date in a notebook ("Sat, Aug 30") rather
+              than a field name. The scores down the right share one column.
+            */
+            <section key={heading} className="mb-9">
+              <h2 className="border-b border-hairline pb-2 text-body font-semibold text-ink">
+                {heading}
+              </h2>
+              <div>
                 {rows.map((brew, i) => (
                   <BrewRow
                     key={brew.id}
                     brew={brew}
+                    fresh={brew.id === freshId}
                     enterDelayMs={enterDelay(rowsBefore[group] + i)}
                     selecting={selecting}
                     selected={picked.has(brew.id)}
@@ -288,7 +302,7 @@ export function History() {
           ))}
 
       {selecting && picked.size > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] z-30 px-6">
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-30 px-6">
           <div className="mx-auto max-w-[680px] rounded-lg border border-hairline bg-surface p-3 shadow-lg">
             {deleteError && (
               <div className="mb-3">

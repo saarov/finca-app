@@ -20,6 +20,7 @@ import { SetupCard } from '../components/SetupCard'
 import { usePourEgg } from '../components/PourEgg'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
+import { PourGraph } from '../components/PourGraph'
 import { useBrewSession } from '../lib/brewSession'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
 import { adviceLabel } from '../lib/grindAdvice'
@@ -89,7 +90,7 @@ export function Brew() {
         title="Finca"
         mark={egg.mark}
         action={
-          <Link to="/settings" aria-label="Settings" className="block p-2 text-muted">
+          <Link to="/settings" aria-label="Settings" className="-m-0.5 block p-3 text-muted">
             <IconSettings className="h-5 w-5" />
           </Link>
         }
@@ -111,7 +112,14 @@ export function Brew() {
         <Collapse open={!timer.started}>
           <SetupCard
             note={lastGrind?.advice ? <GrindNote lastGrind={lastGrind} /> : undefined}
-            onAdjust={() => recipeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            onAdjust={() =>
+              recipeRef.current?.scrollIntoView({
+                // An explicit behaviour overrides the stylesheet's
+                // scroll-behavior, so Reduce Motion has to be asked here.
+                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                block: 'start',
+              })
+            }
           />
         </Collapse>
 
@@ -151,8 +159,19 @@ export function Brew() {
         </TimerFace>
 
         {/* Every stage, not just the current one: if the timing has drifted
-            the weight to pour to still has to be readable. */}
-        {staged && timer.started && (
+            the weight to pour to still has to be readable. A timed plan is
+            drawn, water against the clock; one poured by the scale has no
+            time axis to draw on and stays a list. */}
+        {staged && timer.started && setup.timedStages && (
+          <PourGraph
+            stages={setup.stages}
+            targetS={setup.targetS}
+            totalWaterG={brewWater}
+            elapsedS={elapsedS}
+            currentIndex={currentIndex}
+          />
+        )}
+        {staged && timer.started && !setup.timedStages && (
           <StageTicker
             stages={setup.stages}
             targetS={setup.targetS}
@@ -191,7 +210,7 @@ export function Brew() {
 
           <div className="mt-2">
             {targetS === null ? (
-              <p className="text-[0.8125rem] leading-relaxed text-faint">
+              <p className="text-caption leading-relaxed text-muted">
                 No target. The timer simply counts up.
               </p>
             ) : def.timeFormat === 'clock' ? (
@@ -266,7 +285,7 @@ export function Brew() {
               />
             </Collapse>
             <Collapse open={!staged} animateOnMount={false}>
-              <p className="text-[0.8125rem] leading-relaxed text-faint">
+              <p className="text-caption leading-relaxed text-muted">
                 Just a target time. Turn stages on to split it into a bloom and pours, each with a
                 weight to hit.
               </p>
@@ -330,19 +349,20 @@ function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
           instruction is the last thing read instead of the middle thing.
 
           The label is left at its own muted colour rather than tinted to
-          match the card. Accent on accent-soft measures 4.03:1, which is
-          under AA for text this small, and the coloured dot beside it and
-          the tint behind it already say which kind of note this is.
+          match the card: the coloured dot beside it and the tint behind it
+          already say which kind of note this is. Sentence case rather than
+          the uppercase label, which is kept for section headings — as an
+          eyebrow over one line it made the card shout before it spoke.
         */}
         <div className="flex items-baseline justify-between gap-3">
-          <span className="label shrink-0">From your last brew</span>
+          <span className="shrink-0 text-caption text-muted">From your last brew</span>
           {lastGrind.coffee && (
-            <span className="min-w-0 truncate text-[0.8125rem] text-muted">
+            <span className="min-w-0 truncate text-caption text-muted">
               {lastGrind.coffee}
             </span>
           )}
         </div>
-        <p className="mt-1.5 text-[0.9375rem] leading-snug text-ink">
+        <p className="mt-1.5 text-body leading-snug text-ink">
           {perfect ? (
             <>
               The grind was spot on at{' '}
@@ -382,7 +402,7 @@ function MethodPicker({
               onClick={() => onChange(method.id)}
               className={`press shrink-0 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-30 ${
                 selected
-                  ? 'border-accent bg-accent text-white shadow-sm'
+                  ? 'border-accent-fill bg-accent-fill text-white shadow-sm'
                   : 'border-hairline bg-surface text-muted shadow-xs'
               }`}
             >
@@ -459,9 +479,25 @@ function TimerFace({
   return (
     <section className="mt-7 text-center">
       <div
-        className={`tnum font-display leading-none tracking-tight transition-colors ${
-          overTarget ? 'text-overrun' : leadIn !== null ? 'text-accent' : 'text-ink'
-        } ${started || leadIn !== null ? '' : 'text-faint'} ${waking ? 'timer-wake' : ''}`}
+        // One colour class, never two. This used to add `text-faint` on top of
+        // `text-ink` for the idle clock, and which of two colour utilities wins
+        // is decided by the order Tailwind writes its stylesheet in, not the
+        // order of the class list — so ink won, the idle "0.0" was as loud as
+        // a running clock, and the wake on Start had nothing to wake from.
+        //
+        // The colour change is slow on purpose: 440ms rather than the default
+        // 150. Crossing the target is the moment the brew changes meaning, it
+        // already fires a tone, and an amber that arrives rather than snaps is
+        // the eye's version of the same cue.
+        className={`tnum font-display leading-none tracking-tight transition-colors duration-(--duration-slow) ${
+          overTarget
+            ? 'text-overrun'
+            : leadIn !== null
+              ? 'text-accent'
+              : started
+                ? 'text-ink'
+                : 'text-faint'
+        } ${waking ? 'timer-wake' : ''}`}
         style={{ fontSize: 'clamp(3.75rem, 22vw, 5.5rem)' }}
       >
         {leadIn !== null ? leadIn : formatElapsed(elapsedMs)}
@@ -476,11 +512,22 @@ function TimerFace({
       >
         {(targetS !== null || counting) && (
           <div
-            className="h-full rounded-full transition-[width] duration-150 ease-linear"
+            // Slid, not sized. The fill moves on every tick of the clock, ten
+            // times a second for minutes at a time, and animating `width` made
+            // the browser lay the page out again on each of them. A transform
+            // is composited: the page is laid out once and the bar is just
+            // redrawn. Slid rather than scaled, because a scaled pill squashes
+            // its own rounded end into a sliver at the start of a brew; a
+            // full-width bar sliding out from behind the track's clipped left
+            // edge keeps its round leading end the whole way. The colour gets
+            // the same slow change as the numeral above when the target is
+            // crossed.
+            className="h-full w-full rounded-full"
             style={{
-              width: `${fill * 100}%`,
+              transform: `translateX(${(fill - 1) * 100}%)`,
               opacity: running || started || counting ? 1 : 0.4,
               backgroundColor: overTarget ? 'var(--overrun)' : 'var(--accent)',
+              transition: `transform 150ms linear, background-color var(--duration-slow) var(--ease-in-out)`,
             }}
           />
         )}
@@ -519,7 +566,7 @@ function PlainReadout({
       */}
       <div className="flex flex-col items-center gap-1">
         <span className="label">Ratio</span>
-        <div className="tnum font-display text-[1.75rem] leading-none tracking-tight">
+        <div className="tnum font-display text-screen leading-none tracking-tight">
           1:{round(ratio, 1)}
         </div>
       </div>
@@ -584,7 +631,7 @@ function StageReadout({
       key={`${stage?.id ?? 'ready'}:${overTarget}`}
       className="stage-in flex flex-col items-center gap-1.5"
     >
-      <div className="font-display text-[1.5rem] leading-none tracking-tight">
+      <div className="font-display text-title leading-none tracking-tight">
         {stage?.label ?? 'Ready'}
         {water !== null && <span className="tnum text-muted"> · {water} g</span>}
       </div>
@@ -599,7 +646,7 @@ function StageReadout({
       ) : targetS !== null ? (
         <div className="tnum text-sm text-muted">{formatClock(targetS)} target</div>
       ) : (
-        <div className="tnum text-sm text-faint">Pour to the weights below</div>
+        <div className="tnum text-sm text-muted">Pour to the weights below</div>
       )}
     </div>
   )
@@ -832,7 +879,7 @@ function Recipe({
             <button
               type="button"
               onClick={() => setDialIn(true)}
-              className="press -my-1 py-1 text-[0.6875rem] font-medium text-accent"
+              className="press -mx-2 -my-3 px-2 py-3 text-micro font-medium text-accent"
             >
               Dial-in
             </button>
@@ -864,7 +911,7 @@ function Recipe({
                   already moved; keeping both leaves the switch explaining
                   itself twice, the quieter copy first. */}
               <Collapse open={!iced} animateOnMount={false}>
-                <p className="mt-1 text-[0.8125rem] leading-relaxed text-faint">
+                <p className="mt-1 text-caption leading-relaxed text-muted">
                   Ice waits in the vessel and comes out of the water you pour.
                 </p>
               </Collapse>
@@ -891,7 +938,7 @@ function Recipe({
                   grams do not — and a figure that changed while the user was
                   looking somewhere else is the one they will trust without
                   checking. */}
-              <div className="mb-4 rounded-sm bg-water-soft px-4 py-3 text-[0.8125rem] leading-relaxed text-water">
+              <div className="mb-4 rounded-sm bg-water-soft px-4 py-3 text-caption leading-relaxed text-water">
                 <span className="font-medium">
                   {staged ? 'Check the water bar again.' : 'Check the water figures again.'}
                 </span>{' '}
@@ -925,11 +972,11 @@ function Recipe({
               <div className="mt-3 overflow-hidden rounded-sm bg-raised">
                 <div className="flex items-baseline justify-between gap-3 bg-water-soft px-4 py-3">
                   <span className="label text-water">Ice in the vessel</span>
-                  <span className="tnum shrink-0 text-[1.0625rem] text-water">{iceG} g</span>
+                  <span className="tnum shrink-0 text-lead text-water">{iceG} g</span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 bg-accent-soft px-4 py-3">
                   <span className="label text-accent">Water to pour</span>
-                  <span className="tnum shrink-0 text-[1.0625rem] text-accent">{brewWater} g</span>
+                  <span className="tnum shrink-0 text-lead text-accent">{brewWater} g</span>
                 </div>
               </div>
             </div>
