@@ -34,6 +34,16 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.9',
+    date: '2026-09-26',
+    notes: [
+      'Easier to read everywhere, especially in the dark theme — the buttons, the smaller grey text and the rating scores all have more contrast.',
+      'A timed pour-over now shows the pour as a graph while you brew: the water you should be at, with the clock moving across it.',
+      'History reads like a journal, and the brew you just saved is highlighted the first time you open it.',
+      'Each brew’s page takes on the colour of its coffee, and adding a photo when you save a brew has more room.',
+    ],
+  },
+  {
     version: 'v1.8',
     date: '2026-09-25',
     notes: [
