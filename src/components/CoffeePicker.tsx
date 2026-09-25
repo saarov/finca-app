@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Collapse, Field, Label, Photo, TextInput } from './ui'
-import { IconBeans, IconPlus } from './Icons'
+import { IconPlus } from './Icons'
+import { CoverArt } from './CoverArt'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { clampRoastDate, formatDate, formatOffRoast, todayISODate } from '../lib/format'
 import { activeBags, newestBag, type CoffeeWithBags } from '../lib/types'
@@ -122,9 +123,7 @@ export function CoffeePicker({
                 {photo ? (
                   <Photo src={photo} path={coffee.photo_path} className="h-full w-full object-cover" />
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center text-faint">
-                    <IconBeans className="h-5 w-5" />
-                  </span>
+                  <CoverArt coffee={coffee} thumb />
                 )}
               </span>
               <span className="min-w-0 flex-1">

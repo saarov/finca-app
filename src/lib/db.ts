@@ -11,6 +11,7 @@ import type {
   CoffeeInput,
   CoffeeWithBags,
   Profile,
+  Recipe,
 } from './types'
 
 /** A brew reaches its coffee through the bag it was made from. */
@@ -319,6 +320,49 @@ export async function deleteBrew(id: string): Promise<void> {
 export async function deleteBrews(ids: string[]): Promise<void> {
   if (ids.length === 0) return
   const { error } = await supabase.from('brews').delete().in('id', ids)
+  if (error) throw new Error(error.message)
+}
+
+// --- recipes ---------------------------------------------------------------
+
+/**
+ * Every saved recipe, oldest first — so a new one lands at the end of the row
+ * instead of shoving the ones already under the thumb along.
+ *
+ * Cached like any other read: a recipe is exactly the thing you want on the
+ * counter at six in the morning with the wifi still asleep.
+ */
+export async function listRecipes(): Promise<Recipe[]> {
+  return cached('recipes', async () =>
+    unwrap(
+      await supabase.from('recipes').select('*').order('created_at', { ascending: true }),
+    ) as Recipe[],
+  )
+}
+
+/*
+ * Writes go straight to the server rather than through the offline queue,
+ * for the same reason marking a bag finished does: nothing is lost if one
+ * fails. The setup is still sitting in the Brew tab, one tap from being saved
+ * again once there is a signal.
+ */
+
+export async function createRecipe(
+  input: Pick<Recipe, 'name' | 'method' | 'setup'>,
+): Promise<Recipe> {
+  const user_id = await requireUserId()
+  return unwrap(await supabase.from('recipes').insert({ ...input, user_id }).select('*').single())
+}
+
+export async function updateRecipe(
+  id: string,
+  patch: Partial<Pick<Recipe, 'name' | 'setup'>>,
+): Promise<Recipe> {
+  return unwrap(await supabase.from('recipes').update(patch).eq('id', id).select('*').single())
+}
+
+export async function deleteRecipe(id: string): Promise<void> {
+  const { error } = await supabase.from('recipes').delete().eq('id', id)
   if (error) throw new Error(error.message)
 }
 

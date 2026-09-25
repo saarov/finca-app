@@ -74,6 +74,24 @@ export interface BrewWithBag extends Brew {
     | null
 }
 
+/**
+ * A named setup for the Brew tab — "Morning V60", "Iced weekend".
+ *
+ * `setup` is the Brew tab's own session shape, minus the method (which has a
+ * column) and minus which recipe it came from (which is this row). Typed
+ * loosely on purpose: a recipe saved before the tab learned a new field simply
+ * lacks it, and `applyRecipe` fills the gap from the method's defaults.
+ */
+export interface Recipe {
+  id: string
+  user_id: string
+  name: string
+  method: MethodId | string
+  setup: Record<string, unknown>
+  created_at: string
+  updated_at: string
+}
+
 export interface Profile {
   user_id: string
   units: 'metric' | 'imperial'

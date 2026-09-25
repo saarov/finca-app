@@ -145,6 +145,15 @@ export function IconPlus(props: IconProps) {
   )
 }
 
+/** A pencil, for "this one can be changed" on something that is otherwise a button. */
+export function IconEdit(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M15.5 5.5 18.5 8.5 9 18l-4 1 1-4 9.5-9.5Z" />
+    </Svg>
+  )
+}
+
 export function IconClose(props: IconProps) {
   return (
     <Svg {...props}>

@@ -59,6 +59,13 @@ export interface BrewSetup {
   /** Ice as a percentage of the recipe's total water. */
   icePct: number
   stages: Stage[]
+  /**
+   * The saved recipe this setup was loaded from, if any. Kept after edits, so
+   * the tab can say "Morning V60, changed" rather than forgetting where the
+   * numbers came from the moment one of them moves. Absent on a session
+   * written before recipes existed, which reads the same as null.
+   */
+  recipeId?: string | null
 }
 
 const STORAGE_KEY = 'brew:session'
@@ -81,6 +88,7 @@ export function setupForMethod(method: MethodId): BrewSetup {
     iced: false,
     icePct: DEFAULT_ICE_PCT,
     stages: def.stages.map((s) => ({ ...s })),
+    recipeId: null,
   }
 }
 
@@ -127,6 +135,8 @@ interface BrewSessionValue {
   selectMethod: (method: MethodId) => void
   /** Loads a past brew's parameters back into the tab. Resets the timer. */
   repeat: (brew: Brew) => void
+  /** Puts a saved recipe's setup into the tab. Resets the timer. */
+  applyRecipe: (setup: BrewSetup) => void
   /** Clears everything back to the method's defaults after a save. */
   clear: () => void
 }
@@ -196,7 +206,16 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         iced: brew.is_iced,
         icePct: brew.ice_pct ?? DEFAULT_ICE_PCT,
         stages: hadStages ? brew.stages.map((s) => ({ ...s })) : base.stages,
+        recipeId: null,
       })
+      timer.reset()
+    },
+    [timer],
+  )
+
+  const applyRecipe = useCallback(
+    (next: BrewSetup) => {
+      setSetup(next)
       timer.reset()
     },
     [timer],
@@ -204,25 +223,34 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
 
   // Grind and the stage setup carry over: they describe how you brew, not
   // what you just brewed.
+  //
+  // A recipe carries over whole, for the same reason and more so — it *is* a
+  // description of how you brew. Resetting the dose and ratio to the method's
+  // defaults after every save would mean reloading "Morning V60" every
+  // morning, which is the one tap the recipe exists to save.
   const clear = useCallback(() => {
-    setSetup((prev) => ({
-      ...setupForMethod(prev.method),
-      grind: prev.grind,
-      useStages: prev.useStages,
-      timedStages: prev.timedStages,
-      linkPours: prev.linkPours,
-      iced: prev.iced,
-      icePct: prev.icePct,
-      useTarget: prev.useTarget,
-      targetS: prev.targetS,
-      stages: prev.stages,
-    }))
+    setSetup((prev) =>
+      prev.recipeId
+        ? prev
+        : {
+            ...setupForMethod(prev.method),
+            grind: prev.grind,
+            useStages: prev.useStages,
+            timedStages: prev.timedStages,
+            linkPours: prev.linkPours,
+            iced: prev.iced,
+            icePct: prev.icePct,
+            useTarget: prev.useTarget,
+            targetS: prev.targetS,
+            stages: prev.stages,
+          },
+    )
     timer.reset()
   }, [timer])
 
   const value = useMemo<BrewSessionValue>(
-    () => ({ setup, timer, patchSetup, selectMethod, repeat, clear }),
-    [setup, timer, patchSetup, selectMethod, repeat, clear],
+    () => ({ setup, timer, patchSetup, selectMethod, repeat, applyRecipe, clear }),
+    [setup, timer, patchSetup, selectMethod, repeat, applyRecipe, clear],
   )
 
   return <BrewSessionContext.Provider value={value}>{children}</BrewSessionContext.Provider>

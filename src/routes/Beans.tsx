@@ -4,6 +4,7 @@ import { Screen } from '../components/Screen'
 import { BagGridSkeleton, Button, EmptyState, ErrorNote, Photo, TextInput } from '../components/ui'
 import { useFirstPaint } from '../lib/firstPaint'
 import { IconBeans, IconClose, IconPlus, IconSearch } from '../components/Icons'
+import { CoverArt } from '../components/CoverArt'
 import { listCoffees } from '../lib/db'
 import { useAsync } from '../lib/useAsync'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
@@ -156,9 +157,7 @@ function CoffeeCard({
         {url ? (
           <Photo src={url} path={path} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-faint">
-            <IconBeans className="h-9 w-9" />
-          </div>
+          <CoverArt coffee={coffee} />
         )}
       </div>
       <div className="mt-3 px-0.5">

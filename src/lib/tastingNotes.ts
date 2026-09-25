@@ -242,6 +242,45 @@ export function noteHue(note: string): NoteHue | null {
 }
 
 /**
+ * The colours a coffee's own description names, in the order it names them.
+ *
+ * This is what paints the cover of a coffee with no photograph. A roaster's
+ * notes are free text — "Mango, berry jelly, lemon curd, yoghurt" — so each
+ * comma-separated phrase is tried whole first ("Dark chocolate" is a note,
+ * "chocolate" alone would be the wrong brown) and then word by word, which is
+ * how "berry jelly" finds Berry and "lemon curd" finds Lemon. Anything that is
+ * not in the vocabulary is simply not a colour: "yoghurt" draws nothing
+ * rather than guessing.
+ *
+ * Hues repeat across notes (blueberry and blackcurrant share a purple), and a
+ * cover striped twice in one purple is saying one thing twice, so each hue is
+ * counted once. Capped at four, the most a two-column tile has room to show.
+ */
+const HUE_BY_WORD = new Map<string, NoteHue>(
+  [...HUE_OF_NOTE].map(([name, hue]) => [name.toLowerCase(), hue] as const),
+)
+
+export function huesInText(text: string | null | undefined, max = 4): NoteHue[] {
+  if (!text) return []
+  const found: NoteHue[] = []
+  const take = (hue: NoteHue | undefined) => {
+    if (hue && !found.includes(hue)) found.push(hue)
+  }
+  for (const phrase of text.toLowerCase().split(/[,;/\n&]|\band\b|·/)) {
+    const clean = phrase.trim().replace(/[.!?]+$/, '')
+    if (!clean) continue
+    const whole = HUE_BY_WORD.get(clean)
+    if (whole) {
+      take(whole)
+    } else {
+      for (const word of clean.split(/\s+/)) take(HUE_BY_WORD.get(word))
+    }
+    if (found.length >= max) break
+  }
+  return found.slice(0, max)
+}
+
+/**
  * How a note chip is painted, in either of its two states.
  *
  * One rule, in one place, because a note appears in four: the chosen row, the

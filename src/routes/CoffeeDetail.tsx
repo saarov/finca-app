@@ -14,7 +14,9 @@ import {
   TextInput,
 } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
-import { IconBeans, IconPlus } from '../components/Icons'
+import { DialInChart, hasDialIn } from '../components/DialInChart'
+import { IconPlus } from '../components/Icons'
+import { CoverArt } from '../components/CoverArt'
 import { createBag, deleteBag, deleteCoffee, getCoffee, listBrewsForCoffee, setBagFinished } from '../lib/db'
 import { deleteBagPhoto, signedPhotoUrl } from '../lib/storage'
 import { useBrewSession } from '../lib/brewSession'
@@ -175,9 +177,7 @@ export function CoffeeDetail() {
           {photoUrl ? (
             <Photo src={photoUrl} path={coffee?.photo_path} eager className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-faint">
-              <IconBeans className="h-9 w-9" />
-            </div>
+            <CoverArt coffee={coffee} />
           )}
         </div>
       </div>
@@ -337,6 +337,10 @@ export function CoffeeDetail() {
         </section>
       )}
 
+      {/* Draws nothing until some method has two rated brews with a number
+          in the grind — below that there is no shape to show. */}
+      <DialInSection brews={brews} />
+
       <section className="mt-9">
         <SectionHeading>All brews</SectionHeading>
         {brews.length === 0 ? (
@@ -383,5 +387,17 @@ export function CoffeeDetail() {
         </div>
       </section>
     </Screen>
+  )
+}
+
+/** The dial-in chart under its heading, or nothing at all when it would be empty. */
+function DialInSection({ brews }: { brews: BrewWithBag[] }) {
+  const show = useMemo(() => hasDialIn(brews), [brews])
+  if (!show) return null
+  return (
+    <section className="mt-9">
+      <SectionHeading>Dial-in</SectionHeading>
+      <DialInChart brews={brews} />
+    </section>
   )
 }

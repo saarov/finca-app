@@ -15,7 +15,8 @@ import {
   Ticker,
   revealAfterOpening,
 } from '../components/ui'
-import { IconSettings } from '../components/Icons'
+import { IconChevron, IconSettings } from '../components/Icons'
+import { RecipeRow } from '../components/RecipeRow'
 import { usePourEgg } from '../components/PourEgg'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
@@ -40,6 +41,8 @@ import {
   type Stage,
 } from '../lib/methods'
 import { cueStage, cueTarget, primeAudio } from '../lib/cue'
+import { setupFacts } from '../lib/recipes'
+import type { BrewSetup } from '../lib/brewSession'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
 
@@ -53,6 +56,7 @@ export function Brew() {
     [setup.method],
   )
   const egg = usePourEgg()
+  const recipeRef = useRef<HTMLDivElement>(null)
 
   const def = METHODS[setup.method]
   const elapsedS = timer.elapsedMs / 1000
@@ -96,6 +100,13 @@ export function Brew() {
 
         <MethodPicker value={setup.method} disabled={timer.started} onChange={selectMethod} />
 
+        {/* Recipes are chosen before a brew, like the method, and there is
+            nothing to choose once the clock runs — so the row goes the same
+            way the grind note does, on a height. */}
+        <Collapse open={!timer.started}>
+          <RecipeRow />
+        </Collapse>
+
         {/* The note is an instruction for the grinder, so it has to be read
             before the brew starts — a placeholder inside the grind field
             disappears the moment anything is typed there, and is gone
@@ -108,6 +119,19 @@ export function Brew() {
             <GrindNote lastGrind={lastGrind} />
           </Collapse>
         )}
+
+        {/* The recipe in one line, above the clock.
+            The controls that set it live at the bottom of the page, under
+            Start, so on an idle screen the result was read before the inputs
+            — you pressed Start having seen a ratio and nothing else. This
+            puts the inputs first without moving them: the line is a reading,
+            and tapping it goes to where they are changed. */}
+        <Collapse open={!timer.started}>
+          <SetupStrip
+            setup={setup}
+            onEdit={() => recipeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          />
+        </Collapse>
 
         <TimerFace
           elapsedMs={timer.elapsedMs}
@@ -268,22 +292,24 @@ export function Brew() {
           </section>
         )}
 
-        <Recipe
-          iced={iced}
-          icePct={setup.icePct}
-          iceG={iceG}
-          staged={staged}
-          brewWater={brewWater}
-          doseG={setup.doseG}
-          ratio={setup.ratio}
-          tempC={setup.tempC}
-          grind={setup.grind}
-          totalWater={recipeWater}
-          def={def}
-          lastGrind={lastGrind}
-          locked={timer.started}
-          onPatch={patchSetup}
-        />
+        <div ref={recipeRef} className="scroll-mt-20">
+          <Recipe
+            iced={iced}
+            icePct={setup.icePct}
+            iceG={iceG}
+            staged={staged}
+            brewWater={brewWater}
+            doseG={setup.doseG}
+            ratio={setup.ratio}
+            tempC={setup.tempC}
+            grind={setup.grind}
+            totalWater={recipeWater}
+            def={def}
+            lastGrind={lastGrind}
+            locked={timer.started}
+            onPatch={patchSetup}
+          />
+        </div>
       </Screen>
 
       <BrewFinish
@@ -296,6 +322,36 @@ export function Brew() {
 }
 
 /* -------------------------------------------------------------------------- */
+
+/**
+ * The setup, as a line of figures, over a tap that goes to where it is set.
+ *
+ * Temperature and grind read "no temp" and "no grind" when they are empty
+ * rather than echoing the suggestion in their fields. Those suggestions look
+ * like values and are not — a brew started on them saves without them — and
+ * this is the line read just before Start, which makes it the place to say so.
+ */
+function SetupStrip({ setup, onEdit }: { setup: BrewSetup; onEdit: () => void }) {
+  const facts = setupFacts(setup)
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      aria-label={`Recipe: ${facts.map((f) => f.text).join(', ')}. Change it`}
+      className="press mt-4 flex w-full items-center justify-between gap-3 rounded-lg bg-surface px-4 py-3 text-left shadow-xs"
+    >
+      <span className="tnum min-w-0 truncate text-[0.9375rem] text-ink">
+        {facts.map((fact, i) => (
+          <span key={fact.key} className={fact.unset ? 'text-faint' : undefined}>
+            {i > 0 && <span className="text-faint"> · </span>}
+            {fact.text}
+          </span>
+        ))}
+      </span>
+      <IconChevron className="h-4 w-4 shrink-0 rotate-90 text-faint" strokeWidth={2} />
+    </button>
+  )
+}
 
 /** What the last brew of this method said to change about the grind. */
 function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {

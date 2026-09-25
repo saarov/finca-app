@@ -129,6 +129,34 @@ create index if not exists brews_user_brewed_idx on public.brews (user_id, brewe
 create index if not exists brews_bag_idx on public.brews (bag_id);
 
 -- ---------------------------------------------------------------------------
+-- recipes — named setups for the Brew tab
+--
+-- A recipe is how you brew, not something you brewed: dose, ratio, target,
+-- temperature, grind, stages, ice. It belongs to a method and to nothing else
+-- — not to a bag, because the same "Morning V60" gets run on whatever is
+-- open this week.
+--
+-- The setup is jsonb rather than a column per field because it is exactly the
+-- shape the Brew tab keeps in its session, and that shape grows (stages, ice,
+-- untimed pours all arrived after the first version). A column per field would
+-- need a migration every time the tab learned something; jsonb takes the new
+-- field and the client fills in defaults for anything an older recipe lacks.
+-- Nothing ever queries inside it.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.recipes (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  name       text not null check (length(trim(name)) > 0),
+  method     text not null,
+  setup      jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists recipes_user_idx on public.recipes (user_id, created_at);
+
+-- ---------------------------------------------------------------------------
 -- Migrations
 --
 -- `create table if not exists` leaves an already-created table alone, so
@@ -296,6 +324,11 @@ create trigger profiles_touch_updated_at
   before update on public.profiles
   for each row execute function public.touch_updated_at();
 
+drop trigger if exists recipes_touch_updated_at on public.recipes;
+create trigger recipes_touch_updated_at
+  before update on public.recipes
+  for each row execute function public.touch_updated_at();
+
 -- ---------------------------------------------------------------------------
 -- Row Level Security
 -- ---------------------------------------------------------------------------
@@ -304,6 +337,7 @@ alter table public.profiles enable row level security;
 alter table public.coffees  enable row level security;
 alter table public.bags     enable row level security;
 alter table public.brews    enable row level security;
+alter table public.recipes  enable row level security;
 
 drop policy if exists "profiles are private" on public.profiles;
 create policy "profiles are private" on public.profiles
@@ -325,6 +359,12 @@ create policy "bags are private" on public.bags
 
 drop policy if exists "brews are private" on public.brews;
 create policy "brews are private" on public.brews
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "recipes are private" on public.recipes;
+create policy "recipes are private" on public.recipes
   for all to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);

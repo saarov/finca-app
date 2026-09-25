@@ -28,7 +28,7 @@ const WORDS = ['Poor', 'Fair', 'Good', 'Very good', 'Excellent']
 export const RATING_MAX = 10
 
 /** 1–10 onto the five colour steps and the five words. */
-function band(value: number): number {
+export function band(value: number): number {
   return Math.min(5, Math.max(1, Math.ceil(value / 2)))
 }
 
