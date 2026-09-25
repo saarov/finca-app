@@ -83,17 +83,32 @@ export function PourGraph({
   const area = `${path} L${x(steps[steps.length - 1]?.end ?? targetS)},${y(0)} Z`
   const playX = x(elapsedS)
 
-  // Weight labels over the start of each step, skipping any that would land
-  // on the one before it — except the current stage's, which always shows.
-  const labels: { i: number; x: number; y: number; text: string }[] = []
+  // A weight over the start of every step, always — including the ones not
+  // reached yet, because what to pour to next is exactly what somebody glances
+  // over to find out. This used to drop a label that landed within 40px of
+  // the one before it unless its stage was current, which on a plan with two
+  // pours close together hid the second pour's weight until the moment it
+  // was needed, too late to be any use.
+  //
+  // So nothing is dropped. Labels only collide when they are close in both
+  // directions, and each step sits higher than the last, so a clash is fixed
+  // by lifting the later label clear of the earlier one. A label that would
+  // run off the right edge is set to end at the step instead of starting
+  // there.
+  const LABEL_W = 44
+  const LINE_H = 14
+  const labels: { i: number; x: number; y: number; text: string; anchor: 'start' | 'end' }[] = []
   for (const st of steps) {
     if (st.label === null) continue
-    const lx = x(st.start) + 3
-    const prev = labels[labels.length - 1]
-    const clash = prev && lx - prev.x < 40
-    if (clash && st.i !== currentIndex) continue
-    if (clash && prev.i !== currentIndex) labels.pop()
-    labels.push({ i: st.i, x: lx, y: y(st.level) - 6, text: `${st.label} g` })
+    const atRight = x(st.start) + 3 + LABEL_W > width - PAD.right
+    const lx = atRight ? Math.min(x(st.end), width - PAD.right) - 3 : x(st.start) + 3
+    let ly = y(st.level) - 6
+    for (const prev of labels) {
+      const left = (l: { x: number; anchor: 'start' | 'end' }) => (l.anchor === 'start' ? l.x : l.x - LABEL_W)
+      const overlapX = Math.abs(left({ x: lx, anchor: atRight ? 'end' : 'start' }) - left(prev)) < LABEL_W
+      if (overlapX && Math.abs(ly - prev.y) < LINE_H) ly = prev.y - LINE_H
+    }
+    labels.push({ i: st.i, x: lx, y: ly, text: `${st.label} g`, anchor: atRight ? 'end' : 'start' })
   }
 
   return (
@@ -191,6 +206,7 @@ export function PourGraph({
               key={label.i}
               x={label.x}
               y={label.y}
+              textAnchor={label.anchor}
               stroke="var(--ground)"
               strokeWidth={4}
               strokeLinejoin="round"
