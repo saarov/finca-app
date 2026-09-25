@@ -60,14 +60,23 @@ export function FunFact() {
             ? `toast-out ${EXIT_MS}ms var(--ease-out) both`
             : 'toast-in var(--duration-base) var(--ease-spring) both',
         }}
-        className="press relative flex w-full items-start gap-3 overflow-hidden rounded-lg border border-hairline bg-surface py-3 pl-3.5 pr-4 text-left shadow-lg"
+        // Centred, not top-aligned. The facts run one line or two, and a mark
+        // pinned to the first line of two hung above an empty corner, as if
+        // it belonged to the first line only; centred on the block it reads
+        // as belonging to the whole fact at any length. The counter follows
+        // for the same reason.
+        className="press relative flex w-full items-center gap-3 overflow-hidden rounded-lg border border-hairline bg-surface py-3 pl-3.5 pr-4 text-left shadow-lg"
       >
-        <FincaMark className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+        {/* A fixed box for the mark: its own width is set from its height, so
+            the text beside it starts at the same place on every fact. */}
+        <span className="flex h-5 w-6 shrink-0 items-center justify-center text-accent">
+          <FincaMark className="h-5" />
+        </span>
         <span key={shown.index} className="stage-in min-w-0 flex-1 text-small leading-snug text-ink">
           {shown.text}
         </span>
         {shown.total > 1 && (
-          <span className="tnum mt-px shrink-0 text-caption text-muted">
+          <span className="tnum shrink-0 text-caption text-muted">
             {shown.index + 1}/{shown.total}
           </span>
         )}
