@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { band as ratingBand, ratingWord } from './RatingSlider'
 import { formatBrewTime, methodLabel } from '../lib/methods'
+import { grindNumber } from '../lib/grindFormat'
 import type { BrewWithBag } from '../lib/types'
 
 /**
@@ -18,10 +19,13 @@ import type { BrewWithBag } from '../lib/types'
  * gets a switch between them rather than a plot where the espresso huddles
  * in one corner.
  *
- * Grind is free text, so only settings that carry a number can be placed.
- * "Medium-fine" is not a position on anything. Those brews are counted under
- * the chart rather than silently dropped, so a sparse plot is not mistaken
- * for a coffee brewed twice.
+ * Only a setting that is a number can be placed — `24`, or `25 clicks` from
+ * before there was a numbers mode. "Medium-fine" is not a position on
+ * anything, and neither is "2 turns + 5", whose first digit is not the
+ * setting. Those brews are counted under the chart rather than silently
+ * dropped, so a sparse plot is not mistaken for a coffee brewed twice. With
+ * grinds set to words in Settings there is no chart at all; see
+ * `lib/grindFormat.ts`.
  *
  * Dots take the rating ramp the rest of the app already uses — a 10 is the
  * same green here as on the brew — and fade with age, newest fully inked,
@@ -98,11 +102,6 @@ export function hasDialIn(brews: BrewWithBag[]): boolean {
   return plottable(brews).size > 0
 }
 
-/** The first number in a grind setting: `25 clicks` → 25, `2.4` → 2.4. */
-function grindNumber(setting: string | null): number | null {
-  const match = setting?.replace(',', '.').match(/\d+(?:\.\d+)?/)
-  return match ? Number(match[0]) : null
-}
 
 /**
  * Brews grouped by method, keeping only methods with at least two dots to

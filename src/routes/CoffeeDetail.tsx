@@ -15,6 +15,7 @@ import {
 } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
 import { DialInChart, hasDialIn } from '../components/DialInChart'
+import { useGrindFormat } from '../lib/grindFormat'
 import { IconPlus } from '../components/Icons'
 import { CoverArt } from '../components/CoverArt'
 import { createBag, deleteBag, deleteCoffee, getCoffee, listBrewsForCoffee, setBagFinished } from '../lib/db'
@@ -392,8 +393,11 @@ export function CoffeeDetail() {
 
 /** The dial-in chart under its heading, or nothing at all when it would be empty. */
 function DialInSection({ brews }: { brews: BrewWithBag[] }) {
+  const { format } = useGrindFormat()
   const show = useMemo(() => hasDialIn(brews), [brews])
-  if (!show) return null
+  // Grinds written as words have no position on an axis, so there is no
+  // chart to draw — not a chart of whatever digits the words happened to hold.
+  if (!show || format === 'words') return null
   return (
     <section className="mt-9">
       <SectionHeading>Dial-in</SectionHeading>

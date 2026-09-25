@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from '../components/Sheet'
+import { GrindInput } from '../components/GrindInput'
 import {
   Button,
   Chip,
@@ -305,10 +306,10 @@ export function BrewFinish({
           )}
 
           <Field label="Grind setting">
-            <TextInput
+            <GrindInput
               value={grind}
               placeholder={lastGrind ? `Last grind: ${lastGrind.setting}` : def.grindHint}
-              onChange={(e) => setGrind(e.target.value)}
+              onValue={setGrind}
             />
           </Field>
 

@@ -6,12 +6,19 @@ import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput }
 import { useAuth } from '../lib/auth'
 import { deleteAccount, getProfile, saveProfile } from '../lib/db'
 import { formatVersion } from '../lib/format'
+import { useGrindFormat } from '../lib/grindFormat'
+import type { GrindFormat } from '../lib/types'
 import {
   START_DELAY_OPTIONS,
   useStartDelay,
   useTheme,
   type ThemePreference,
 } from '../lib/theme'
+
+const GRIND_FORMATS: { id: GrindFormat; label: string }[] = [
+  { id: 'numbers', label: 'Numbers' },
+  { id: 'words', label: 'Words' },
+]
 
 const THEMES: { id: ThemePreference; label: string }[] = [
   { id: 'system', label: 'Match device' },
@@ -25,6 +32,7 @@ export function Settings() {
   const { preference, setPreference } = useTheme()
   const { startDelayS, setStartDelayS } = useStartDelay()
 
+  const { format: grindFormat, setFormat: setGrindFormat } = useGrindFormat()
   const [grinder, setGrinder] = useState('')
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -121,6 +129,32 @@ export function Settings() {
           />
         </Field>
         {saved && <p className="mt-2 text-[0.8125rem] text-accent">Saved</p>}
+
+        {/* Under the grinder's name because it is a fact about the grinder:
+            some have a numbered scale, some are set by feel. */}
+        <div className="mt-5">
+          <span className="label">Grind settings</span>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {GRIND_FORMATS.map((option) => (
+              <Chip
+                key={option.id}
+                selected={grindFormat === option.id}
+                onClick={() => {
+                  setGrindFormat(option.id).catch((e: unknown) =>
+                    setError(e instanceof Error ? e.message : 'Could not save that.'),
+                  )
+                }}
+              >
+                {option.label}
+              </Chip>
+            ))}
+          </div>
+          <p className="mt-2 text-[0.8125rem] leading-relaxed text-faint">
+            {grindFormat === 'numbers'
+              ? 'A number on your grinder’s scale, typed on a number pad. Each coffee charts its ratings against it.'
+              : 'Anything you like — “medium-fine”, “2 turns”. Without numbers there is no dial-in chart.'}
+          </p>
+        </div>
         {error && (
           <div className="mt-3">
             <ErrorNote>{error}</ErrorNote>

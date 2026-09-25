@@ -65,14 +65,34 @@ export function setupFromRecipe(recipe: Recipe): BrewSetup {
 /**
  * Whether the Brew tab still says what the recipe says.
  *
- * Compared field by field through JSON rather than by reference: stages are
- * arrays of objects that get cloned on every edit, and a dose nudged up and
- * back down again should read as untouched, because it is.
+ * Compared by value rather than by reference: stages are arrays of objects
+ * that get cloned on every edit, and a dose nudged up and back down again
+ * should read as untouched, because it is.
+ *
+ * By value with the keys sorted, not by `JSON.stringify` alone. Postgres
+ * stores jsonb with its keys in an order of its own choosing, so a recipe
+ * comes back from the server with every stage's keys shuffled — and a plain
+ * string comparison called a recipe "edited" the instant it was saved.
  */
 export function matchesRecipe(setup: BrewSetup, recipe: Recipe): boolean {
   const target = setupFromRecipe(recipe)
   if (target.method !== setup.method) return false
-  return RECIPE_FIELDS.every((key) => JSON.stringify(setup[key]) === JSON.stringify(target[key]))
+  return RECIPE_FIELDS.every((key) => sameValue(setup[key], target[key]))
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, i) => sameValue(item, b[i]))
+  }
+  const ra = a as Record<string, unknown>
+  const rb = b as Record<string, unknown>
+  // A key that is present but undefined is the same as one that is absent:
+  // jsonb drops undefined on the way in.
+  const keys = new Set([...Object.keys(ra), ...Object.keys(rb)])
+  return [...keys].every((key) => sameValue(ra[key], rb[key]))
 }
 
 /** One figure in a setup's description, and whether it is actually set. */
@@ -104,7 +124,14 @@ export function setupFacts(setup: BrewSetup, full = false): SetupFact[] {
       ? { key: 'temp', text: 'no temp', unset: true }
       : { key: 'temp', text: `${round(setup.tempC, 1)} °C` },
     setup.grind.trim()
-      ? { key: 'grind', text: setup.grind.trim() }
+      ? {
+          key: 'grind',
+          // A bare number in a row of numbers says nothing about what it is;
+          // "25 clicks" and "medium-fine" already do.
+          text: /^\d+(\.\d+)?$/.test(setup.grind.trim())
+            ? `grind ${setup.grind.trim()}`
+            : setup.grind.trim(),
+        }
       : { key: 'grind', text: 'no grind', unset: true },
   ]
   if (!full) return facts

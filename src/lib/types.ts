@@ -92,10 +92,14 @@ export interface Recipe {
   updated_at: string
 }
 
+export type GrindFormat = 'numbers' | 'words'
+
 export interface Profile {
   user_id: string
   units: 'metric' | 'imperial'
   default_grinder: string | null
+  /** How grind settings are written. See `lib/grindFormat.ts`. */
+  grind_format: GrindFormat
   created_at: string
   updated_at: string
 }

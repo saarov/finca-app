@@ -383,7 +383,7 @@ export async function getProfile(): Promise<Profile | null> {
 }
 
 export async function saveProfile(
-  patch: Partial<Pick<Profile, 'units' | 'default_grinder'>>,
+  patch: Partial<Pick<Profile, 'units' | 'default_grinder' | 'grind_format'>>,
 ): Promise<Profile> {
   const user_id = await requireUserId()
   return unwrap(

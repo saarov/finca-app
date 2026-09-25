@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
+import { GrindInput } from '../components/GrindInput'
 import {
   Button,
   Chip,
@@ -11,7 +12,6 @@ import {
   OptionalStepper,
   Spinner,
   Stepper,
-  TextInput,
 } from '../components/ui'
 import { PhotoInput } from '../components/PhotoInput'
 import { NotePicker } from '../components/NotePicker'
@@ -183,10 +183,10 @@ export function BrewEdit() {
             />
           </Field>
           <Field label="Grind setting">
-            <TextInput
+            <GrindInput
               value={grind}
               placeholder={def?.grindHint}
-              onChange={(e) => setGrind(e.target.value)}
+              onValue={setGrind}
             />
           </Field>
         </div>
