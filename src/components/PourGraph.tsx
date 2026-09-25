@@ -32,7 +32,10 @@ export function PourGraph({
   totalWaterG,
   elapsedS,
   currentIndex,
+  className = 'mt-6',
 }: {
+  /** Spacing above, for the one caller that puts a switch there. */
+  className?: string
   stages: Stage[]
   targetS: number
   totalWaterG: number
@@ -112,7 +115,7 @@ export function PourGraph({
   }
 
   return (
-    <div ref={ref} className="mt-6 w-full">
+    <div ref={ref} className={`w-full ${className}`}>
       {width > 0 ? (
         <svg
           width={width}

@@ -26,7 +26,7 @@ import { lastGrindForMethod, type LastGrind } from '../lib/db'
 import { adviceLabel } from '../lib/grindAdvice'
 import { DialInReference } from '../components/DialInSheet'
 import { useAsync } from '../lib/useAsync'
-import { useStartDelay } from '../lib/theme'
+import { usePlanView, useStartDelay } from '../lib/theme'
 import {
   MAX_ICE_PCT,
   METHOD_LIST,
@@ -49,6 +49,7 @@ export function Brew() {
   const { setup, timer, patchSetup, selectMethod } = useBrewSession()
   const [finishing, setFinishing] = useState(false)
   const { startDelayS } = useStartDelay()
+  const { planView, setPlanView } = usePlanView()
   const leadIn = useLeadIn(startDelayS, timer.start)
   const { data: lastGrind } = useAsync(
     () => lastGrindForMethod(setup.method),
@@ -160,19 +161,39 @@ export function Brew() {
 
         {/* Every stage, not just the current one: if the timing has drifted
             the weight to pour to still has to be readable. A timed plan is
-            drawn, water against the clock; one poured by the scale has no
-            time axis to draw on and stays a list. */}
+            drawn by default, water against the clock, and can be switched to
+            the list; one poured by the scale has no time axis to draw on and
+            is always the list.
+
+            The switch only exists while the brew runs, because that is the
+            only time the plan is shown this way — before Start the plan is
+            the editable bar in the setup below. Right-aligned and quiet, a
+            link rather than a control, so it does not compete with the clock
+            it sits under. */}
         {staged && timer.started && setup.timedStages && (
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setPlanView(planView === 'graph' ? 'list' : 'graph')}
+              className="press -my-2 flex min-h-11 items-center px-1 text-caption font-medium text-accent"
+            >
+              {planView === 'graph' ? 'Show as list' : 'Show as graph'}
+            </button>
+          </div>
+        )}
+        {staged && timer.started && setup.timedStages && planView === 'graph' && (
           <PourGraph
             stages={setup.stages}
             targetS={setup.targetS}
             totalWaterG={brewWater}
             elapsedS={elapsedS}
             currentIndex={currentIndex}
+            className="mt-1"
           />
         )}
-        {staged && timer.started && !setup.timedStages && (
+        {staged && timer.started && (!setup.timedStages || planView === 'list') && (
           <StageTicker
+            className={setup.timedStages ? 'mt-1' : 'mt-6'}
             stages={setup.stages}
             targetS={setup.targetS}
             totalWaterG={brewWater}

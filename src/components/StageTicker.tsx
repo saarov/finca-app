@@ -15,7 +15,10 @@ export function StageTicker({
   elapsedS,
   currentIndex,
   timed = true,
+  className = 'mt-6',
 }: {
+  /** Spacing above, for the one caller that puts a switch there. */
+  className?: string
   stages: Stage[]
   targetS: number
   totalWaterG: number
@@ -32,7 +35,7 @@ export function StageTicker({
   if (stages.length === 0) return null
 
   return (
-    <ol className="mt-6 border-t border-hairline">
+    <ol className={`border-t border-hairline ${className}`}>
       {stages.map((stage, i) => {
         const cumulative = stageWaterG(stage, totalWaterG)
         const isCurrent = timed && i === currentIndex

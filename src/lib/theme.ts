@@ -84,6 +84,38 @@ export function useStartDelay() {
   return { startDelayS: seconds, setStartDelayS: set }
 }
 
+const PLAN_VIEW_KEY = 'brew:planView'
+
+export type PlanView = 'graph' | 'list'
+
+/**
+ * How a timed stage plan is shown while the brew runs: drawn as water against
+ * the clock, or listed a row per stage. The graph is the default; the list is
+ * there for anyone who would rather read weights than a shape. Kept per
+ * device, like the start delay — it is about how somebody likes to look at
+ * their counter, not about the brew.
+ */
+export function usePlanView() {
+  const [view, setView] = useState<PlanView>(() => {
+    try {
+      return localStorage.getItem(PLAN_VIEW_KEY) === 'list' ? 'list' : 'graph'
+    } catch {
+      return 'graph'
+    }
+  })
+
+  const set = useCallback((next: PlanView) => {
+    try {
+      localStorage.setItem(PLAN_VIEW_KEY, next)
+    } catch {
+      // Private mode: the choice holds for this visit and no longer.
+    }
+    setView(next)
+  }, [])
+
+  return { planView: view, setPlanView: set }
+}
+
 export function useTheme() {
   const [preference, setPreference] = useState<ThemePreference>(read)
 
