@@ -430,7 +430,7 @@ export function BrewFinish({
           <div className="mb-3 border-b border-hairline pb-2">
             <Label>Photo</Label>
           </div>
-          <div className="mx-auto max-w-[150px]">
+          <div>
             <PhotoInput file={photo} onPick={setPhoto} onClear={() => setPhoto(null)} />
           </div>
         </div>

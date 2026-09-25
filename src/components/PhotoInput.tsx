@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconCamera, IconClose, IconLibrary } from './Icons'
+import { IconCamera, IconLibrary } from './Icons'
 
 /**
  * Photo picker, offering the camera and the photo library as separate choices.
@@ -12,9 +12,21 @@ import { IconCamera, IconClose, IconLibrary } from './Icons'
  * The File is held in memory and previewed through an object URL; the upload
  * happens on save, so an abandoned form leaves nothing in storage.
  *
- * The empty state is deliberately short rather than the photo's own 4:5. A box
- * the size of the picture that isn't there yet reads as something missing; a
- * band reads as somewhere to put one.
+ * Full width, in both states, and never taller than it has to be. It used to
+ * sit in a 150px column in the middle of the sheet, which is a width nothing
+ * in it was built for: "Camera" and "Library" ran into their own icons, the
+ * remove button was a third of the picture, and the strip under the photo
+ * slid out of sight behind the Save button.
+ *
+ * Empty, it is one row — a prompt and a hint — over the two ways to add one.
+ * A box the size of the picture that is not there yet reads as something
+ * missing; a band reads as somewhere to put one.
+ *
+ * Chosen, the photo is a thumbnail with the actions beside it rather than a
+ * full-size preview with the actions under it. This is the last thing on a
+ * form, a nice thing to have and not the point: a 4:5 picture at full width
+ * would make it the tallest thing in the sheet. The brew's own page is where
+ * the photo is shown large.
  */
 export function PhotoInput({
   file,
@@ -66,39 +78,49 @@ export function PhotoInput({
       <input ref={libraryRef} type="file" accept="image/*" className="hidden" onChange={onChange} />
 
       {shown ? (
-        <div className="overflow-hidden rounded-lg bg-surface shadow-sm">
-          <div className="relative aspect-[4/5] w-full bg-raised">
+        <div className="flex gap-4 rounded-lg bg-surface p-3 shadow-xs">
+          <div className="aspect-[4/5] w-24 shrink-0 overflow-hidden rounded-sm bg-raised">
             <img src={shown} alt="Selected photo" className="h-full w-full object-cover" />
-            {/* Light rather than the usual black scrim: the app is bone and
-                paper everywhere else, and a black disc on top of a photo is
-                the one thing here that looked borrowed from another app. */}
-            <button
-              type="button"
-              aria-label="Remove photo"
-              onClick={onClear}
-              // The ring is what keeps it findable on a pale photo, where the
-              // disc alone is nearly the same colour as what is behind it.
-              className="press absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-surface/90 text-ink shadow-sm ring-1 ring-black/10 backdrop-blur-md"
-            >
-              <IconClose className="h-4 w-4" />
-            </button>
           </div>
-
-          {/* Actions sit under the picture, not over it. Nothing is hidden and
-              the photo is the only thing in its own frame. */}
-          <div className="flex divide-x divide-hairline border-t border-hairline">
-            <PhotoAction icon={<IconCamera className="h-4 w-4" />} label="Camera" onClick={openCamera} />
-            <PhotoAction icon={<IconLibrary className="h-4 w-4" />} label="Library" onClick={openLibrary} />
+          <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
+            <div>
+              <div className="text-body font-medium text-ink">
+                {previewUrl ? 'Photo added' : 'Photo'}
+              </div>
+              <div className="mt-0.5 text-caption leading-snug text-muted">
+                {previewUrl ? 'Saved with the brew.' : 'Kept with this brew.'}
+              </div>
+            </div>
+            {/* Replace from either source, or take it away. Icons for the two
+                sources, which the empty state has already named; a word for
+                the one that removes, so it cannot be mistaken for them. */}
+            <div className="flex items-center gap-2">
+              <IconAction label="Take a new photo" onClick={openCamera}>
+                <IconCamera className="h-[18px] w-[18px]" />
+              </IconAction>
+              <IconAction label="Choose a different photo" onClick={openLibrary}>
+                <IconLibrary className="h-[18px] w-[18px]" />
+              </IconAction>
+              <button
+                type="button"
+                onClick={onClear}
+                className="press ml-auto flex min-h-11 items-center px-2 text-caption font-medium text-danger"
+              >
+                Remove
+              </button>
+            </div>
           </div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-hairline bg-surface shadow-xs">
-          <div className="flex flex-col items-center gap-1 px-4 pb-4 pt-7">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-accent">
+        <div className="overflow-hidden rounded-lg bg-surface shadow-xs">
+          <div className="flex items-center gap-3.5 px-4 py-3.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
               <IconCamera className="h-5 w-5" />
             </span>
-            <span className="mt-2 text-body text-ink">Add a photo</span>
-            <span className="text-caption text-faint">Optional</span>
+            <span className="min-w-0">
+              <span className="block text-body font-medium text-ink">Add a photo</span>
+              <span className="block text-caption text-muted">Optional — the cup, the bed, the view.</span>
+            </span>
           </div>
           <div className="flex divide-x divide-hairline border-t border-hairline">
             <PhotoAction icon={<IconCamera className="h-4 w-4" />} label="Camera" onClick={openCamera} />
@@ -127,10 +149,32 @@ function PhotoAction({
     <button
       type="button"
       onClick={onClick}
-      className="press-subtle flex flex-1 items-center justify-center gap-2 py-3 text-small font-medium text-muted"
+      className="press-subtle flex min-h-11 flex-1 items-center justify-center gap-2 py-3 text-small font-medium text-muted"
     >
       {icon}
       {label}
+    </button>
+  )
+}
+
+/** A round, outlined icon button: replacing the photo from one source. */
+function IconAction({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="press flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-surface text-muted"
+    >
+      {children}
     </button>
   )
 }
