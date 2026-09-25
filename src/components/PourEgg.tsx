@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FincaMark } from './FincaMark'
-import { Collapse } from './ui'
 import { brewFacts, type BrewFacts } from '../lib/db'
+import { FACT_MS, showFact } from '../lib/funFact'
 
 /**
  * The carafe pours when you tap it.
@@ -14,9 +14,11 @@ import { brewFacts, type BrewFacts } from '../lib/db'
  * Deliberately not confetti. The app is restrained everywhere else and an
  * easter egg that shouts would belong to a different one.
  *
- * The mark sits in the header and the line sits under it, which is two places
- * at once — hence a hook handing back two nodes rather than a component. The
- * facts are fetched on the first tap, so a screen nobody prods costs nothing.
+ * The mark sits in the header and the fact rises from the bottom of the
+ * screen, in the same stack as the toasts (see `FunFact`). It used to be a
+ * card that opened under the header and pushed the whole Brew screen down by
+ * its height — an aside that moved the timer is not an aside. The facts are
+ * fetched on the first tap, so a screen nobody prods costs nothing.
  */
 export function usePourEgg() {
   // -1 is closed. Each tap moves on, and stepping off the end closes it again,
@@ -31,11 +33,26 @@ export function usePourEgg() {
   // never interrupted by the last line vanishing.
   useEffect(() => {
     if (index < 0) return
-    const timer = window.setTimeout(() => setIndex(-1), 5000)
+    const timer = window.setTimeout(() => setIndex(-1), FACT_MS)
     return () => window.clearTimeout(timer)
   }, [index])
 
   const lines = facts ? factLines(facts) : []
+
+  const advance = useCallback(() => {
+    if (!facts) return
+    setIndex((current) => (current + 1 >= factLines(facts).length ? -1 : current + 1))
+  }, [facts])
+
+  // Hand the current fact to the popup, and take it back when the fact runs
+  // out or the Brew screen goes — a fact left floating over Beans would
+  // belong to nothing on the screen.
+  const text = index >= 0 ? lines[index] : undefined
+  useEffect(() => {
+    showFact(text ? { text, index, total: lines.length, next: advance } : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, index, advance])
+  useEffect(() => () => showFact(null), [])
 
   const tap = useCallback(() => {
     setPouring(true)
@@ -53,8 +70,8 @@ export function usePourEgg() {
         })
       return
     }
-    setIndex((current) => (current + 1 >= factLines(facts).length ? -1 : current + 1))
-  }, [facts])
+    advance()
+  }, [facts, advance])
 
   const mark = (
     <button
@@ -71,15 +88,7 @@ export function usePourEgg() {
     </button>
   )
 
-  const line = (
-    <Collapse open={index >= 0 && lines.length > 0} animateOnMount={false}>
-      <div className="mb-5 rounded-lg bg-surface px-4 py-3 shadow-xs">
-        <p className="text-small leading-relaxed text-muted">{lines[Math.max(0, index)]}</p>
-      </div>
-    </Collapse>
-  )
-
-  return { mark, line }
+  return { mark }
 }
 
 /**

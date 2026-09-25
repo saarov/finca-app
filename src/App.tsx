@@ -8,6 +8,7 @@ import { StatusBanner } from './components/StatusBanner'
 import { Toaster } from './components/Toaster'
 import { ShareOffer } from './components/ShareOffer'
 import { VersionNote } from './components/VersionNote'
+import { FunFact } from './components/FunFact'
 import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
 import { NewPassword } from './routes/NewPassword'
@@ -112,6 +113,9 @@ function Gate() {
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-40 flex flex-col items-center gap-2 px-6">
         <Toaster />
         <StatusBanner />
+        {/* The carafe's fact: tapped for, so it takes taps, and asked for,
+            so it sits above the two that arrive unasked. */}
+        <FunFact />
         {/* Last, nearest the thumb: these two are the ones that want to be
             tapped. The share offer sits below the toast on purpose — the save
             is the news and this is what you might do about it, and they are

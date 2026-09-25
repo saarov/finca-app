@@ -762,3 +762,19 @@
 @utility fresh-row {
   animation: fresh-row 1200ms var(--ease-out) 200ms backwards;
 }
+
+/* The fun fact's remaining time, as a line that drains along its foot. The
+   duration is set inline from FACT_MS, so the line and the timer that closes
+   the card can never disagree. Linear, because it is a clock. */
+@keyframes fact-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@utility fact-drain {
+  animation: fact-drain 5000ms linear both;
+}

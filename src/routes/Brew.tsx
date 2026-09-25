@@ -96,8 +96,6 @@ export function Brew() {
           </Link>
         }
       >
-        {egg.line}
-
         <MethodPicker value={setup.method} disabled={timer.started} onChange={selectMethod} />
 
         {/* The recipe, the figures it comes to, and what the last brew said
