@@ -46,7 +46,7 @@ export function CoffeePicker({
    */
   hideFinished?: boolean
 }) {
-  const photos = usePhotoUrls((coffees ?? []).map((coffee) => coffee.photo_path))
+  const { urls: photos, settled: photosSettled } = usePhotoUrls((coffees ?? []).map((coffee) => coffee.photo_path))
 
   /**
    * Which coffee the chosen bag belongs to — or, while a bag is being opened,
@@ -120,9 +120,13 @@ export function CoffeePicker({
               }`}
             >
               <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs">
+                {/* A coffee with a photo waits on the plain tile until its URL
+                    is signed, rather than flashing its generated cover first —
+                    the same rule as the Beans grid. The cover is for coffees
+                    with no photo, or one that could not be signed. */}
                 {photo ? (
                   <Photo src={photo} path={coffee.photo_path} className="h-full w-full object-cover" />
-                ) : (
+                ) : coffee.photo_path && !photosSettled ? null : (
                   <CoverArt coffee={coffee} thumb />
                 )}
               </span>

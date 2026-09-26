@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { BagGridSkeleton, Button, EmptyState, ErrorNote, Photo, TextInput } from '../components/ui'
@@ -39,7 +39,7 @@ export function Beans() {
     })
   }, [coffees, query])
 
-  const urls = usePhotoUrls(results.map((coffee) => coffee.photo_path))
+  const { urls, settled } = usePhotoUrls(results.map((coffee) => coffee.photo_path))
 
   // The grid introduces itself once per session, not on every tab switch.
   const staggering = useFirstPaint('beans', !loading)
@@ -122,6 +122,7 @@ export function Beans() {
               index={staggering ? index : null}
               url={urls.get(coffee.photo_path ?? '') ?? null}
               path={coffee.photo_path}
+              settled={settled}
             />
           ))}
         </div>
@@ -134,16 +135,39 @@ function CoffeeCard({
   coffee,
   url,
   path,
+  settled,
   index,
 }: {
   coffee: CoffeeWithBags
   url: string | null
   path: string | null
+  /** Whether signing has finished, so a missing `url` means no photo rather than not yet. */
+  settled: boolean
   /** Position in the cascade, or null once the grid has already introduced itself. */
   index: number | null
 }) {
   const fresh = newestBag(coffee.bags ?? [])
   const bagCount = coffee.bags?.length ?? 0
+
+  // Set when the photo itself would not load, even after a re-sign. Reset
+  // with the path, so a coffee given a new photo gets a fresh chance.
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [path])
+
+  /**
+   * Whether this card is a photographed bag — decided by the coffee having a
+   * photo, not by its URL having arrived yet.
+   *
+   * It used to be `url ? <Photo> : <CoverArt>`, and the URL comes back from
+   * an async signing pass, so for the render or two before it landed every
+   * photographed bag drew its generated cover and then swapped to the photo:
+   * a flash of the wrong picture on every visit to the tab. Now a coffee with
+   * a photo gets the plain raised tile while the photo is on its way, and the
+   * photo fades in over it. The generated cover is for coffees with no photo,
+   * and for the rare one whose photo could not be signed or would not load —
+   * at which point it is, honestly, a bag without a picture.
+   */
+  const photographed = Boolean(path) && !failed && (url !== null || !settled)
 
   return (
     <Link
@@ -154,8 +178,15 @@ function CoffeeCard({
       style={index === null ? undefined : { animationDelay: `${Math.min(index, 7) * 45}ms` }}
     >
       <div className="aspect-[4/5] w-full overflow-hidden rounded-lg bg-raised shadow-sm">
-        {url ? (
-          <Photo src={url} path={path} className="h-full w-full object-cover" />
+        {photographed ? (
+          url && (
+            <Photo
+              src={url}
+              path={path}
+              onFail={() => setFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          )
         ) : (
           <CoverArt coffee={coffee} />
         )}
@@ -165,16 +196,16 @@ function CoffeeCard({
             roaster above it — printing both again underneath said everything
             twice. A photographed bag says neither in a form the app can rely
             on, so it keeps its caption. */}
-        {url && (
+        {photographed && (
           <div className="font-display text-lead leading-snug tracking-tight text-ink">
             {coffee.name}
           </div>
         )}
         {/* Roaster and the freshest bag on one line: two stacked greys made
             the cards different heights, which broke the grid's rhythm. */}
-        <div className={`tnum truncate text-caption text-muted ${url ? 'mt-1' : ''}`}>
+        <div className={`tnum truncate text-caption text-muted ${photographed ? 'mt-1' : ''}`}>
           {[
-            url ? coffee.roaster : null,
+            photographed ? coffee.roaster : null,
             bagCount === 0 ? 'No bags yet' : formatOffRoastShort(fresh?.roast_date),
             bagCount > 1 ? `${bagCount} bags` : null,
           ]

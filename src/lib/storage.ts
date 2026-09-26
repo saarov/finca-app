@@ -183,6 +183,33 @@ export async function refreshPhotoUrl(path: string): Promise<string | null> {
   return signedPhotoUrl(path)
 }
 
+/**
+ * The URLs this phone already holds for a set of paths, answered on the spot.
+ *
+ * `signedPhotoUrls` is async even when every answer is sitting in the cache,
+ * and "async" means a render goes by before the answer lands. On the Beans
+ * grid that render is the one the eye catches: every photographed bag drew as
+ * its generated cover for a beat and then swapped to the photo. Answering
+ * from the cache synchronously lets the first render already hold the URL, so
+ * coming back to the tab paints the photos straight away.
+ *
+ * Only unexpired entries. A stale one would usually still be served by the
+ * service worker (it keeps photos by path), but the async pass that follows
+ * would then replace it with a freshly signed URL, and a new `src` makes the
+ * <img> fade out and back in — a flicker of its own. Better that a stale
+ * photo waits on the neutral placeholder for the one round trip.
+ */
+export function cachedPhotoUrls(paths: (string | null | undefined)[]): Map<string, string> {
+  const result = new Map<string, string>()
+  const now = Date.now()
+  for (const path of paths) {
+    if (!path) continue
+    const cached = urlCache.get(path)
+    if (cached && cached.expiresAt > now) result.set(path, cached.url)
+  }
+  return result
+}
+
 /** Signs a batch in one round trip — used by the Beans grid and History feed. */
 export async function signedPhotoUrls(
   paths: (string | null | undefined)[],

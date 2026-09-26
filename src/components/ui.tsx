@@ -759,6 +759,7 @@ export function Photo({
   alt = '',
   className = '',
   eager = false,
+  onFail,
 }: {
   src: string
   /**
@@ -772,23 +773,44 @@ export function Photo({
   className?: string
   /** For the one photo already on screen, where lazy loading only delays it. */
   eager?: boolean
+  /**
+   * Called once the photo has definitely failed — after the one re-sign, too.
+   *
+   * Given it, the caller owns what goes in the hole: the Beans grid puts the
+   * generated cover there, since a bag whose picture cannot load is, for the
+   * moment, a bag without one. Without it, the broken image is shown, as
+   * before.
+   */
+  onFail?: () => void
 }) {
   const ref = useRef<HTMLImageElement>(null)
   const [loaded, setLoaded] = useState(false)
   /** A URL signed after the first one failed. Dropped whenever `src` changes. */
   const [resigned, setResigned] = useState<string | null>(null)
 
-  useEffect(() => {
+  // A layout effect, not a plain one, so a photo the browser already holds
+  // (coming back to a tab it was shown on a moment ago) is marked loaded
+  // before the first paint and simply appears — rather than being painted
+  // invisible for a frame and then faded in as if it had just arrived.
+  useLayoutEffect(() => {
     setLoaded(false)
     setResigned(null)
-    if (ref.current?.complete) setLoaded(true)
+    if (ref.current?.complete && ref.current.naturalWidth > 0) setLoaded(true)
   }, [src])
 
   const onError = () => {
     // Once only. If a URL signed seconds ago also fails, the object is gone
     // and retrying would just spin.
     if (path && !resigned) {
-      void refreshPhotoUrl(path).then((url) => (url ? setResigned(url) : setLoaded(true)))
+      void refreshPhotoUrl(path).then((url) => {
+        if (url) setResigned(url)
+        else if (onFail) onFail()
+        else setLoaded(true)
+      })
+      return
+    }
+    if (onFail) {
+      onFail()
       return
     }
     // A broken image should not stay invisible: better a missing picture
