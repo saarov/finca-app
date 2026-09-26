@@ -67,7 +67,7 @@ const TOOL = {
       summary: {
         type: 'string',
         description:
-          'One or two plain sentences, at most 240 characters, saying why this recipe suits this coffee and, if you changed the grind from their last brew, why. No markdown, no lists.',
+          'One or two plain sentences, at most 240 characters, saying why this recipe suits this coffee. Leave the grind out; it has its own note. No markdown, no lists.',
       },
       dose_g: { type: 'number', description: 'Dry coffee in grams, to half a gram.' },
       ratio: { type: 'number', description: 'See the method notes. To a tenth.' },
@@ -76,7 +76,12 @@ const TOOL = {
       grind: {
         type: ['string', 'null'],
         description:
-          'The setting alone, as it goes in the grind field: e.g. "24" or "1.5.0" in their grinder\'s numbers, or "Medium-fine" in words. At most 14 characters, never a sentence; any reasoning goes in the summary. Null if there is no sensible setting to give.',
+          'The setting alone, as it goes in the grind field: e.g. "24" or "1.5.0" in their grinder\'s numbers, or "Medium-fine" in words. At most 14 characters, never a sentence; the reasoning goes in grind_note.',
+      },
+      grind_note: {
+        type: 'string',
+        description:
+          'One short sentence, at most 140 characters, saying where the grind comes from so they can trust or adjust it: the brew it moves from and by how much ("Two clicks finer than the 24 you used on the Guji, which you marked finer next time"), or, with no history, that it is a starting point for their grinder ("A usual V60 starting point on the Comandante C40"), or, with no grinder either, what it should feel like ("Like table salt: finer than sand, coarser than sugar"). No markdown.',
       },
       iced: { type: 'boolean', description: 'Pour-over only; false otherwise.' },
       ice_pct: { type: ['integer', 'null'], description: 'Pour-over only, when iced.' },
@@ -120,6 +125,7 @@ const TOOL = {
       'target_s',
       'temp_c',
       'grind',
+      'grind_note',
       'iced',
       'ice_pct',
       'pours',
@@ -160,9 +166,11 @@ How to decide:
 - The summary talks to them directly ("you"), in the voice of someone who brews coffee, not a manual.`
 
 const GRIND_WITH_HISTORY =
-  'If their grind note says finer or coarser, apply it.'
-const GRIND_NUMBERS_NO_HISTORY =
-  'They have no grind history for this method, so leave grind null unless their grinder is one you know well enough to give a setting on its own scale.'
+  'If their grind note says finer or coarser, apply it, and say so in grind_note.'
+const GRIND_GRINDER_NO_HISTORY =
+  'They have no grind history for this method yet. If you know their grinder well enough, give a starting setting on its own scale and say in grind_note that it is a starting point; if you do not know it, give the grind in words and describe the texture.'
+const GRIND_NOTHING =
+  'They have not named a grinder and have no grind history for this method, so give the grind in words (e.g. "Medium-fine") and describe the texture in grind_note.'
 const GRIND_WORDS = 'Write the grind in plain words, e.g. "Medium-fine".'
 
 const MAX_TEXT = 600
@@ -225,7 +233,15 @@ Deno.serve(async (req) => {
     .replace('{brews}', brews.length ? brews.map((b) => JSON.stringify(b)).join('\n') : 'none yet')
     .replace('{shelf}', shelf.length ? shelf.map((c) => JSON.stringify(c)).join('\n') : 'empty')
     .replace('{request}', request)
-    .replace('{grind_rule}', words ? GRIND_WORDS : hasGrinds ? GRIND_WITH_HISTORY : GRIND_NUMBERS_NO_HISTORY)
+    .replace(
+      '{grind_rule}',
+      [
+        words && GRIND_WORDS,
+        hasGrinds ? GRIND_WITH_HISTORY : grinder ? GRIND_GRINDER_NO_HISTORY : GRIND_NOTHING,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
 
   const content: unknown[] = []
   if (image) {

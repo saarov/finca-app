@@ -34,6 +34,8 @@ import type { CoffeeWithBags } from './types'
 export interface Suggestion {
   name: string
   summary: string
+  /** Where the grind came from: the brew it moves from, or a starting point. */
+  grindNote: string
   setup: BrewSetup
   /** What the bag's label says, when a photo was read. */
   label: LabelFields | null
@@ -117,6 +119,7 @@ export async function suggestBrew({
   return {
     name: text_(raw.name, 40) || `${METHODS[method].label} recipe`,
     summary: text_(raw.summary, 400),
+    grindNote: text_(raw.grind_note, 200),
     setup: toSetup(method, raw),
     label,
     shelfCoffee: claimed && namesTheCoffee(claimed, [text, label?.name, label?.roaster]) ? claimed : null,

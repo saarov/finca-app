@@ -379,9 +379,33 @@ function Result({
         )}
       </div>
 
-      <div className="rounded-lg bg-surface p-4 shadow-xs">
-        <span className="label">The recipe</span>
-        <Facts facts={setupFacts(suggestion.setup, true)} className="mt-1.5 text-body" />
+      <div className="rounded-lg bg-surface shadow-xs">
+        <div className="p-4">
+          <span className="label">The recipe</span>
+          <Facts
+            facts={setupFacts(suggestion.setup, true).filter(
+              // Said once, in its own row below, when there is one.
+              (fact) => !(fact.key === 'grind' && suggestion.setup.grind),
+            )}
+            className="mt-1.5 text-body"
+          />
+        </div>
+        {/* The grind set apart from the other figures, with where it came
+            from: it is the one number that means nothing without knowing
+            which grinder and which brew it was worked out from. */}
+        {suggestion.setup.grind && (
+          <div className="border-t border-hairline px-4 py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="label">Grind</span>
+              <span className="tnum text-body font-medium text-ink">
+                {grindText(suggestion.setup.grind)}
+              </span>
+            </div>
+            {suggestion.grindNote && (
+              <p className="mt-1 text-caption leading-relaxed text-muted">{suggestion.grindNote}</p>
+            )}
+          </div>
+        )}
       </div>
 
       {suggestion.shelfCoffee ? (
@@ -413,6 +437,11 @@ function Result({
       )}
     </div>
   )
+}
+
+/** "24" is a setting on a grinder; alone in a row it needs saying so. */
+function grindText(grind: string): string {
+  return /^\d+(\.\d+)?$/.test(grind) ? `Setting ${grind}` : grind
 }
 
 /**
