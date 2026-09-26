@@ -14,7 +14,7 @@ import {
   TextInput,
 } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
-import { DialInChart, hasDialIn } from '../components/DialInChart'
+import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
 import { useGrindFormat } from '../lib/grindFormat'
 import { IconPlus } from '../components/Icons'
 import { CoverArt } from '../components/CoverArt'
@@ -338,8 +338,8 @@ export function CoffeeDetail() {
         </section>
       )}
 
-      {/* Draws nothing until some method has two rated brews with a number
-          in the grind — below that there is no shape to show. */}
+      {/* The chart once some method has two rated brews with a number in the
+          grind; before that, a blurred stand-in saying how many more. */}
       <DialInSection brews={brews} />
 
       <section className="mt-9">
@@ -391,17 +391,22 @@ export function CoffeeDetail() {
   )
 }
 
-/** The dial-in chart under its heading, or nothing at all when it would be empty. */
+/**
+ * The dial-in chart under its heading, or the blurred stand-in for it while
+ * no method has enough to plot.
+ */
 function DialInSection({ brews }: { brews: BrewWithBag[] }) {
   const { format } = useGrindFormat()
-  const show = useMemo(() => hasDialIn(brews), [brews])
+  const shortfall = useMemo(() => dialInShortfall(brews), [brews])
   // Grinds written as words have no position on an axis, so there is no
   // chart to draw — not a chart of whatever digits the words happened to hold.
-  if (!show || format === 'words') return null
+  // Nor a placeholder: one that asks for "a number for the grind" of someone
+  // who has chosen words in Settings is asking for something they turned off.
+  if (format === 'words') return null
   return (
     <section className="mt-9">
       <SectionHeading>Dial-in</SectionHeading>
-      <DialInChart brews={brews} />
+      {shortfall === 0 ? <DialInChart brews={brews} /> : <DialInPlaceholder shortfall={shortfall} />}
     </section>
   )
 }

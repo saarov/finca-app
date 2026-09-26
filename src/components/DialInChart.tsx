@@ -33,8 +33,24 @@ import type { BrewWithBag } from '../lib/types'
  * Tuesday's. Two dots are named outright, the best and the latest, and every
  * other one answers a tap with a line underneath that opens its brew.
  */
-export function DialInChart({ brews }: { brews: BrewWithBag[] }) {
-  const byMethod = useMemo(() => plottable(brews), [brews])
+export function DialInChart({
+  brews,
+  method: only,
+  highlight,
+}: {
+  brews: BrewWithBag[]
+  /**
+   * Pin the chart to one method and drop the switch. A past brew asks "where
+   * did *this* land", and its answer is only ever on its own method's scale.
+   */
+  method?: string
+  /** A brew to mark on the plot — the one whose page this is. */
+  highlight?: string
+}) {
+  const byMethod = useMemo(
+    () => plottable(only ? brews.filter((b) => b.method === only) : brews),
+    [brews, only],
+  )
   const methods = [...byMethod.keys()]
   const [method, setMethod] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -70,7 +86,7 @@ export function DialInChart({ brews }: { brews: BrewWithBag[] }) {
       )}
 
       <div className="rounded-lg bg-surface px-4 pb-4 pt-5 shadow-sm">
-        <Plot set={set} selected={selected} onSelect={setSelected} />
+        <Plot set={set} selected={selected} onSelect={setSelected} highlight={highlight} />
         <Caption set={set} selected={selected} />
       </div>
     </div>
@@ -97,9 +113,33 @@ interface MethodSet {
   latestId: string
 }
 
+/**
+ * How many dots a method needs before it is drawn. Two, because one dot is
+ * not a shape; see `plottable`. Exported so the placeholder can say how far
+ * off the real chart is using the same number the chart itself checks.
+ */
+export const DIAL_IN_MIN_POINTS = 2
+
 /** Whether any method of these brews has enough to plot. */
 export function hasDialIn(brews: BrewWithBag[]): boolean {
   return plottable(brews).size > 0
+}
+
+/**
+ * How many more rated brews with a numbered grind it would take for a chart
+ * to appear, counted against whichever method is closest. Counted the same
+ * way `plottable` places them — a rating and a number in the grind — so the
+ * placeholder never promises a chart after a brew that would not have made
+ * one.
+ */
+export function dialInShortfall(brews: BrewWithBag[]): number {
+  const counts = new Map<string, number>()
+  for (const brew of brews) {
+    if (brew.rating === null || grindNumber(brew.grind_setting) === null) continue
+    counts.set(brew.method, (counts.get(brew.method) ?? 0) + 1)
+  }
+  const most = Math.max(0, ...counts.values())
+  return Math.max(0, DIAL_IN_MIN_POINTS - most)
 }
 
 
@@ -121,7 +161,7 @@ function plottable(brews: BrewWithBag[]): Map<string, MethodSet> {
       .map((brew) => ({ brew, grind: grindNumber(brew.grind_setting) }))
       .filter((p): p is { brew: BrewWithBag; grind: number } => p.grind !== null)
       .sort((a, b) => a.brew.brewed_at.localeCompare(b.brew.brewed_at))
-    if (placed.length < 2) continue
+    if (placed.length < DIAL_IN_MIN_POINTS) continue
 
     const points = placed.map((p, i) => ({
       ...p,
@@ -164,10 +204,12 @@ function Plot({
   set,
   selected,
   onSelect,
+  highlight,
 }: {
   set: MethodSet
   selected: string | null
   onSelect: (id: string | null) => void
+  highlight?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -216,7 +258,13 @@ function Plot({
   }, [set])
 
   const best = placed.find((p) => p.brew.id === set.bestId)!
-  const latest = placed.find((p) => p.brew.id === set.latestId)!
+  // On a brew's own page the second name goes to that brew rather than the
+  // latest: "Latest" answers a question about the coffee, and the page is
+  // asking about this one cup. A brew with no rating or no number in its
+  // grind has no dot, and then the chart falls back to naming the latest.
+  const mine = highlight ? placed.find((p) => p.brew.id === highlight) : undefined
+  const latest = mine ?? placed.find((p) => p.brew.id === set.latestId)!
+  const secondWord = mine ? 'This brew' : 'Latest'
 
   /*
    * One tap handler for the whole plot, choosing the nearest dot, rather than
@@ -245,11 +293,11 @@ function Plot({
   const latestLabel =
     latest.brew.id === best.brew.id
       ? null
-      : labelAt(x(latest.grind) + latest.nudge, y(latest.rating), width, 'Latest')
+      : labelAt(x(latest.grind) + latest.nudge, y(latest.rating), width, secondWord)
   if (
     latestLabel &&
     Math.abs(latestLabel.y - bestLabel.y) < 13 &&
-    Math.abs(latestLabel.x - bestLabel.x) < 48
+    Math.abs(latestLabel.x - bestLabel.x) < secondWord.length * 6.5 + 9
   ) {
     latestLabel.y = bestLabel.y + 14
   }
@@ -326,7 +374,9 @@ function Plot({
           {placed.map((p) => {
             const cx = x(p.grind) + p.nudge
             const cy = y(p.rating)
-            const isSelected = p.brew.id === selected
+            // This brew's ring is drawn in ink, the same as a tapped dot:
+            // both say "the one you are looking at".
+            const isSelected = p.brew.id === selected || p.brew.id === highlight
             const colour = `var(--rating-${ratingBand(p.rating)})`
             return (
               <g key={p.brew.id} data-brew={p.brew.id}>
@@ -380,10 +430,11 @@ function Plot({
 
 /**
  * Where a word beside a dot goes: to its right, or to its left when the right
- * would run off the plot. 40px is the width of "Latest" at 11px, near enough.
+ * would run off the plot. About 6.5px a character at 11px, which puts
+ * "Latest" at the 40 it always measured and leaves room for "This brew".
  */
 function labelAt(x: number, y: number, width: number, text: string) {
-  const right = x + 13 + 40 <= width - PAD.right + 8
+  const right = x + 13 + text.length * 6.5 <= width - PAD.right + 8
   return {
     x: right ? x + 13 : x - 13,
     y,
@@ -449,3 +500,86 @@ function Caption({ set, selected }: { set: MethodSet; selected: string | null })
     </Link>
   )
 }
+
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Where a dial-in chart will be, before there is one.
+ *
+ * Left out entirely, the chart was a feature nobody could find until the day
+ * it appeared: a coffee with one brew looked exactly like a coffee the app
+ * had nothing more to say about. So a coffee short of a chart shows the card
+ * the chart will fill, out of focus, with a line over it saying what it is
+ * waiting for.
+ *
+ * The dots behind the blur are made up and fixed — a rough arch peaking a
+ * little right of centre, which is the shape a real one tends towards — and
+ * never drawn from the user's own brews. One real dot, blurred, would look
+ * like a rendering fault; an invented one blurred reads as "something goes
+ * here". Hidden from assistive tech for the same reason: the only thing in
+ * it worth reading is the sentence, and that is real text on top.
+ *
+ * A viewBox rather than the measured plot above, because none of it is meant
+ * to be read at its real size; it only has to be the right shape at any
+ * width. No motion: nothing here is changing, so nothing moves.
+ */
+export function DialInPlaceholder({
+  shortfall,
+  how,
+}: {
+  /** From `dialInShortfall`: how many more rated brews with a grind number. */
+  shortfall: number
+  /**
+   * The end of "tastes best …" when the chart is one method's, such as "as a
+   * pour-over" — so rating an espresso is not mistaken for progress on it.
+   */
+  how?: string
+}) {
+  // Worded, not a numeral: "Rate 1 more brew" reads as a form field.
+  const more = shortfall <= 1 ? 'one more brew' : `${NUMBER_WORDS[shortfall] ?? shortfall} brews`
+  return (
+    <div className="relative overflow-hidden rounded-lg bg-surface shadow-sm">
+      <svg
+        viewBox="0 0 320 150"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="block h-[196px] w-full opacity-60 blur-[5px]"
+      >
+        {[20, 50, 80, 110].map((y) => (
+          <line key={y} x1={16} x2={308} y1={y} y2={y} stroke="var(--hairline)" strokeWidth={1} />
+        ))}
+        {PLACEHOLDER_DOTS.map(([gx, r], i) => (
+          <circle
+            key={i}
+            cx={gx}
+            cy={130 - r * 11}
+            r={6}
+            fill={`var(--rating-${ratingBand(r)})`}
+          />
+        ))}
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center px-8">
+        <p className="max-w-[260px] text-center text-small leading-relaxed text-muted">
+          <span className="font-semibold text-ink">Rate {more}</span>{' '}
+          with a number for the grind, and this shows where this coffee tastes best{how ? ` ${how}` : ''}.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+const NUMBER_WORDS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four' }
+
+/** [x in the 320-wide box, rating] — an invented arch, never real brews. */
+const PLACEHOLDER_DOTS: [number, number][] = [
+  [40, 3],
+  [74, 5],
+  [102, 4],
+  [130, 7],
+  [158, 6],
+  [184, 9],
+  [208, 8],
+  [236, 7],
+  [264, 5],
+  [290, 3],
+]

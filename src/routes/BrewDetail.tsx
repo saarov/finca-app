@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { RatingSlider } from '../components/RatingSlider'
 import { Button, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '../components/ui'
 import { IconShare } from '../components/Icons'
 import { coverHues } from '../components/CoverArt'
-import { deleteBrew, getBrew } from '../lib/db'
+import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
+import { deleteBrew, getBrew, listBrewsForCoffee } from '../lib/db'
+import { useGrindFormat } from '../lib/grindFormat'
+import type { BrewWithBag } from '../lib/types'
 import { signedPhotoUrl } from '../lib/storage'
 import { adviceLabel } from '../lib/grindAdvice'
 import { NOTE_CHIP_CLASS, noteChipColours } from '../lib/tastingNotes'
@@ -274,6 +277,8 @@ export function BrewDetail() {
         />
       </section>
 
+      {brew.bag?.coffee && <BrewDialIn brew={brew} coffeeId={brew.bag.coffee.id} />}
+
       {brew.stages.length > 0 && (
         <section className="mt-8">
           <SectionHeading>Stages</SectionHeading>
@@ -355,4 +360,56 @@ export function BrewDetail() {
       </section>
     </Screen>
   )
+}
+
+/**
+ * The coffee's dial-in chart, on the page of one brew of it.
+ *
+ * The chart was only ever on the coffee's own page, which is the page you
+ * visit to plan the next cup. A past brew is where you look back at one, and
+ * the question there is "was this a good grind for this coffee, or a lucky
+ * one?" — which is only answerable next to its neighbours. So the same chart,
+ * pinned to this brew's method (a grind number means nothing across methods)
+ * and with this brew ringed and named.
+ *
+ * Right under the recipe card, so it sits beside the Grind row it is about.
+ * It reads through `listBrewsForCoffee`, the same cached read the coffee's
+ * page uses, so it opens offline whenever that page would have, and a coffee
+ * opened once seeds this one too. A read that fails outright draws nothing:
+ * this section is a companion to the record above it, and an error note here
+ * would shout louder than the brew.
+ *
+ * Nothing at all for a brew with no coffee — there is no "this coffee" to
+ * chart — or when grinds are words (see CoffeeDetail's section for why).
+ */
+function BrewDialIn({ brew, coffeeId }: { brew: BrewWithBag; coffeeId: string }) {
+  const { format } = useGrindFormat()
+  const { data: brews } = useAsync(() => listBrewsForCoffee(coffeeId), [coffeeId])
+  const same = useMemo(
+    () => (brews ?? []).filter((b) => b.method === brew.method),
+    [brews, brew.method],
+  )
+
+  // Until the read lands there is nothing to say either way; a placeholder
+  // flashing up and then turning into a chart would look like a change of mind.
+  if (format === 'words' || !brews) return null
+  const shortfall = dialInShortfall(same)
+  return (
+    <section className="mt-8">
+      <SectionHeading>Dial-in</SectionHeading>
+      {shortfall === 0 ? (
+        <DialInChart brews={same} method={brew.method} highlight={brew.id} />
+      ) : (
+        <DialInPlaceholder shortfall={shortfall} how={AS_METHOD[brew.method]} />
+      )}
+    </section>
+  )
+}
+
+/** The end of "where this coffee tastes best …", per method. */
+const AS_METHOD: Record<string, string> = {
+  espresso: 'as espresso',
+  pourover: 'as a pour-over',
+  aeropress: 'in an AeroPress',
+  frenchpress: 'in a French press',
 }
