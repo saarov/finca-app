@@ -121,15 +121,22 @@ export function Auth() {
           </p>
         </header>
 
-        {/* The gap above the form grows with the screen but stops at a cap,
-            and whatever is left over goes below it, to the footer's auto
-            margin. The form used to take `mt-auto` itself, which anchored it
-            by its bottom edge: Create account is shorter than Sign in (no
-            "or", no link button, one hint more), so switching tabs moved the
-            fields under the finger that had just tapped the tab. Anchored by
-            its top, the tabs and the fields stay put and only what is below
-            them changes. */}
-        <div aria-hidden="true" className="min-h-8 grow max-h-[16vh]" />
+        {/* The gap above the form is a size of the screen, and nothing else;
+            whatever room is left over goes below the form, to the footer's
+            auto margin.
+
+            It has been two other things, and both moved the fields under the
+            finger that had just tapped a tab, because Create account is
+            shorter than Sign in (no "or", no link button). First the form
+            took `mt-auto`, which anchored it by its bottom edge. Then this
+            gap grew to fill the free space up to a cap — which held on a tall
+            screen, where the cap was always reached, and failed in Safari
+            with its toolbars showing, where it never was: a shorter form left
+            more free space, the gap took it, and the form dropped 74px. A
+            height that reads only the viewport cannot do that. `vh` rather
+            than `dvh` on purpose, so it does not change as the toolbars come
+            and go either. */}
+        <div aria-hidden="true" className="h-[clamp(2rem,12vh,8rem)] shrink-0" />
 
         <main className="pb-5">
           {sent ? (
