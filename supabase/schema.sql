@@ -157,6 +157,28 @@ create table if not exists public.recipes (
 create index if not exists recipes_user_idx on public.recipes (user_id, created_at);
 
 -- ---------------------------------------------------------------------------
+-- label_scans — one row per photo sent to the label reader
+--
+-- Reading a label costs real money (the scan-bag Edge Function sends the
+-- photo to Claude on the owner's API key), so every scan is counted against a
+-- daily cap per person. The point is a ceiling, not accounting: a leaked
+-- session, or a loop in the client, can spend at most the cap in a day.
+--
+-- Nobody reads or writes this table directly. RLS is on with no policies, so
+-- the only way in is `claim_label_scan()` below, which can only ever count
+-- and add rows for auth.uid() — so the cap cannot be reset by deleting rows,
+-- or dodged by writing someone else's.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.label_scans (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  scanned_at timestamptz not null default now()
+);
+
+create index if not exists label_scans_user_idx on public.label_scans (user_id, scanned_at desc);
+
+-- ---------------------------------------------------------------------------
 -- Migrations
 --
 -- `create table if not exists` leaves an already-created table alone, so
@@ -355,6 +377,7 @@ alter table public.coffees  enable row level security;
 alter table public.bags     enable row level security;
 alter table public.brews    enable row level security;
 alter table public.recipes  enable row level security;
+alter table public.label_scans enable row level security;
 
 drop policy if exists "profiles are private" on public.profiles;
 create policy "profiles are private" on public.profiles
@@ -453,3 +476,44 @@ $$;
 
 revoke all on function public.delete_account() from public;
 grant execute on function public.delete_account() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- The label reader's daily allowance
+--
+-- Called by the scan-bag Edge Function with the caller's own JWT, before the
+-- photo goes anywhere. Returns true and records the scan if the caller is
+-- under the cap for the last 24 hours, false otherwise. A rolling day rather
+-- than a calendar one, so there is no time zone to get wrong.
+--
+-- security definer for the same reason as delete_account(): the table has no
+-- policies, and the function takes no arguments, so auth.uid() is the only
+-- person it can ever count or charge.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.claim_label_scan()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid  uuid;
+  used integer;
+begin
+  uid := auth.uid();
+  if uid is null then
+    raise exception 'not authenticated';
+  end if;
+  select count(*) into used
+    from public.label_scans
+   where user_id = uid and scanned_at > now() - interval '24 hours';
+  if used >= 20 then
+    return false;
+  end if;
+  insert into public.label_scans (user_id) values (uid);
+  return true;
+end;
+$$;
+
+revoke all on function public.claim_label_scan() from public, anon;
+grant execute on function public.claim_label_scan() to authenticated;

@@ -389,6 +389,8 @@ export function BrewFinish({
                 draft={newCoffee}
                 compact
                 onChange={(patch) => setNewCoffee((prev) => (prev ? { ...prev, ...patch } : prev))}
+                roastDate={newRoastDate}
+                onRoastDate={(date) => setNewRoastDate(clampRoastDate(date))}
               />
               <Field label="Roast date">
                 <TextInput

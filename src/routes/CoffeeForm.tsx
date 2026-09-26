@@ -78,6 +78,8 @@ export function CoffeeForm() {
             draft={draft}
             existingPhotoUrl={existingUrl}
             onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            roastDate={editing ? undefined : roastDate}
+            onRoastDate={editing ? undefined : (date) => setRoastDate(clampRoastDate(date))}
           />
 
           {!editing && (
