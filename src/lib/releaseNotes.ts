@@ -34,6 +34,15 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.10',
+    date: '2026-09-26',
+    notes: [
+      'A brew’s page shows where it sits on its coffee’s dial-in chart. Until a coffee has enough rated brews, its chart waits blurred and says how many more it needs.',
+      'The recipe card on the Brew tab no longer jumps as it loads, and the grind note under it is a single line.',
+      'Bags with a photo show their photo straight away, instead of flashing a drawn cover first.',
+    ],
+  },
+  {
     version: 'v1.9',
     date: '2026-09-26',
     notes: [
