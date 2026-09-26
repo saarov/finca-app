@@ -34,6 +34,15 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.12.1',
+    date: '2026-09-26',
+    notes: [
+      '“Suggest a recipe” has its own place at the top of the Brew tab, and a suggestion now shows the grind on its own line, with where it came from — in your grinder’s own notation, like 1.6.1 on a Chestnut.',
+      'A photo that is not a coffee bag, a label too far away to read, or words that are not about coffee now get a note saying what to change, instead of a made-up recipe.',
+      'A suggestion only links to a coffee in your Beans when it is clearly that coffee, and “Not this coffee” undoes it.',
+    ],
+  },
+  {
     version: 'v1.12',
     date: '2026-09-26',
     notes: [

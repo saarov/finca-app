@@ -53,6 +53,17 @@ const TOOL = {
   input_schema: {
     type: 'object',
     properties: {
+      // Asked before the verdict, and acted on by this function rather than
+      // left to it: a screenshot with a coffee's name on it was taken for a
+      // bag, because the verdict weighed "is there a coffee to go on" and a
+      // name on a screen is one. What the photo physically shows is a
+      // narrower question, and easier to answer straight.
+      photo_shows: {
+        type: 'string',
+        enum: ['coffee_bag', 'other', 'no_photo'],
+        description:
+          '"coffee_bag" only for a photograph of a physical bag, box or tin of coffee beans. "other" for anything else — a screenshot, a screen, a cup of coffee, a menu, a receipt, a person, a place — even if a coffee is named in it. "no_photo" when there is no image.',
+      },
       verdict: {
         type: 'string',
         enum: ['ok', 'unrelated', 'not_coffee', 'unreadable', 'too_little'],
@@ -76,7 +87,7 @@ const TOOL = {
       grind: {
         type: ['string', 'null'],
         description:
-          'The setting alone, as it goes in the grind field: e.g. "24" or "1.5.0" in their grinder\'s numbers, or "Medium-fine" in words. At most 14 characters, never a sentence; the reasoning goes in grind_note.',
+          'The setting alone, as it goes in the grind field, in their grinder\'s own notation (see "Write the grind in their grinder\'s own notation" above — a rotation-dial grinder is never a single number like "18"): e.g. "24" on a click grinder, "1.5.0" on a rotation-dial one, or "Medium-fine" in words. At most 14 characters, never a sentence; the reasoning goes in grind_note.',
       },
       grind_note: {
         type: 'string',
@@ -117,6 +128,7 @@ const TOOL = {
       },
     },
     required: [
+      'photo_shows',
       'verdict',
       'name',
       'summary',
@@ -174,6 +186,22 @@ const GRIND_GRINDER_NO_HISTORY =
 const GRIND_NOTHING =
   'They have not named a grinder and have no grind history for this method, so give the grind in words (e.g. "Medium-fine") and describe the texture in grind_note.'
 const GRIND_WORDS = 'Write the grind in plain words, e.g. "Medium-fine".'
+
+/**
+ * Grinders set by rotation, dial number and the step between them, written
+ * "1.6.1". Asked in general terms to use a grinder's own notation, the model
+ * still answered a Chestnut C5 in clicks — reliably with a photo in the
+ * request, where its attention is on the label — so the notation is worked
+ * out here and stated, and an answer that ignores it is not passed on.
+ */
+const DIAL_GRINDERS = /chestnut|1\s*zpresso|\bzp6\b|\bj-?max\b|\bk-?(ultra|max|plus|pro)\b|\bx-?(pro|ultra)\b|\bq2\b|\bjx\b|kingrinder/i
+const DIAL_SETTING = /^\d+\.\d+(\.\d+)?$/
+
+function dialNotation(grinder: string | null, examples: string[]): boolean {
+  const seen = examples.filter((g) => /\d/.test(g))
+  if (seen.length > 0) return seen.some((g) => /^\d+\.\d+\.\d+$/.test(g.trim()))
+  return Boolean(grinder && DIAL_GRINDERS.test(grinder))
+}
 
 const MAX_TEXT = 600
 /** The history and shelf are trimmed on the phone; this is only a backstop. */
@@ -256,10 +284,38 @@ Deno.serve(async (req) => {
   }
   content.push({ type: 'text', text: prompt })
 
-  const answer = await callTool(apiKey, TOOL, content, 1500)
+  const dial = !words && dialNotation(grinder, grindExamples)
+  // The notation said where it cannot be missed: in the grind field's own
+  // description, which is read at the moment the field is written.
+  const tool = dial
+    ? {
+        ...TOOL,
+        input_schema: {
+          ...TOOL.input_schema,
+          properties: {
+            ...TOOL.input_schema.properties,
+            grind: {
+              type: ['string', 'null'],
+              description: `Their grinder (${grinder ?? 'theirs'}) is set as rotations, dial number and step, written like "1.6.1" — never a single number of clicks. Give the setting in exactly that form, and nothing else; the reasoning goes in grind_note.`,
+            },
+          },
+        },
+      }
+    : TOOL
+  const answer = await callTool(apiKey, tool, content, 1500)
   if ('failed' in answer) return answer.failed
 
-  const { verdict, ...suggestion } = answer.input
+  const { verdict, photo_shows, ...suggestion } = answer.input
+  // A photo that is not of a bag, with no words to go on instead, is refused
+  // here whatever the verdict said.
+  if (image && photo_shows !== 'coffee_bag' && !text) {
+    return reply(422, { error: 'unusable', reason: 'not_coffee' })
+  }
+  // A single number for a dial grinder is a setting that does not exist on
+  // it; better no setting and the note's guidance than a wrong one in the box.
+  if (dial && typeof suggestion.grind === 'string' && !DIAL_SETTING.test(suggestion.grind.trim())) {
+    suggestion.grind = null
+  }
   if (verdict !== 'ok') {
     // Which way it fell short, so the phone can say what to change. The
     // allowance is already spent; a refusal costs the same as an answer.
