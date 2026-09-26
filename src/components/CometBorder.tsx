@@ -59,15 +59,22 @@ export function CometBorder({
 
   // Length as a share of the edge, and how strongly it is drawn. Longest and
   // faintest first, so the head is painted last and on top.
+  // Tuned against the conic version it replaced, which glowed the way this
+  // should: a long tail that is clearly there, fading smoothly. Many thin
+  // steps rather than a few thick ones — with five layers the tail showed
+  // where each one ended. Each adds a little, so the strength builds evenly
+  // towards the head, which is drawn last and on top in the lighter tint.
+  const STEPS = 14
   const layers = [
-    { share: 0.34, opacity: 0.12 },
-    { share: 0.2, opacity: 0.2 },
-    { share: 0.11, opacity: 0.35 },
-    { share: 0.05, opacity: 0.6 },
-    { share: 0.015, opacity: 1, head: true },
+    ...Array.from({ length: STEPS }, (_, i) => ({
+      share: 0.03 + 0.45 * ((STEPS - i) / STEPS) ** 1.4,
+      opacity: 0.16,
+      head: false,
+    })),
+    { share: 0.02, opacity: 1, head: true },
   ]
 
-  const comet = (key: string) =>
+  const comet = (key: string, extra = 0) =>
     layers.map((layer) => {
       const length = layer.share * perimeter
       return (
@@ -83,7 +90,7 @@ export function CometBorder({
             layer.head ? 'color-mix(in oklab, var(--accent) 45%, white)' : 'var(--accent)'
           }
           strokeOpacity={layer.opacity}
-          strokeWidth={width}
+          strokeWidth={width + extra}
           strokeLinecap="round"
           strokeDasharray={`${length} ${perimeter - length}`}
           className="comet-lap"
@@ -109,9 +116,29 @@ export function CometBorder({
       <svg
         aria-hidden="true"
         className="comet-in pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-        style={{ filter: `blur(${thick ? 6 : 4}px)`, opacity: 0.7 }}
+        style={{ filter: `blur(${thick ? 9 : 7}px)`, opacity: 0.9 }}
       >
-        {size && comet('glow')}
+        {/* Drawn wider than the crisp comet, so the blur has something to
+            spread: a blurred 2px line is barely a glow at all. */}
+        {size && (
+          <>
+            {/* The whole edge glowing faintly, as the old ring's halo did,
+                so the card sits in a warm light and not only where the
+                comet is. */}
+            <rect
+              x={0}
+              y={0}
+              width="100%"
+              height="100%"
+              rx={r}
+              fill="none"
+              stroke="var(--accent)"
+              strokeOpacity={0.22}
+              strokeWidth={6}
+            />
+            {comet('glow', 5)}
+          </>
+        )}
       </svg>
       <svg
         ref={ref}
