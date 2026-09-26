@@ -31,6 +31,11 @@ export function setCacheOwner(userId: string | null): void {
   owner = userId
 }
 
+/** For the in-memory bridges that must be scoped the same way (Brew tab). */
+export function cacheOwner(): string | null {
+  return owner
+}
+
 function scoped(key: string): string | null {
   return owner ? `${owner}:${key}` : null
 }

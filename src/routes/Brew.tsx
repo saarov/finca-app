@@ -23,6 +23,7 @@ import { StageTicker } from '../components/StageTicker'
 import { PourGraph } from '../components/PourGraph'
 import { useBrewSession } from '../lib/brewSession'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
+import { cacheOwner } from '../lib/readCache'
 import { adviceLabel } from '../lib/grindAdvice'
 import { DialInReference } from '../components/DialInSheet'
 import { useAsync } from '../lib/useAsync'
@@ -45,16 +46,38 @@ import { cueStage, cueTarget, primeAudio } from '../lib/cue'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
 
+/**
+ * The last grind note read for each method, for the life of the page.
+ *
+ * `lastGrindForMethod` is deliberately not behind `cached()` (see db.ts: a
+ * failed read and "no suggestion" look the same, so one must not be kept as
+ * the other), which means every visit to the tab used to start with no note
+ * and grow one when the query came back. Memory, not storage: it only
+ * bridges a tab switch, the fresh answer still replaces it every time, and a
+ * reload starts clean. Keyed by the signed-in user as well as the method, the
+ * same way the read cache is, so signing in as someone else never shows the
+ * last person's coffee even for a beat.
+ */
+const lastGrindSeen = new Map<string, LastGrind | null>()
+
 export function Brew() {
   const { setup, timer, patchSetup, selectMethod } = useBrewSession()
   const [finishing, setFinishing] = useState(false)
   const { startDelayS } = useStartDelay()
   const { planView, setPlanView } = usePlanView()
   const leadIn = useLeadIn(startDelayS, timer.start)
-  const { data: lastGrind } = useAsync(
-    () => lastGrindForMethod(setup.method),
+  const { data: fetchedGrind } = useAsync(
+    () =>
+      lastGrindForMethod(setup.method).then((grind) => {
+        lastGrindSeen.set(`${cacheOwner()}:${setup.method}`, grind)
+        return grind
+      }),
     [setup.method],
   )
+  // The answer from the last visit until this visit's arrives, so coming
+  // back to the tab paints the card whole instead of growing a note a
+  // quarter of a second later. See `lastGrindSeen`.
+  const lastGrind = fetchedGrind ?? lastGrindSeen.get(`${cacheOwner()}:${setup.method}`) ?? null
   const egg = usePourEgg()
   const recipeRef = useRef<HTMLDivElement>(null)
 
@@ -103,12 +126,19 @@ export function Brew() {
             the clock runs. On a height, so the timer rises into the space
             instead of the page snapping shut underneath it.
 
+            Not animated on mount, though. The card is open on every visit to
+            the tab, and unfolding it from nothing each time — with the
+            recipes and the note then landing mid-unfold and jumping it to
+            twice the height — was the card "appearing in a non smooth way".
+            It moves when Start and Reset move it, and otherwise it is simply
+            there.
+
             The grind note is an instruction for the grinder, so it has to be
             read before the brew starts — a placeholder inside the grind field
             disappears the moment anything is typed there. It is the foot of
             the card rather than a card of its own because it is about the
             recipe directly above it. */}
-        <Collapse open={!timer.started}>
+        <Collapse open={!timer.started} animateOnMount={false}>
           <SetupCard
             note={lastGrind?.advice ? <GrindNote lastGrind={lastGrind} /> : undefined}
             onAdjust={() =>
@@ -352,49 +382,42 @@ function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
 
   return (
     <div
-      className={`flex items-start gap-3 px-4 py-3 ${perfect ? 'bg-good-soft' : 'bg-accent-soft'}`}
+      className={`flex items-center gap-2.5 px-4 py-2.5 ${perfect ? 'bg-good-soft' : 'bg-accent-soft'}`}
     >
       <span
         aria-hidden="true"
-        className="mt-[3px] h-2 w-2 shrink-0 rounded-full"
+        className="h-1.5 w-1.5 shrink-0 rounded-full"
         style={{ backgroundColor: `var(--${tone})` }}
       />
-      <div className="min-w-0 flex-1">
-        {/*
-          Where it came from, on one line: the label says which brew, the
-          coffee says which beans. Same label-left, value-right spine as
-          `Row`, because that is how every other pair in the app is set — and
-          it keeps the card at two lines rather than three, so the
-          instruction is the last thing read instead of the middle thing.
+      {/*
+        One line, instruction first. This was two — "From your last brew" and
+        the coffee on a line of their own, the instruction under them at body
+        size — and at the foot of a card whose whole job is to be short, the
+        note ended up nearly as tall as the recipe it annotates. What has to be
+        read before Start is the instruction and the setting, so those lead in
+        ink; where they came from is the muted tail on the same line, and the
+        part that gives way (truncating) when a coffee's name is long.
 
-          The label is left at its own muted colour rather than tinted to
-          match the card: the coloured dot beside it and the tint behind it
-          already say which kind of note this is. Sentence case rather than
-          the uppercase label, which is kept for section headings — as an
-          eyebrow over one line it made the card shout before it spoke.
-        */}
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="shrink-0 text-caption text-muted">From your last brew</span>
-          {lastGrind.coffee && (
-            <span className="min-w-0 truncate text-caption text-muted">
-              {lastGrind.coffee}
-            </span>
-          )}
-        </div>
-        <p className="mt-1.5 text-body leading-snug text-ink">
-          {perfect ? (
-            <>
-              The grind was spot on at{' '}
-              <span className="tnum font-medium">{lastGrind.setting}</span> — keep it there.
-            </>
-          ) : (
-            <>
-              <span className="font-medium">{adviceLabel(lastGrind.advice)}</span> than{' '}
-              <span className="tnum font-medium">{lastGrind.setting}</span>.
-            </>
-          )}
-        </p>
-      </div>
+        The coffee still has to be there: this query is scoped to the method,
+        not the beans, so the setting may have been dialled on a different
+        bag, and naming it is what lets the number be judged rather than
+        merely obeyed.
+      */}
+      <p className="min-w-0 flex-1 truncate text-small leading-snug text-ink">
+        {perfect ? (
+          <>
+            Spot on at <span className="tnum font-medium">{lastGrind.setting}</span>
+          </>
+        ) : (
+          <>
+            <span className="font-medium">{adviceLabel(lastGrind.advice)}</span> than{' '}
+            <span className="tnum font-medium">{lastGrind.setting}</span>
+          </>
+        )}
+        <span className="text-muted">
+          {' · '}last brew{lastGrind.coffee ? `, ${lastGrind.coffee}` : ''}
+        </span>
+      </p>
     </div>
   )
 }

@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Sheet } from './Sheet'
-import { Button, ErrorNote, Field, TextInput } from './ui'
+import { Button, Collapse, ErrorNote, Field, TextInput } from './ui'
 import { IconCheck, IconChevron, IconEdit } from './Icons'
 import { useBrewSession } from '../lib/brewSession'
 import { createRecipe, deleteRecipe, listRecipes, updateRecipe } from '../lib/db'
@@ -12,6 +12,7 @@ import {
   type SetupFact,
 } from '../lib/recipes'
 import { useAsync } from '../lib/useAsync'
+import { cacheOwner } from '../lib/readCache'
 import { methodLabel } from '../lib/methods'
 import { toast } from '../lib/toast'
 import type { Recipe } from '../lib/types'
@@ -44,13 +45,26 @@ import type { Recipe } from '../lib/types'
  */
 export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () => void }) {
   const { setup, applyRecipe, patchSetup } = useBrewSession()
-  const { data: recipes, error, reload, setData } = useAsync(listRecipes)
+  const { data: fetched, error, reload, setData } = useAsync(listRecipes)
+  if (fetched) recipesSeen = { owner: cacheOwner(), list: fetched }
+  // Last visit's list until this one's arrives — the same bridge as the
+  // grind note's in Brew.tsx. Without it the head of the card read "This
+  // brew" for a beat and then became the recipe picker.
+  const recipes =
+    fetched ?? (recipesSeen && recipesSeen.owner === cacheOwner() ? recipesSeen.list : null)
   const [sheet, setSheet] = useState<SheetMode | null>(null)
+  // The note keeps its last content while it closes, so it folds away
+  // rather than vanishing and then folding an empty box.
+  const lastNote = useRef(note)
+  if (note) lastNote.current = note
 
   const mine = (recipes ?? []).filter((r) => r.method === setup.method)
   const loaded = mine.find((r) => r.id === setup.recipeId) ?? null
   const changed = loaded ? !matchesRecipe(setup, loaded) : false
-  const available = !error && recipes !== null
+  // Only a failed read drops the picker. While the list is still on its way
+  // the picker is drawn, just not live, so the head of the card does not
+  // change from one thing to another a moment after it appears.
+  const available = !error
 
   return (
     <>
@@ -61,6 +75,7 @@ export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () =
               <button
                 type="button"
                 onClick={() => setSheet('list')}
+                disabled={recipes === null}
                 aria-label={loaded ? `Recipe: ${loaded.name}. Change recipe` : 'Recipes'}
                 className="press -my-2.5 -ml-1 flex min-h-11 min-w-0 items-center gap-1 rounded-sm px-1 py-2.5 text-body font-medium"
               >
@@ -85,7 +100,12 @@ export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () =
           </div>
           <Facts facts={setupFacts(setup)} className="mt-1.5 text-lead" />
         </div>
-        {note}
+        {/* A note that is known when the card mounts is simply there; one
+            that arrives after (the first visit, or a method switch) opens on
+            a height rather than shoving the timer down in one frame. */}
+        <Collapse open={Boolean(note)} animateOnMount={false}>
+          {note ?? lastNote.current}
+        </Collapse>
       </section>
 
       <RecipeSheet
@@ -120,6 +140,15 @@ export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () =
     </>
   )
 }
+
+/**
+ * The recipe list from the last time the card was on screen, for the life of
+ * the page. `listRecipes` is behind `cached()`, but that cache is IndexedDB
+ * and answers a promise later, which is still a frame or several of the
+ * wrong header. The fresh read replaces it on every mount. Tagged with whose
+ * list it is, so a different account signing in never sees it.
+ */
+let recipesSeen: { owner: string | null; list: Recipe[] } | null = null
 
 /** `15 g · 1:16 · no temp · no grind`, with the unset ones in the faint ink. */
 export function Facts({ facts, className = '' }: { facts: SetupFact[]; className?: string }) {
