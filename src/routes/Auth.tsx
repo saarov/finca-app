@@ -109,13 +109,11 @@ export function Auth() {
       <InstallHint />
       <div className="safe-t safe-b mx-auto flex min-h-dvh max-w-[420px] flex-col px-6">
         <header className="pt-[max(2rem,11vh)]">
-          {/* The carafe pours once as the page arrives: the same gesture it
-              makes in the Brew header when tapped, offered here as a hello.
-              `motion-safe` leaves it standing for anyone who asked for less
-              movement. */}
-          <FincaMark className="h-11 text-accent motion-safe:mark-pour" />
-          <h1 className="mt-5 font-display text-hero leading-none tracking-tight">
+          {/* The name and the mark together, the way About in Settings sets
+              them: the carafe sized to the capitals and sat on the baseline. */}
+          <h1 className="flex items-baseline gap-3 font-display text-hero leading-none tracking-tight">
             Finca
+            <FincaMark className="h-[0.83em] shrink-0 translate-y-[0.04em]" />
           </h1>
           <p className="mt-3 max-w-[30ch] text-body leading-relaxed text-muted">
             A brewing log. What went in, how long it took, and whether it was
