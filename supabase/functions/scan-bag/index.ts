@@ -79,9 +79,13 @@ const TOOL = {
   },
 }
 
+// English whatever the label's language: the app is in English, and the
+// generated covers colour a coffee by matching its notes against an English
+// vocabulary of tasting notes, so "קרמל" would leave a bag grey where
+// "Caramel" gives it a colour.
 const PROMPT = `This is a photo of a bag of coffee beans. Read the label and record what it says with the record_label tool.
 
-Only record what is actually printed on the label. If a field is not on the label, use null rather than guessing. Keep the label's own spelling and capitalisation for names. Today is {today}; if a roast date has no year, assume the most recent one that is not in the future.`
+Only record what is actually printed on the label. If a field is not on the label, use null rather than guessing. Write every field in English: translate a label in another language, and transliterate names into their usual English spelling (a Hebrew label's טארזו is Tarrazú, קוסטה ריקה is Costa Rica). For English labels keep the label's own spelling, in normal capitalisation rather than all caps. Today is {today}; if a roast date has no year, assume the most recent one that is not in the future.`
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
