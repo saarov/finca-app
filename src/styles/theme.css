@@ -673,81 +673,38 @@
 
 /* The label reader.
 
-   The scan card's edge carries a comet of light (below), circling slowly
-   to invite a scan and quickly while one is being read. There is no
-   progress in it, because there is none to report: it is alive for as long
-   as the reading takes, then still.
+   The scan card's edge carries a comet of light (below), circling at one
+   steady speed to invite a scan, and drawn heavier — not faster — while one
+   is being read. There is no progress in it, because there is none to
+   report: it is alive for as long as the reading takes, then still.
 
    An earlier version swept a beam down the photo under viewfinder corners.
-   It read as a barcode scanner: mechanical, and a little dated.
-
-   `--glow-angle` is registered so it can be animated at all; a custom
-   property that is only a string jumps from one end to the other. */
-@property --glow-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes glow-turn {
-  to {
-    --glow-angle: 360deg;
-  }
-}
-
+   It read as a barcode scanner: mechanical, and a little dated. */
 @keyframes glow-in {
   from {
     opacity: 0;
   }
 }
 
-/* A comet of light circling the card's edge: a bright head, a tail that
-   fades behind it, and a faint track in the accent all the way round so the
-   edge is still an edge where the comet is not. One colour, the accent — an
-   earlier version turned a rainbow of note colours around the card, which
-   was pretty but read as decoration; a single moving light reads as a signal,
-   and that is its job, to say "start here".
-
-   On a wrapper around the card, not the card: the rings sit behind it at
-   z-index -1, which inside the card's own stacking context would paint over
-   its background instead of around it. Two rings — the crisp one, and the
-   same blurred into a glow that trails the head.
-
-   `border-comet` circles calmly, as an invitation; `comet-fast` is the same
-   comet while the label is being read. */
-@utility border-comet {
-  position: relative;
-  isolation: isolate;
-  --comet-lap: 4.5s;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    z-index: -1;
-    border-radius: inherit;
-    background: conic-gradient(
-      from var(--glow-angle),
-      color-mix(in oklab, var(--accent) 14%, transparent) 0deg 200deg,
-      color-mix(in oklab, var(--accent) 45%, transparent) 290deg,
-      var(--accent) 342deg,
-      color-mix(in oklab, var(--accent) 35%, white) 356deg,
-      color-mix(in oklab, var(--accent) 14%, transparent) 360deg
-    );
-    animation:
-      glow-turn var(--comet-lap) linear infinite,
-      glow-in var(--duration-slow) var(--ease-out) both;
+/* The comet circling the scan card's edge (components/CometBorder.tsx). It
+   travels by distance along the outline — a dash moving round a stroke — so
+   it is the same speed on the long sides as round the corners. Each layer
+   carries its own start and end, since each is a different length. */
+@keyframes comet-lap {
+  from {
+    stroke-dashoffset: var(--comet-from);
   }
-
-  &::after {
-    filter: blur(7px);
-    opacity: 0.6;
+  to {
+    stroke-dashoffset: var(--comet-to);
   }
 }
 
-@utility comet-fast {
-  --comet-lap: 1.5s;
+@utility comet-lap {
+  animation: comet-lap 4.5s linear infinite;
+}
+
+@utility comet-in {
+  animation: glow-in var(--duration-slow) var(--ease-out) both;
 }
 
 /* A light passing across the photo, corner to corner, now and then. */
