@@ -673,16 +673,13 @@
 
 /* The label reader.
 
-   While it reads, the photo's card wears a ring of colour that turns slowly
-   around it, with a soft halo of the same colours bleeding out behind. The
-   colours are the tasting-note hues the generated covers are drawn in, so
-   the glow is the app's own palette rather than a borrowed rainbow — and
-   there is no progress in it, because there is none to report: it is alive
-   for as long as the reading takes, then gone.
+   The scan card's edge carries a comet of light (below), circling slowly
+   to invite a scan and quickly while one is being read. There is no
+   progress in it, because there is none to report: it is alive for as long
+   as the reading takes, then still.
 
    An earlier version swept a beam down the photo under viewfinder corners.
-   It read as a barcode scanner: mechanical, and a little dated. The ring
-   says "something is thinking about this picture" without miming a device.
+   It read as a barcode scanner: mechanical, and a little dated.
 
    `--glow-angle` is registered so it can be animated at all; a custom
    property that is only a string jumps from one end to the other. */
@@ -704,74 +701,53 @@
   }
 }
 
-/* On a wrapper around the card, not the card: the rings sit behind it at
+/* A comet of light circling the card's edge: a bright head, a tail that
+   fades behind it, and a faint track in the accent all the way round so the
+   edge is still an edge where the comet is not. One colour, the accent — an
+   earlier version turned a rainbow of note colours around the card, which
+   was pretty but read as decoration; a single moving light reads as a signal,
+   and that is its job, to say "start here".
+
+   On a wrapper around the card, not the card: the rings sit behind it at
    z-index -1, which inside the card's own stacking context would paint over
-   its background instead of around it. */
-@utility reading-glow {
+   its background instead of around it. Two rings — the crisp one, and the
+   same blurred into a glow that trails the head.
+
+   `border-comet` circles calmly, as an invitation; `comet-fast` is the same
+   comet while the label is being read. */
+@utility border-comet {
   position: relative;
   isolation: isolate;
+  --comet-lap: 4.5s;
 
   &::before,
   &::after {
     content: '';
     position: absolute;
+    inset: -2px;
     z-index: -1;
     border-radius: inherit;
     background: conic-gradient(
       from var(--glow-angle),
-      var(--accent),
-      var(--note-rose),
-      var(--note-violet),
-      var(--water),
-      var(--note-gold),
-      var(--accent)
+      color-mix(in oklab, var(--accent) 14%, transparent) 0deg 200deg,
+      color-mix(in oklab, var(--accent) 45%, transparent) 290deg,
+      var(--accent) 342deg,
+      color-mix(in oklab, var(--accent) 35%, white) 356deg,
+      color-mix(in oklab, var(--accent) 14%, transparent) 360deg
     );
     animation:
-      glow-turn 3.2s linear infinite,
+      glow-turn var(--comet-lap) linear infinite,
       glow-in var(--duration-slow) var(--ease-out) both;
   }
 
-  /* The ring: two pixels of it showing around the card's edge. */
-  &::before {
-    inset: -2px;
-  }
-
-  /* The halo: the same ring, blurred and faint. Kept tight enough that it
-     fades out before the sticky header, which would otherwise cut it off
-     in a straight line above the card. */
   &::after {
-    inset: -2px;
-    filter: blur(9px);
-    opacity: 0.5;
+    filter: blur(7px);
+    opacity: 0.6;
   }
 }
 
-/* The invitation to scan, on a new coffee: the reading ring, thinner, with no
-   halo and turning at a third of the speed. Enough to say "this is the
-   special one" at rest; the full glow is kept for when it is actually
-   reading, so the two stay distinct. */
-@utility scan-invite {
-  position: relative;
-  isolation: isolate;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -1.5px;
-    z-index: -1;
-    border-radius: inherit;
-    opacity: 0.8;
-    background: conic-gradient(
-      from var(--glow-angle),
-      var(--accent),
-      var(--note-rose),
-      var(--note-violet),
-      var(--water),
-      var(--note-gold),
-      var(--accent)
-    );
-    animation: glow-turn 9s linear infinite;
-  }
+@utility comet-fast {
+  --comet-lap: 1.5s;
 }
 
 /* A light passing across the photo, corner to corner, now and then. */

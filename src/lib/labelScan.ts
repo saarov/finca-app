@@ -28,7 +28,10 @@ export interface LabelFields {
   roast_date: string | null
 }
 
-/** Why a scan did not produce fields, in words the form can show as they are. */
+/**
+ * Why a scan did not produce fields, in words the form can show as they are —
+ * kept to two short lines, which is all the scan card holds.
+ */
 export class LabelScanError extends Error {}
 
 export async function scanBagLabel(file: File): Promise<LabelFields> {
@@ -56,13 +59,13 @@ export async function scanBagLabel(file: File): Promise<LabelFields> {
 function messageFor(code: string | undefined): string {
   switch (code) {
     case 'unreadable':
-      return 'Could not make out a coffee label in that photo. A straight-on shot of the front works best.'
+      return 'No coffee label in that photo. A straight-on shot of the front works best.'
     case 'limit':
-      return 'That is the label reader’s limit for today. It resets within a day.'
+      return 'That is today’s limit for the label reader. It resets within a day.'
     case 'not_configured':
       return 'The label reader is not set up yet.'
     default:
-      return 'Could not read the label just now. Fill it in by hand, or try again in a moment.'
+      return 'Could not reach the reader. Try again, or fill it in by hand.'
   }
 }
 
