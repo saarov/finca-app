@@ -123,9 +123,15 @@ export function CoffeeFields({
   const online = useOnline()
   const reader = useLabelReader({ draft, compact, roastDate, onChange, onRoastDate })
   // Remounting a field is what restarts its glow, so each fill bumps a key.
+  // While it reads, the empty fields it might fill wear a drifting wash.
+  const reading = reader.state.kind === 'reading'
   const glow = (key: keyof CoffeeDraft) => ({
     key: `${key}-${reader.filled.get(key) ?? 0}`,
-    className: reader.filled.has(key) ? 'field-fill' : '',
+    className: reader.filled.has(key)
+      ? 'field-fill'
+      : reading && !String(draft[key]).trim() && (!compact || COMPACT_FIELDS.has(key))
+        ? 'field-await'
+        : '',
   })
   const selectClass =
     'w-full min-w-0 rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs'
@@ -139,7 +145,7 @@ export function CoffeeFields({
           onPick={(photoFile) => onChange({ photoFile, removePhoto: false })}
           onClear={() => onChange({ photoFile: null, removePhoto: true })}
           copy={online ? BAG_COPY : BAG_COPY_OFFLINE}
-          scanning={reader.state.kind === 'reading'}
+          scanning={reading}
         />
       </div>
 
@@ -417,20 +423,7 @@ function LabelReaderControl({
         className="press flex min-h-12 w-full items-center justify-center gap-2.5 rounded-lg bg-accent-soft px-4 text-small font-semibold text-accent"
       >
         <IconScan className="h-[18px] w-[18px]" strokeWidth={1.8} />
-        {reading ? (
-          <span>
-            Reading the label
-            <span aria-hidden="true">
-              {[0, 1, 2].map((i) => (
-                <span key={i} className="reading-dot" style={{ animationDelay: `${i * 160}ms` }}>
-                  .
-                </span>
-              ))}
-            </span>
-          </span>
-        ) : (
-          'Read the label'
-        )}
+        {reading ? <span className="reading-text">Reading the label</span> : 'Read the label'}
       </button>
       {state.kind === 'error' && <ErrorNote>{state.message}</ErrorNote>}
     </div>

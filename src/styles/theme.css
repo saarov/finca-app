@@ -673,85 +673,160 @@
 
 /* The label reader.
 
-   While it reads, a band of light travels down the bag's photo and back —
-   `alternate`, so it sweeps rather than jumping from the bottom to the top —
-   under a viewfinder's corners that close in once as it starts. The band is
-   the accent, thinned out, with a brighter line through its middle; `screen`
-   so it lightens the label under it instead of painting over it.
+   While it reads, the photo's card wears a ring of colour that turns slowly
+   around it, with a soft halo of the same colours bleeding out behind. The
+   colours are the tasting-note hues the generated covers are drawn in, so
+   the glow is the app's own palette rather than a borrowed rainbow — and
+   there is no progress in it, because there is none to report: it is alive
+   for as long as the reading takes, then gone.
 
-   When it answers, each field it fills takes its value with a glow: the text
-   fades up out of an accent wash and ring, which then settle back into the
-   field's own colours. Only a `from` frame, so the animation ends on whatever
-   the field already is, in either theme, with nothing to keep in step. */
-@keyframes scan-sweep {
+   An earlier version swept a beam down the photo under viewfinder corners.
+   It read as a barcode scanner: mechanical, and a little dated. The ring
+   says "something is thinking about this picture" without miming a device.
+
+   `--glow-angle` is registered so it can be animated at all; a custom
+   property that is only a string jumps from one end to the other. */
+@property --glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes glow-turn {
+  to {
+    --glow-angle: 360deg;
+  }
+}
+
+@keyframes glow-in {
   from {
-    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+
+/* On a wrapper around the card, not the card: the rings sit behind it at
+   z-index -1, which inside the card's own stacking context would paint over
+   its background instead of around it. */
+@utility reading-glow {
+  position: relative;
+  isolation: isolate;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--glow-angle),
+      var(--accent),
+      var(--note-rose),
+      var(--note-violet),
+      var(--water),
+      var(--note-gold),
+      var(--accent)
+    );
+    animation:
+      glow-turn 3.2s linear infinite,
+      glow-in var(--duration-slow) var(--ease-out) both;
+  }
+
+  /* The ring: two pixels of it showing around the card's edge. */
+  &::before {
+    inset: -2px;
+  }
+
+  /* The halo: the same ring, blurred and faint. Kept tight enough that it
+     fades out before the sticky header, which would otherwise cut it off
+     in a straight line above the card. */
+  &::after {
+    inset: -2px;
+    filter: blur(9px);
+    opacity: 0.5;
+  }
+}
+
+/* A light passing across the photo, corner to corner, now and then. */
+@keyframes reading-sheen {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  60%,
+  to {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@utility reading-sheen {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  mix-blend-mode: soft-light;
+  animation: reading-sheen 2.4s var(--ease-in-out) infinite;
+}
+
+/* "Reading the label", with a highlight running through the words. */
+@keyframes text-shimmer {
+  from {
+    background-position: 100% 0;
   }
   to {
-    transform: translateY(250%);
+    background-position: -100% 0;
   }
 }
 
-@keyframes scan-dim {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes scan-corner {
-  from {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-
-@utility scan-beam {
+@utility reading-text {
   background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in oklab, var(--accent) 30%, transparent) 42%,
-    rgb(255 255 255 / 0.85) 50%,
-    color-mix(in oklab, var(--accent) 30%, transparent) 58%,
-    transparent
+      90deg,
+      var(--accent) 0%,
+      var(--accent) 35%,
+      color-mix(in oklab, var(--accent) 35%, var(--surface)) 50%,
+      var(--accent) 65%,
+      var(--accent) 100%
+    )
+    0 0 / 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: text-shimmer 1.8s linear infinite;
+}
+
+/* A field the reader might fill, waiting: a faint wash of the accent drifts
+   across it, so the eye already knows where the answer will land. */
+@keyframes field-await {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@utility field-await {
+  background-image: linear-gradient(
+    90deg,
+    transparent 30%,
+    color-mix(in oklab, var(--accent-soft) 90%, transparent) 50%,
+    transparent 70%
   );
-  mix-blend-mode: screen;
-  animation: scan-sweep 1.3s var(--ease-in-out) infinite alternate;
+  background-size: 200% 100%;
+  animation: field-await 1.8s var(--ease-in-out) infinite;
 }
 
-@utility scan-dim {
-  animation: scan-dim var(--duration-base) var(--ease-out) both;
-}
-
-@utility scan-corner {
-  animation: scan-corner var(--duration-slow) var(--ease-out) both;
-}
-
+/* A field the reader filled: the value comes into focus. The text starts as
+   a soft blur of itself — `text-shadow` in its own colour with the glyphs
+   transparent, which blurs the words and not the box — and sharpens as the
+   field's accent ring fades. Only a `from` frame, so it ends on whatever the
+   field already is, in either theme, with nothing to keep in step. */
 @keyframes field-fill {
   from {
     color: transparent;
-    background-color: var(--accent-soft);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 40%, transparent);
+    text-shadow: 0 0 9px color-mix(in oklab, var(--ink) 70%, transparent);
+    letter-spacing: 0.04em;
+    border-color: color-mix(in oklab, var(--accent) 55%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 18%, transparent);
   }
 }
 
 @utility field-fill {
-  animation: field-fill calc(var(--duration-slow) * 2) var(--ease-out);
-}
-
-/* Three dots after "Reading the label", in turn. */
-@keyframes reading-dot {
-  0%,
-  80%,
-  100% {
-    opacity: 0.25;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-
-@utility reading-dot {
-  animation: reading-dot 1.2s var(--ease-in-out) infinite both;
+  animation: field-fill 700ms var(--ease-out);
 }
 
 /* The saved confirmation: the pill arrives, then the tick draws itself. */
