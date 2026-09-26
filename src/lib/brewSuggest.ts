@@ -77,6 +77,14 @@ export async function suggestBrew({
       context: {
         grinder: profile?.default_grinder ?? null,
         grind_format: profile?.grind_format ?? 'numbers',
+        // How this person's grinder is written, from any method: the notation
+        // belongs to the grinder, not to the brew. A Chestnut C5 is set as
+        // rotations, dial number and the step between ("1.6.1"), and a
+        // suggestion of "22 clicks" for one is a setting that does not exist.
+        // What they have actually typed is the surest guide to the form.
+        grind_examples: [
+          ...new Set(brews.map((brew) => brew.grind_setting?.trim()).filter(Boolean)),
+        ].slice(0, 6),
         brews: brews
           // The ones that say something: a grind to calibrate against, or a
           // rating to learn from. A brew logged with neither only takes up

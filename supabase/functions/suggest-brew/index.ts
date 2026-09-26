@@ -81,7 +81,7 @@ const TOOL = {
       grind_note: {
         type: 'string',
         description:
-          'One short sentence, at most 140 characters, saying where the grind comes from so they can trust or adjust it: the brew it moves from and by how much ("Two clicks finer than the 24 you used on the Guji, which you marked finer next time"), or, with no history, that it is a starting point for their grinder ("A usual V60 starting point on the Comandante C40"), or, with no grinder either, what it should feel like ("Like table salt: finer than sand, coarser than sugar"). No markdown.',
+          'One short sentence, at most 140 characters, saying where the grind comes from so they can trust or adjust it: the brew it moves from and by how much, in the grinder\'s own terms ("One step finer than the 1.6.1 you used on the Guji, which you marked finer next time"), or, with no history, that it is a starting point for their grinder ("A usual V60 starting point on the Chestnut C5"), or, with no grinder either, what it should feel like ("Like table salt: finer than sand, coarser than sugar"). No markdown.',
       },
       iced: { type: 'boolean', description: 'Pour-over only; false otherwise.' },
       ice_pct: { type: ['integer', 'null'], description: 'Pour-over only, when iced.' },
@@ -143,6 +143,7 @@ Method: {method}
 
 Their grinder: {grinder}
 They write grind settings as: {format}
+Settings they have written before, with any method: {grind_examples}
 
 Their recent brews with this method, newest first (rating out of 10; "next time" is what they noted about the grind afterwards):
 {brews}
@@ -161,6 +162,7 @@ Is there enough to go on?
 How to decide:
 - Use what you know about the coffee (origin, process, roast level, tasting notes) to choose dose, ratio, temperature and time. A description may instead ask for a style of cup ("something sweet for iced", "a bigger mug") — honour it.
 - If they have brewed this same coffee before, start from their best-rated brew of it and adjust using its rating and their grind note rather than starting over.
+- Write the grind in their grinder's own notation. Not every grinder counts clicks: many hand grinders (1Zpresso, Timemore Chestnut, Kingrinder and others) are set as rotations, then the number on the dial, then the step between numbers, written like "1.6.1". If their past settings show a notation, use exactly that form. If they have none, use the notation you know their grinder uses; if you do not know how their grinder is set, give the grind in words rather than inventing a number.
 - For the grind, work in their grinder's own scale: take the settings they have actually used with this method as the reference, and move from the closest one (same coffee first, then similar roast) by what the coffee needs. {grind_rule}
 - Keep it practical for a home brewer: round numbers, nothing exotic.
 - The summary talks to them directly ("you"), in the voice of someone who brews coffee, not a manual.`
@@ -208,11 +210,14 @@ Deno.serve(async (req) => {
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, MAX_TEXT) : ''
   if (!image && !text) return reply(400, { error: 'bad_request' })
 
-  const context = body.context ?? {}
+  const context = (body.context ?? {}) as NonNullable<typeof body.context> & { grind_examples?: unknown }
   if (JSON.stringify(context).length > MAX_CONTEXT_CHARS) return reply(400, { error: 'bad_request' })
   const grinder = typeof context.grinder === 'string' && context.grinder.trim() ? context.grinder.trim() : null
   const words = context.grind_format === 'words'
   const brews = Array.isArray(context.brews) ? context.brews : []
+  const grindExamples = Array.isArray(context.grind_examples)
+    ? context.grind_examples.filter((g): g is string => typeof g === 'string').slice(0, 6)
+    : []
   const shelf = Array.isArray(context.shelf) ? context.shelf : []
 
   const refused = await claimAllowance(req)
@@ -225,11 +230,13 @@ Deno.serve(async (req) => {
   ]
     .filter(Boolean)
     .join('\n\n')
-  const hasGrinds = brews.some((b) => b && typeof b === 'object' && 'grind' in b && b.grind)
+  const hasGrinds =
+    grindExamples.length > 0 || brews.some((b) => b && typeof b === 'object' && 'grind' in b && b.grind)
 
   const prompt = PROMPT.replace('{method}', METHODS[method])
     .replace('{grinder}', grinder ?? 'not given')
     .replace('{format}', words ? 'words' : 'numbers on their grinder')
+    .replace('{grind_examples}', grindExamples.length ? grindExamples.map((g) => `"${g}"`).join(', ') : 'none yet')
     .replace('{brews}', brews.length ? brews.map((b) => JSON.stringify(b)).join('\n') : 'none yet')
     .replace('{shelf}', shelf.length ? shelf.map((c) => JSON.stringify(c)).join('\n') : 'empty')
     .replace('{request}', request)
