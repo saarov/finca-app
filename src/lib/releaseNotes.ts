@@ -34,6 +34,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.12.2',
+    date: '2026-09-26',
+    notes: [
+      'A new sign-in page: tabs for signing in or creating an account, “Forgot?” right on the password field, a Show button to check what you typed, and a clear “Check your email” screen when a link is on its way.',
+    ],
+  },
+  {
     version: 'v1.12.1',
     date: '2026-09-26',
     notes: [
