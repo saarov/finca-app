@@ -746,6 +746,34 @@
   }
 }
 
+/* The invitation to scan, on a new coffee: the reading ring, thinner, with no
+   halo and turning at a third of the speed. Enough to say "this is the
+   special one" at rest; the full glow is kept for when it is actually
+   reading, so the two stay distinct. */
+@utility scan-invite {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -1.5px;
+    z-index: -1;
+    border-radius: inherit;
+    opacity: 0.8;
+    background: conic-gradient(
+      from var(--glow-angle),
+      var(--accent),
+      var(--note-rose),
+      var(--note-violet),
+      var(--water),
+      var(--note-gold),
+      var(--accent)
+    );
+    animation: glow-turn 9s linear infinite;
+  }
+}
+
 /* A light passing across the photo, corner to corner, now and then. */
 @keyframes reading-sheen {
   from {

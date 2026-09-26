@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
-import { ErrorNote, Field, TextInput } from './ui'
-import { IconCheck, IconScan } from './Icons'
-import { PhotoInput, type PhotoCopy } from './PhotoInput'
-import { PROCESSES, ROAST_LEVELS } from '../lib/tastingNotes'
-import { createCoffee, updateCoffee } from '../lib/db'
-import { deleteBagPhoto, uploadBagPhoto } from '../lib/storage'
-import type { Coffee } from '../lib/types'
-import { LabelScanError, scanBagLabel, type LabelFields } from '../lib/labelScan'
-import { useOnline } from '../lib/connection'
-import { todayISODate } from '../lib/format'
+import { useEffect, useRef, useState } from "react";
+import { Button, ErrorNote, Field, TextInput } from "./ui";
+import { IconCamera, IconCheck, IconLibrary, IconScan } from "./Icons";
+import { PhotoInput, type PhotoCopy } from "./PhotoInput";
+import { PROCESSES, ROAST_LEVELS } from "../lib/tastingNotes";
+import { createCoffee, updateCoffee } from "../lib/db";
+import { deleteBagPhoto, uploadBagPhoto } from "../lib/storage";
+import type { Coffee } from "../lib/types";
+import {
+  LabelScanError,
+  scanBagLabel,
+  type LabelFields,
+} from "../lib/labelScan";
+import { useOnline } from "../lib/connection";
+import { todayISODate } from "../lib/format";
 
 /**
  * The coffee form — what the beans are, entered once.
@@ -21,47 +25,47 @@ import { todayISODate } from '../lib/format'
  */
 
 export interface CoffeeDraft {
-  name: string
-  roaster: string
-  region: string
-  process: string
-  variety: string
-  roast_level: string
-  notes: string
-  photoFile: File | null
+  name: string;
+  roaster: string;
+  region: string;
+  process: string;
+  variety: string;
+  roast_level: string;
+  notes: string;
+  photoFile: File | null;
   /** Path of a photo already in storage, when editing. */
-  photoPath: string | null
-  removePhoto: boolean
+  photoPath: string | null;
+  removePhoto: boolean;
 }
 
 export function emptyCoffeeDraft(): CoffeeDraft {
   return {
-    name: '',
-    roaster: '',
-    region: '',
-    process: '',
-    variety: '',
-    roast_level: '',
-    notes: '',
+    name: "",
+    roaster: "",
+    region: "",
+    process: "",
+    variety: "",
+    roast_level: "",
+    notes: "",
     photoFile: null,
     photoPath: null,
     removePhoto: false,
-  }
+  };
 }
 
 export function draftFromCoffee(coffee: Coffee): CoffeeDraft {
   return {
     name: coffee.name,
-    roaster: coffee.roaster ?? '',
-    region: coffee.region ?? '',
-    process: coffee.process ?? '',
-    variety: coffee.variety ?? '',
-    roast_level: coffee.roast_level ?? '',
-    notes: coffee.notes ?? '',
+    roaster: coffee.roaster ?? "",
+    region: coffee.region ?? "",
+    process: coffee.process ?? "",
+    variety: coffee.variety ?? "",
+    roast_level: coffee.roast_level ?? "",
+    notes: coffee.notes ?? "",
     photoFile: null,
     photoPath: coffee.photo_path,
     removePhoto: false,
-  }
+  };
 }
 
 export function coffeeFields(draft: CoffeeDraft, photo_path: string | null) {
@@ -74,7 +78,7 @@ export function coffeeFields(draft: CoffeeDraft, photo_path: string | null) {
     roast_level: draft.roast_level.trim() || null,
     notes: draft.notes.trim() || null,
     photo_path,
-  }
+  };
 }
 
 /** Uploads the photo if one was picked, then writes the row. */
@@ -82,20 +86,22 @@ export async function persistCoffeeDraft(
   draft: CoffeeDraft,
   existing?: Coffee,
 ): Promise<Coffee> {
-  let photo_path = draft.photoPath
+  let photo_path = draft.photoPath;
 
-  if (draft.photoFile) photo_path = await uploadBagPhoto(draft.photoFile)
-  else if (draft.removePhoto) photo_path = null
+  if (draft.photoFile) photo_path = await uploadBagPhoto(draft.photoFile);
+  else if (draft.removePhoto) photo_path = null;
 
-  const fields = coffeeFields(draft, photo_path)
-  const saved = existing ? await updateCoffee(existing.id, fields) : await createCoffee(fields)
+  const fields = coffeeFields(draft, photo_path);
+  const saved = existing
+    ? await updateCoffee(existing.id, fields)
+    : await createCoffee(fields);
 
   // Only once the row points somewhere else is the old object safe to drop.
   if (existing?.photo_path && existing.photo_path !== photo_path) {
-    await deleteBagPhoto(existing.photo_path)
+    await deleteBagPhoto(existing.photo_path);
   }
 
-  return saved
+  return saved;
 }
 
 export function CoffeeFields({
@@ -106,50 +112,87 @@ export function CoffeeFields({
   roastDate,
   onRoastDate,
 }: {
-  draft: CoffeeDraft
-  onChange: (patch: Partial<CoffeeDraft>) => void
-  existingPhotoUrl?: string | null
+  draft: CoffeeDraft;
+  onChange: (patch: Partial<CoffeeDraft>) => void;
+  existingPhotoUrl?: string | null;
   /** Hides the less-used fields, for the inline version inside the brew sheet. */
-  compact?: boolean
+  compact?: boolean;
   /**
    * The first bag's roast date, which lives beside this form rather than in
    * it. Passed so the label reader can fill it in too; left out when editing,
    * where there is no new bag to date. The parent is told when the reader
    * filled it (`fromLabel`), so the date field can glow with the rest.
    */
-  roastDate?: string
-  onRoastDate?: (date: string, fromLabel?: boolean) => void
+  roastDate?: string;
+  onRoastDate?: (date: string, fromLabel?: boolean) => void;
 }) {
-  const online = useOnline()
-  const reader = useLabelReader({ draft, compact, roastDate, onChange, onRoastDate })
+  const online = useOnline();
+  const reader = useLabelReader({
+    draft,
+    compact,
+    roastDate,
+    onChange,
+    onRoastDate,
+  });
   // Remounting a field is what restarts its glow, so each fill bumps a key.
   // While it reads, the empty fields it might fill wear a drifting wash.
-  const reading = reader.state.kind === 'reading'
+  const reading = reader.state.kind === "reading";
   const glow = (key: keyof CoffeeDraft) => ({
     key: `${key}-${reader.filled.get(key) ?? 0}`,
     className: reader.filled.has(key)
-      ? 'field-fill'
-      : reading && !String(draft[key]).trim() && (!compact || COMPACT_FIELDS.has(key))
-        ? 'field-await'
-        : '',
-  })
+      ? "field-fill"
+      : reading &&
+          !String(draft[key]).trim() &&
+          (!compact || COMPACT_FIELDS.has(key))
+        ? "field-await"
+        : "",
+  });
   const selectClass =
-    'w-full min-w-0 rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs'
+    "w-full min-w-0 rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs";
+
+  // A coffee with no photo yet, and a connection to read one with: the scan
+  // is offered as the way in, rather than as a photo slot that happens to
+  // have a reader behind it. See `ScanInvite`.
+  const hasPhoto =
+    Boolean(draft.photoFile) || Boolean(existingPhotoUrl && !draft.removePhoto);
+  const inviting = online && !hasPhoto;
 
   return (
     <div className="space-y-4">
-      <div className={compact ? 'mx-auto max-w-[180px]' : 'mx-auto max-w-[260px]'}>
-        <PhotoInput
-          file={draft.photoFile}
-          existingUrl={draft.removePhoto ? null : existingPhotoUrl}
-          onPick={(photoFile) => onChange({ photoFile, removePhoto: false })}
-          onClear={() => onChange({ photoFile: null, removePhoto: true })}
-          copy={online ? BAG_COPY : BAG_COPY_OFFLINE}
-          scanning={reading}
-        />
-      </div>
+      {inviting ? (
+        <>
+          <ScanInvite
+            onPick={(photoFile) => {
+              reader.readOnArrival();
+              onChange({ photoFile, removePhoto: false });
+            }}
+          />
+          <div className="flex items-center gap-3 pt-1 text-caption text-faint">
+            <span className="h-px flex-1 bg-hairline" />
+            or fill it in yourself
+            <span className="h-px flex-1 bg-hairline" />
+          </div>
+        </>
+      ) : (
+        <div
+          className={
+            compact ? "mx-auto max-w-[180px]" : "mx-auto max-w-[260px]"
+          }
+        >
+          <PhotoInput
+            file={draft.photoFile}
+            existingUrl={draft.removePhoto ? null : existingPhotoUrl}
+            onPick={(photoFile) => onChange({ photoFile, removePhoto: false })}
+            onClear={() => onChange({ photoFile: null, removePhoto: true })}
+            copy={online ? BAG_COPY : BAG_COPY_OFFLINE}
+            scanning={reading}
+          />
+        </div>
+      )}
 
-      {draft.photoFile && <LabelReaderControl reader={reader} online={online} />}
+      {draft.photoFile && (
+        <LabelReaderControl reader={reader} online={online} />
+      )}
 
       <Field label="Coffee">
         <TextInput
@@ -157,8 +200,8 @@ export function CoffeeFields({
           value={draft.name}
           placeholder="Ethiopia Guji"
           onChange={(e) => onChange({ name: e.target.value })}
-          key={glow('name').key}
-          className={glow('name').className}
+          key={glow("name").key}
+          className={glow("name").className}
         />
       </Field>
 
@@ -167,16 +210,16 @@ export function CoffeeFields({
           <TextInput
             value={draft.roaster}
             onChange={(e) => onChange({ roaster: e.target.value })}
-            key={glow('roaster').key}
-          className={glow('roaster').className}
+            key={glow("roaster").key}
+            className={glow("roaster").className}
           />
         </Field>
         <Field label="Region">
           <TextInput
             value={draft.region}
             onChange={(e) => onChange({ region: e.target.value })}
-            key={glow('region').key}
-          className={glow('region').className}
+            key={glow("region").key}
+            className={glow("region").className}
           />
         </Field>
       </div>
@@ -186,8 +229,8 @@ export function CoffeeFields({
           <select
             value={draft.process}
             onChange={(e) => onChange({ process: e.target.value })}
-            key={glow('process').key}
-            className={`${selectClass} ${glow('process').className}`}
+            key={glow("process").key}
+            className={`${selectClass} ${glow("process").className}`}
           >
             <option value="">Not set</option>
             {PROCESSES.map((process) => (
@@ -203,8 +246,8 @@ export function CoffeeFields({
           <select
             value={draft.roast_level}
             onChange={(e) => onChange({ roast_level: e.target.value })}
-            key={glow('roast_level').key}
-            className={`${selectClass} ${glow('roast_level').className}`}
+            key={glow("roast_level").key}
+            className={`${selectClass} ${glow("roast_level").className}`}
           >
             <option value="">Not set</option>
             {ROAST_LEVELS.map((level) => (
@@ -222,8 +265,8 @@ export function CoffeeFields({
             <TextInput
               value={draft.variety}
               onChange={(e) => onChange({ variety: e.target.value })}
-              key={glow('variety').key}
-          className={glow('variety').className}
+              key={glow("variety").key}
+              className={glow("variety").className}
             />
           </Field>
 
@@ -232,15 +275,15 @@ export function CoffeeFields({
               rows={3}
               value={draft.notes}
               onChange={(e) => onChange({ notes: e.target.value })}
-              key={glow('notes').key}
-              className={`w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint ${glow('notes').className}`}
+              key={glow("notes").key}
+              className={`w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint ${glow("notes").className}`}
               placeholder="What the roaster says it tastes like, where it came from."
             />
           </Field>
         </>
       )}
     </div>
-  )
+  );
 }
 
 /*
@@ -250,31 +293,45 @@ export function CoffeeFields({
  * one. Offline it says nothing of the sort, since the reader cannot run.
  */
 const BAG_COPY: PhotoCopy = {
-  emptyTitle: 'Photograph the bag',
-  emptyHint: 'Finca can read the label and fill this in.',
-  addedHint: 'Saved with the coffee.',
-  existingHint: 'Kept with this coffee.',
-}
+  emptyTitle: "Photograph the bag",
+  emptyHint: "Finca can read the label and fill this in.",
+  addedHint: "Saved with the coffee.",
+  existingHint: "Kept with this coffee.",
+};
 
 const BAG_COPY_OFFLINE: PhotoCopy = {
   ...BAG_COPY,
-  emptyHint: 'Optional — the front of the bag.',
-}
+  emptyHint: "Optional — the front of the bag.",
+};
 
 /* -------------------------------------------------------------------------- */
 
 type ReaderState =
-  | { kind: 'idle' }
-  | { kind: 'reading' }
-  | { kind: 'done'; filled: number }
-  | { kind: 'error'; message: string }
+  | { kind: "idle" }
+  | { kind: "reading" }
+  | { kind: "done"; filled: number }
+  | { kind: "error"; message: string };
 
 /** The fields the reader may fill, in the order they are on screen. */
-const FILL_ORDER = ['name', 'roaster', 'region', 'process', 'roast_level', 'variety', 'notes'] as const
-const COMPACT_FIELDS = new Set<string>(['name', 'roaster', 'region', 'process', 'roast_level'])
+const FILL_ORDER = [
+  "name",
+  "roaster",
+  "region",
+  "process",
+  "roast_level",
+  "variety",
+  "notes",
+] as const;
+const COMPACT_FIELDS = new Set<string>([
+  "name",
+  "roaster",
+  "region",
+  "process",
+  "roast_level",
+]);
 
 /** Between one field filling and the next. */
-const FILL_STAGGER_MS = 120
+const FILL_STAGGER_MS = 120;
 
 /**
  * The label reader's state and its one action.
@@ -305,75 +362,98 @@ function useLabelReader({
   onChange,
   onRoastDate,
 }: {
-  draft: CoffeeDraft
-  compact: boolean
-  roastDate?: string
-  onChange: (patch: Partial<CoffeeDraft>) => void
-  onRoastDate?: (date: string, fromLabel?: boolean) => void
+  draft: CoffeeDraft;
+  compact: boolean;
+  roastDate?: string;
+  onChange: (patch: Partial<CoffeeDraft>) => void;
+  onRoastDate?: (date: string, fromLabel?: boolean) => void;
 }) {
-  const [state, setState] = useState<ReaderState>({ kind: 'idle' })
+  const [state, setState] = useState<ReaderState>({ kind: "idle" });
   /** Field → how many times it has been filled, so each fill can restart its glow. */
-  const [filled, setFilled] = useState<Map<string, number>>(new Map())
-  const timers = useRef<number[]>([])
-  const file = draft.photoFile
+  const [filled, setFilled] = useState<Map<string, number>>(new Map());
+  const timers = useRef<number[]>([]);
+  const file = draft.photoFile;
 
-  // A different photo is a fresh chance to read; an abandoned fill stops.
+  /**
+   * Set when the photo was picked *in order to be read* — through the scan
+   * invitation — so it is read as soon as it lands instead of waiting for a
+   * second tap on a button that would only ask the same question again. A
+   * ref and not a call, because the photo arrives through the parent's state:
+   * reading straight from the pick would be undone a render later by the
+   * reset below, which runs whenever the photo changes.
+   */
+  const readWhenPicked = useRef(false);
+
+  // A different photo is a fresh chance to read, or, from the invitation, a
+  // read already asked for; either way an abandoned fill stops.
   useEffect(() => {
-    setState({ kind: 'idle' })
-    return () => {
-      timers.current.forEach(clearTimeout)
-      timers.current = []
+    if (readWhenPicked.current && file) {
+      readWhenPicked.current = false;
+      void read();
+    } else {
+      setState({ kind: "idle" });
     }
-  }, [file])
+    return () => {
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+    };
+    // `read` is this render's, which is the one holding the new photo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file]);
 
   const read = async () => {
-    if (!file) return
-    setState({ kind: 'reading' })
+    if (!file) return;
+    setState({ kind: "reading" });
     try {
-      const fields = await scanBagLabel(file)
-      const steps: (() => void)[] = []
+      const fields = await scanBagLabel(file);
+      const steps: (() => void)[] = [];
       for (const key of FILL_ORDER) {
-        if (compact && !COMPACT_FIELDS.has(key)) continue
-        const value = fields[key as keyof LabelFields]
-        if (!value || String(draft[key]).trim()) continue
+        if (compact && !COMPACT_FIELDS.has(key)) continue;
+        const value = fields[key as keyof LabelFields];
+        if (!value || String(draft[key]).trim()) continue;
         steps.push(() => {
-          onChange({ [key]: value } as Partial<CoffeeDraft>)
-          setFilled((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1))
-        })
+          onChange({ [key]: value } as Partial<CoffeeDraft>);
+          setFilled((prev) => new Map(prev).set(key, (prev.get(key) ?? 0) + 1));
+        });
       }
-      const today = todayISODate()
+      const today = todayISODate();
       if (
         fields.roast_date &&
         onRoastDate &&
         (!roastDate || roastDate === today) &&
         fields.roast_date <= today
       ) {
-        const date = fields.roast_date
-        steps.push(() => onRoastDate(date, true))
+        const date = fields.roast_date;
+        steps.push(() => onRoastDate(date, true));
       }
 
       steps.forEach((step, i) => {
-        timers.current.push(window.setTimeout(step, i * FILL_STAGGER_MS))
-      })
+        timers.current.push(window.setTimeout(step, i * FILL_STAGGER_MS));
+      });
       // The summary once the last field has landed, not over the top of them.
       timers.current.push(
         window.setTimeout(
-          () => setState({ kind: 'done', filled: steps.length }),
+          () => setState({ kind: "done", filled: steps.length }),
           Math.max(0, steps.length - 1) * FILL_STAGGER_MS,
         ),
-      )
+      );
     } catch (e: unknown) {
       setState({
-        kind: 'error',
+        kind: "error",
         message:
           e instanceof LabelScanError
             ? e.message
-            : 'Could not read the label just now. Fill it in by hand, or try again in a moment.',
-      })
+            : "Could not read the label just now. Fill it in by hand, or try again in a moment.",
+      });
     }
-  }
+  };
 
-  return { state, filled, read }
+  return {
+    state,
+    filled,
+    read,
+    readOnArrival: () => (readWhenPicked.current = true),
+  };
 }
 
 /**
@@ -389,30 +469,33 @@ function LabelReaderControl({
   reader,
   online,
 }: {
-  reader: ReturnType<typeof useLabelReader>
-  online: boolean
+  reader: ReturnType<typeof useLabelReader>;
+  online: boolean;
 }) {
-  const { state, read } = reader
+  const { state, read } = reader;
 
-  if (state.kind === 'done') {
+  if (state.kind === "done") {
     return (
       <p
         role="status"
         className="note-in flex items-start justify-center gap-2 text-center text-caption leading-relaxed text-muted"
       >
         {state.filled > 0 && (
-          <IconCheck className="mt-[3px] h-3.5 w-3.5 shrink-0 text-good" strokeWidth={2.2} />
+          <IconCheck
+            className="mt-[3px] h-3.5 w-3.5 shrink-0 text-good"
+            strokeWidth={2.2}
+          />
         )}
         {state.filled === 0
-          ? 'Nothing new on the label for the empty fields.'
-          : `Filled in ${state.filled === 1 ? 'one field' : `${state.filled} fields`} from the label. Check them before saving.`}
+          ? "Nothing new on the label for the empty fields."
+          : `Filled in ${state.filled === 1 ? "one field" : `${state.filled} fields`} from the label. Check them before saving.`}
       </p>
-    )
+    );
   }
 
-  if (!online && state.kind !== 'reading') return null
+  if (!online && state.kind !== "reading") return null;
 
-  const reading = state.kind === 'reading'
+  const reading = state.kind === "reading";
   return (
     <div className="space-y-3">
       <button
@@ -423,9 +506,100 @@ function LabelReaderControl({
         className="press flex min-h-12 w-full items-center justify-center gap-2.5 rounded-lg bg-accent-soft px-4 text-small font-semibold text-accent"
       >
         <IconScan className="h-[18px] w-[18px]" strokeWidth={1.8} />
-        {reading ? <span className="reading-text">Reading the label</span> : 'Read the label'}
+        {reading ? (
+          <span className="reading-text">Reading the label</span>
+        ) : (
+          "Read the label"
+        )}
       </button>
-      {state.kind === 'error' && <ErrorNote>{state.message}</ErrorNote>}
+      {state.kind === "error" && <ErrorNote>{state.message}</ErrorNote>}
     </div>
-  )
+  );
+}
+
+/**
+ * The way into a new coffee: photograph the bag and have it read.
+ *
+ * The reader used to be found only by adding a photo first — the empty photo
+ * band said Finca could read the label, but it looked like what it was, an
+ * optional photo slot, and the one line about reading was easy to scroll
+ * past. Reading the label is the quickest way through the whole form, so it
+ * gets a card of its own at the top: its own title, a button that goes
+ * straight to the camera, and the same slow ring of note colours the reading
+ * itself wears, so the two are recognisably one thing.
+ *
+ * Either button reads the photo the moment it is picked. Choosing "Scan the
+ * label" was the request; asking again with a second button would be
+ * ceremony. The photo is kept as the coffee's photo, as any other would be.
+ *
+ * Shown only for a coffee with no photo and only with a connection. Offline,
+ * or once there is a photo, the ordinary photo picker takes its place.
+ */
+function ScanInvite({ onPick }: { onPick: (file: File) => void }) {
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const libraryRef = useRef<HTMLInputElement>(null);
+
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    if (picked) onPick(picked);
+    e.target.value = "";
+  };
+
+  return (
+    <div className="scan-invite rounded-lg">
+      {/* Two inputs for the same reason as PhotoInput's: `capture` opens the
+          camera but hides the library. */}
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={onChange}
+      />
+      <input
+        ref={libraryRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={onChange}
+      />
+
+      <div className="rounded-lg bg-surface p-4 shadow-sm">
+        <div className="flex items-center gap-3.5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+            <IconScan className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+          <div className="min-w-0">
+            <div className="text-lead font-medium leading-snug text-ink">
+              Scan the label
+            </div>
+            <div className="text-caption leading-snug text-muted">
+              Photograph the bag and Finca fills in the details for you to
+              check.
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => cameraRef.current?.click()}
+            className="px-3 text-small"
+          >
+            <IconCamera className="h-4 w-4" />
+            Take photo
+          </Button>
+          <Button
+            type="button"
+            onClick={() => libraryRef.current?.click()}
+            className="px-3 text-small"
+          >
+            <IconLibrary className="h-4 w-4" />
+            Library
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
 }
