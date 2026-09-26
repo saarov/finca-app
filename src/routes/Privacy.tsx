@@ -8,7 +8,8 @@ import { useAuth } from '../lib/auth'
  * Written from the schema rather than from a template, because a notice that
  * describes a different app than the one it ships with is worse than none —
  * it reads as boilerplate and nobody believes the rest of it. If the tables
- * or the processors change, this changes with them.
+ * or the processors change, this changes with them — as it did when the
+ * label reader (supabase/functions/scan-bag) brought Anthropic in.
  */
 export function Privacy() {
   // Read before signing up as well as after, so back has two meanings.
@@ -36,6 +37,10 @@ export function Privacy() {
             ratings, tasting notes and anything you type into a notes field. Coffees and the bags
             you bought them in. Any photos you add.
           </P>
+          <P>
+            If you use the label reader, the time of each scan, so there can be a daily limit on
+            it. Not the photo, and not what was read from it — only that a scan happened.
+          </P>
           <P>That is the whole list. There is nothing else, and nothing is inferred about you.</P>
         </Section>
 
@@ -54,11 +59,20 @@ export function Privacy() {
 
         <Section title="Where it lives">
           <P>
-            Three services hold data on Finca's behalf, and nothing goes anywhere else:{' '}
-            <B>Supabase</B> for the database, accounts and photos, <B>Vercel</B> for hosting the
-            app itself, and <B>Resend</B> for sending the handful of emails the app needs —
-            confirming an address, a sign-in link, a password reset.
+            Three services hold data on Finca's behalf: <B>Supabase</B> for the database,
+            accounts and photos, <B>Vercel</B> for hosting the app itself, and <B>Resend</B> for
+            sending the handful of emails the app needs — confirming an address, a sign-in link, a
+            password reset.
           </P>
+          <P>
+            One more is used only when you ask for it. <B>Anthropic</B> reads bag labels: when you
+            scan a label, that one photo is sent to Anthropic's Claude to be read, and the details
+            it finds come back to the form for you to check. Nothing else goes with it — not your
+            email, not your brews, not your other coffees. Under Anthropic's commercial terms, what
+            is sent this way is not used to train its models. If you never scan a label, nothing
+            is ever sent to Anthropic.
+          </P>
+          <P>Nothing goes anywhere else.</P>
         </Section>
 
         <Section title="Getting it back, or getting rid of it">
