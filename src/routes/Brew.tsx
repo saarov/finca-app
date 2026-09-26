@@ -15,7 +15,7 @@ import {
   Ticker,
   revealAfterOpening,
 } from '../components/ui'
-import { IconSettings } from '../components/Icons'
+import { IconChevron, IconSettings, IconSuggest } from '../components/Icons'
 import { SetupCard } from '../components/SetupCard'
 import { usePourEgg } from '../components/PourEgg'
 import { StagePlan } from '../components/StagePlan'
@@ -154,10 +154,16 @@ export function Brew() {
             the card rather than a card of its own because it is about the
             recipe directly above it. */}
         <Collapse open={!timer.started} animateOnMount={false}>
+          {/* Offline it folds away rather than answering every tap with an
+              error; it comes back on a height when the connection does. */}
+          <Collapse open={online} animateOnMount={false}>
+            <SuggestTile
+              onOpen={() => setSuggesting(true)}
+              onIntent={() => void loadSuggestSheet()}
+            />
+          </Collapse>
           <SetupCard
             note={lastGrind?.advice ? <GrindNote lastGrind={lastGrind} /> : undefined}
-            onSuggest={online ? () => setSuggesting(true) : undefined}
-            onSuggestIntent={() => void loadSuggestSheet()}
             onAdjust={() =>
               recipeRef.current?.scrollIntoView({
                 // An explicit behaviour overrides the stylesheet's
@@ -396,6 +402,41 @@ export function Brew() {
 /* -------------------------------------------------------------------------- */
 
 /** What the last brew of this method said to change about the grind. */
+/**
+ * The way into the recipe suggester: a tile of its own above the recipe
+ * card, in the accent's soft tint.
+ *
+ * It was a row inside the card, under the figures, and read as one more line
+ * of the card rather than as something the app can do — easy to scroll past
+ * on the way to Start. Above the card it is the first thing after choosing a
+ * method, which is where the question it answers comes up: what should I
+ * brew this with? Tinted rather than filled, so it stands apart from the
+ * card without competing with Start, the one filled accent on the screen.
+ */
+function SuggestTile({ onOpen, onIntent }: { onOpen: () => void; onIntent: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      onPointerDown={onIntent}
+      className="press mt-4 flex w-full items-center gap-3 rounded-lg bg-accent-soft px-4 py-3 text-left"
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-accent shadow-xs">
+        <IconSuggest className="h-5 w-5" strokeWidth={1.7} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body font-semibold leading-snug text-accent">
+          Suggest a recipe
+        </span>
+        <span className="block text-caption leading-snug text-muted">
+          Photo or a few words
+        </span>
+      </span>
+      <IconChevron className="h-4 w-4 shrink-0 text-accent" strokeWidth={2} />
+    </button>
+  )
+}
+
 function GrindNote({ lastGrind }: { lastGrind: LastGrind }) {
   // "Spot on" is the one note that asks for nothing, so it should not wear
   // the same warm red as the two that do.
