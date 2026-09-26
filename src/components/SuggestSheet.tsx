@@ -162,7 +162,10 @@ function Compose({
   onSubmit: () => void
 }) {
   return (
-    <div className="space-y-4">
+    // Room above the first card for its glow: the sheet scrolls, and a
+    // scroller clips whatever hangs past its top edge, which cut the comet's
+    // halo off flat under the title.
+    <div className="space-y-4 pt-4">
       <BagPhoto file={file} onFile={onFile} busy={busy} />
 
       <div className="flex items-center gap-3 text-caption text-faint">
@@ -171,28 +174,32 @@ function Compose({
         <span className="h-px flex-1 bg-hairline" />
       </div>
 
-      {/* The comet goes round whichever of the two it is working from: the
-          photo when there is one, the words when there are only words. */}
-      <div className={`rounded-sm ${busy && !file ? 'border-comet comet-thick' : ''}`}>
-        <Field label={file ? 'Notes' : 'Describe it'}>
+      <Field label={file ? 'Notes' : 'Describe it'}>
+        {/* The comet goes round whichever of the two it is working from: the
+            photo when there is one, the words when there are only words.
+            Round the box alone, not the label with it, and the box stays
+            opaque while it waits — the comet is drawn behind what it rings,
+            so a see-through box let the whole sweep show through as a brown
+            wash across the field. */}
+        <div className={`rounded-sm ${busy && !file ? 'border-comet comet-thick' : ''}`}>
           <textarea
             rows={3}
             value={text}
             maxLength={600}
-            disabled={busy}
+            readOnly={busy}
             onChange={(e) => onText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) onSubmit()
             }}
-            className="w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint disabled:opacity-60"
+            className={`block w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 shadow-xs placeholder:text-faint ${busy ? 'text-muted' : 'text-ink'}`}
             placeholder={
               file
                 ? 'Optional — “make it iced”, “for a big mug”.'
                 : 'A washed Ethiopian, light roast, floral. Or: something sweet and heavy.'
             }
           />
-        </Field>
-      </div>
+        </div>
+      </Field>
 
       {/* The explanation and the status share one space, stacked, so the
           sheet stays the height it was when the one gives way to the other. */}
