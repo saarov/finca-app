@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconCamera, IconLibrary } from './Icons'
-import { CometBorder } from './CometBorder'
 
 /**
  * Photo picker, offering the camera and the photo library as separate choices.
@@ -104,7 +103,7 @@ export function PhotoInput({
 
       {shown ? (
         // The wrapper carries the reading comet, which sits behind the card.
-        <div className="relative rounded-lg">
+        <div className={`rounded-lg ${scanning ? 'border-comet comet-thick' : ''}`}>
           <div className="flex gap-4 rounded-lg bg-surface p-3 shadow-xs">
             <div className="relative aspect-[4/5] w-24 shrink-0 overflow-hidden rounded-sm bg-raised">
               <img src={shown} alt="Selected photo" className="h-full w-full object-cover" />
@@ -144,7 +143,6 @@ export function PhotoInput({
               </div>
             </div>
           </div>
-          {scanning && <CometBorder thick />}
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg bg-surface shadow-xs">

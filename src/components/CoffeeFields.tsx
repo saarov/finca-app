@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, ErrorNote, Field, TextInput } from './ui'
 import { IconCamera, IconCheck, IconLibrary, IconScan } from './Icons'
 import { PhotoInput, type PhotoCopy } from './PhotoInput'
-import { CometBorder } from './CometBorder'
 import { PROCESSES, ROAST_LEVELS } from '../lib/tastingNotes'
 import { createCoffee, updateCoffee } from '../lib/db'
 import { deleteBagPhoto, uploadBagPhoto } from '../lib/storage'
@@ -610,12 +609,12 @@ function ScanCard({
             { label: 'Remove', onClick: onClear },
           ]
 
-  // The comet circles to invite a scan and thickens while reading; once
-  // there is an answer it has nothing left to ask for, and goes.
-  const comet = !settled
+  // The comet circles to invite a scan and thickens while reading; once there
+  // is an answer it has nothing left to ask for, and stops.
+  const ring = reading ? 'border-comet comet-thick' : settled ? '' : 'border-comet'
 
   return (
-    <div className="relative rounded-lg">
+    <div className={`rounded-lg ${ring}`}>
       {/* Two inputs for the same reason as PhotoInput's: `capture` opens the
           camera but hides the library. */}
       <input
@@ -668,7 +667,6 @@ function ScanCard({
           ))}
         </div>
       </div>
-      {comet && <CometBorder thick={reading} />}
     </div>
   )
 }
