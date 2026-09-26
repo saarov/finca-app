@@ -63,3 +63,6 @@ ds-bundle/
 # The app CSS the sync feeds to preview cards. Hash-named in dist/, so it is
 # copied to a stable path by cfg.buildCmd; regenerable, never hand-edited.
 .design-sync/compiled.css
+
+# Supabase CLI cache, written when deploying Edge Functions
+supabase/.temp/
