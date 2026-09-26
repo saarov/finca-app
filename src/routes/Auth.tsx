@@ -39,8 +39,8 @@ const OFFER_MAGIC_LINK = true;
  *   it went to, rather than a grey note under a form that is still asking to
  *   be filled in.
  *
- * The form sits low, under the name, so the field and the button land under
- * a thumb on a phone held in one hand.
+ * The form sits close under the name, as one block with it, and the spare
+ * height of a tall screen goes below, above the privacy link.
  */
 export function Auth() {
   const {
@@ -133,10 +133,13 @@ export function Auth() {
             screen, where the cap was always reached, and failed in Safari
             with its toolbars showing, where it never was: a shorter form left
             more free space, the gap took it, and the form dropped 74px. A
-            height that reads only the viewport cannot do that. `vh` rather
-            than `dvh` on purpose, so it does not change as the toolbars come
-            and go either. */}
-        <div aria-hidden="true" className="h-[clamp(2rem,12vh,8rem)] shrink-0" />
+            height that reads only the viewport cannot do that.
+
+            And then a fixed one, because a gap that grew with the screen
+            left the tabs floating a long way under the line they belong to:
+            the name, the sentence and the form are one block, and read as
+            one when they are set close. */}
+        <div aria-hidden="true" className="h-9 shrink-0" />
 
         <main className="pb-5">
           {sent ? (
