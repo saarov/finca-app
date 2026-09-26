@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Facts } from './SetupCard'
 import { Button, ErrorNote, Field, Spinner } from './ui'
+import { ThinkingStatus } from './ThinkingStatus'
 import { IconCamera, IconCheck, IconLibrary, IconSuggest } from './Icons'
 import { emptyCoffeeDraft, persistCoffeeDraft } from './CoffeeFields'
 import { useBrewSession } from '../lib/brewSession'
@@ -95,12 +96,18 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
             variant="primary"
             full
             onClick={suggest}
-            disabled={!ready || busy}
-            aria-live="polite"
+            // Busy is not disabled: a dimmed button reads as "you cannot do
+            // this", when what is true is "this is happening". It keeps its
+            // colour, trades the spark for a spinner, and ignores taps.
+            disabled={!ready}
+            aria-busy={busy}
             className="py-3.5"
           >
             {busy ? (
-              <span className="reading-text">Working out a recipe</span>
+              <>
+                <Spinner className="border-white/40 border-t-white" />
+                Suggesting
+              </>
             ) : (
               <>
                 <IconSuggest className="h-[18px] w-[18px]" strokeWidth={1.8} />
@@ -187,10 +194,22 @@ function Compose({
         </Field>
       </div>
 
-      <p className="text-caption leading-relaxed text-muted">
-        Claude designs it from this and your recent brews, and works the grind out from the
-        settings you have used before. Nothing changes until you choose to use it.
-      </p>
+      {/* The explanation and the status share one space, stacked, so the
+          sheet stays the height it was when the one gives way to the other. */}
+      <div className="grid">
+        <p
+          aria-hidden={busy}
+          className={`[grid-area:1/1] text-caption leading-relaxed text-muted transition-opacity duration-(--duration-quick) ${busy ? 'opacity-0' : ''}`}
+        >
+          Claude designs it from this and your recent brews, and works the grind out from the
+          settings you have used before. Nothing changes until you choose to use it.
+        </p>
+        {busy && (
+          <div className="note-in [grid-area:1/1] self-center">
+            <ThinkingStatus fromPhoto={Boolean(file)} />
+          </div>
+        )}
+      </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
     </div>
@@ -263,13 +282,7 @@ function BagPhoto({
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-lead font-medium leading-snug text-ink">
-              {busy && file ? (
-                <span className="reading-text">Reading the bag</span>
-              ) : file ? (
-                'Bag photo added'
-              ) : (
-                'Photo of the bag'
-              )}
+              {file ? 'Bag photo added' : 'Photo of the bag'}
             </div>
             {/* The details have to be legible for a photo to be worth
                 sending; saying so before the photo is taken saves a retake. */}

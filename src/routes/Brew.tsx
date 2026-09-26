@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { GrindInput } from '../components/GrindInput'
@@ -17,7 +17,6 @@ import {
 } from '../components/ui'
 import { IconSettings } from '../components/Icons'
 import { SetupCard } from '../components/SetupCard'
-import { SuggestSheet } from '../components/SuggestSheet'
 import { usePourEgg } from '../components/PourEgg'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
@@ -62,10 +61,22 @@ import { BrewFinish } from './BrewFinish'
  */
 const lastGrindSeen = new Map<string, LastGrind | null>()
 
+/**
+ * The recipe suggester, fetched the first time it is wanted. It brings the
+ * `motion` library for its status line, which nothing on the first paint
+ * needs; the fetch starts as soon as a finger touches the row, so by the time
+ * the tap lands it is usually already here.
+ */
+const loadSuggestSheet = () => import('../components/SuggestSheet')
+const SuggestSheet = lazy(() => loadSuggestSheet().then((mod) => ({ default: mod.SuggestSheet })))
+
 export function Brew() {
   const { setup, timer, patchSetup, selectMethod } = useBrewSession()
   const [finishing, setFinishing] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
+  // Mounted from the first open on, so later openings do not wait on Suspense.
+  const [suggestWanted, setSuggestWanted] = useState(false)
+  if (suggesting && !suggestWanted) setSuggestWanted(true)
   const online = useOnline()
   const { startDelayS } = useStartDelay()
   const { planView, setPlanView } = usePlanView()
@@ -146,6 +157,7 @@ export function Brew() {
           <SetupCard
             note={lastGrind?.advice ? <GrindNote lastGrind={lastGrind} /> : undefined}
             onSuggest={online ? () => setSuggesting(true) : undefined}
+            onSuggestIntent={() => void loadSuggestSheet()}
             onAdjust={() =>
               recipeRef.current?.scrollIntoView({
                 // An explicit behaviour overrides the stylesheet's
@@ -156,7 +168,11 @@ export function Brew() {
             }
           />
         </Collapse>
-        <SuggestSheet open={suggesting} onClose={() => setSuggesting(false)} />
+        {suggestWanted && (
+          <Suspense fallback={null}>
+            <SuggestSheet open={suggesting} onClose={() => setSuggesting(false)} />
+          </Suspense>
+        )}
 
         <TimerFace
           elapsedMs={timer.elapsedMs}

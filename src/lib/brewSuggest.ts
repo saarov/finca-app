@@ -15,7 +15,7 @@ import {
   type MethodId,
 } from './methods'
 import { clamp, daysOffRoast, round } from './format'
-import { LIMIT_MESSAGE, cleanLabel, errorCode, photoPayload, type LabelFields } from './labelScan'
+import { LIMIT_MESSAGE, cleanLabel, errorBody, photoPayload, type LabelFields } from './labelScan'
 import type { CoffeeWithBags } from './types'
 
 /**
@@ -106,7 +106,7 @@ export async function suggestBrew({
     },
   })
 
-  if (error) throw new SuggestError(messageFor(await errorCode(error), Boolean(file)))
+  if (error) throw new SuggestError(messageFor(await errorBody(error), Boolean(file)))
 
   const raw = (data?.suggestion ?? {}) as Record<string, unknown>
   const text_ = (value: unknown, max: number) =>
@@ -121,12 +121,33 @@ export async function suggestBrew({
   }
 }
 
-function messageFor(code: string | undefined, photo: boolean): string {
-  switch (code) {
-    case 'unreadable':
-      return photo
-        ? 'Could not make out the bag. The name, origin and tasting notes need to be readable.'
-        : 'Not enough to go on. Say what the coffee is, or what kind of cup you are after.'
+/**
+ * Why there is no recipe, in words that say what to do about it.
+ *
+ * The function refuses rather than inventing a coffee when it has nothing
+ * real to go on — a greeting typed into the box, a photo of the cup instead
+ * of the bag, a label too far away to read — and says which. Each gets its
+ * own line here, because "try again" is no help when trying again with the
+ * same photo will get the same answer.
+ */
+function messageFor({ error, reason }: { error?: string; reason?: string }, photo: boolean): string {
+  // `unreadable` with no reason is how the function said it before it gave
+  // one; it means the same refusal.
+  if (error === 'unusable' || error === 'unreadable') {
+    switch (reason) {
+      case 'unrelated':
+        return 'That does not say anything about a coffee. Try its origin, roast or tasting notes — or the kind of cup you want.'
+      case 'not_coffee':
+        return 'That photo is not of a coffee bag. Photograph the front of the bag, label facing you.'
+      case 'unreadable':
+        return 'Not enough of the label can be read to design a recipe. Get closer to the front of the bag, or describe the coffee instead.'
+      default:
+        return photo
+          ? 'Not enough to go on from that photo. Add a few words about the coffee, or photograph the front of the bag.'
+          : 'Not enough to go on. Say what the coffee is — origin, roast, process or tasting notes — or the kind of cup you want.'
+    }
+  }
+  switch (error) {
     case 'limit':
       return LIMIT_MESSAGE
     case 'not_configured':

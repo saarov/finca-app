@@ -51,10 +51,13 @@ export function SetupCard({
   note,
   onAdjust,
   onSuggest,
+  onSuggestIntent,
 }: {
   note?: ReactNode
   onAdjust: () => void
   onSuggest?: () => void
+  /** A finger is on the suggest row: a moment to start fetching the sheet. */
+  onSuggestIntent?: () => void
 }) {
   const { setup, applyRecipe, patchSetup } = useBrewSession()
   const { data: fetched, error, reload, setData } = useAsync(listRecipes)
@@ -120,6 +123,7 @@ export function SetupCard({
           <button
             type="button"
             onClick={onSuggest}
+            onPointerDown={onSuggestIntent}
             className="press flex min-h-11 w-full items-center gap-2.5 border-t border-hairline px-4 py-2.5 text-left"
           >
             <IconSuggest className="h-[18px] w-[18px] shrink-0 text-accent" strokeWidth={1.7} />

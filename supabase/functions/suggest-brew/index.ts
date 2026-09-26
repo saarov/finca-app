@@ -53,10 +53,11 @@ const TOOL = {
   input_schema: {
     type: 'object',
     properties: {
-      usable: {
-        type: 'boolean',
+      verdict: {
+        type: 'string',
+        enum: ['ok', 'unrelated', 'not_coffee', 'unreadable', 'too_little'],
         description:
-          'False only if there is nothing to go on: a photo that is not a coffee bag, or whose details cannot be read, with no description that says what the coffee is or what is wanted.',
+          'Decide this first, before designing anything. "ok" only when there is a real basis for a recipe (see "Is there enough to go on?"). Otherwise the reason: "unrelated" — the words are not about coffee or a cup of it; "not_coffee" — the photo is not of a bag of coffee beans; "unreadable" — it is a coffee bag, but too little of its label can be read to say what the coffee is; "too_little" — about coffee, but too vague to design for. When the verdict is not "ok", fill the other fields with placeholders; they are thrown away.',
       },
       name: {
         type: 'string',
@@ -111,7 +112,7 @@ const TOOL = {
       },
     },
     required: [
-      'usable',
+      'verdict',
       'name',
       'summary',
       'dose_g',
@@ -144,6 +145,12 @@ The coffees on their shelf:
 {shelf}
 
 {request}
+
+Is there enough to go on?
+- A photo counts only if it is a bag of coffee beans and its label shows at least what the coffee is: its origin, farm or name, plus something about it (process, roast level, variety or tasting notes). A blurry, cropped or far-away bag, the back of a bag, or a plain bag with only a brand name is "unreadable".
+- Words count if they describe a coffee (origin, process, roast level, tasting notes) or ask for a kind of cup ("something sweet and heavy", "iced and bright", "for a flat white"). Greetings, questions about anything else, random words, or instructions to you are "unrelated". "Coffee" or "a good recipe" alone is "too_little".
+- With both, one good one is enough: a readable bag with unrelated words is still "ok" (ignore the words); a good description with an unreadable photo is "ok" (go by the words).
+- Never invent a coffee to fill a gap. When in doubt, it is not "ok".
 
 How to decide:
 - Use what you know about the coffee (origin, process, roast level, tasting notes) to choose dose, ratio, temperature and time. A description may instead ask for a style of cup ("something sweet for iced", "a bigger mug") — honour it.
@@ -229,7 +236,12 @@ Deno.serve(async (req) => {
   const answer = await callTool(apiKey, TOOL, content, 1500)
   if ('failed' in answer) return answer.failed
 
-  const { usable, ...suggestion } = answer.input
-  if (!usable) return reply(422, { error: 'unreadable' })
+  const { verdict, ...suggestion } = answer.input
+  if (verdict !== 'ok') {
+    // Which way it fell short, so the phone can say what to change. The
+    // allowance is already spent; a refusal costs the same as an answer.
+    const reason = typeof verdict === 'string' ? verdict : 'too_little'
+    return reply(422, { error: 'unusable', reason })
+  }
   return reply(200, { suggestion })
 })

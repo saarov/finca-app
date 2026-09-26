@@ -49,11 +49,16 @@ export async function photoPayload(file: File): Promise<string> {
 
 /** The short code a function answered an error with (`limit`, `unreadable`…). */
 export async function errorCode(error: unknown): Promise<string | undefined> {
-  if (!(error instanceof FunctionsHttpError)) return undefined
+  return (await errorBody(error)).error
+}
+
+/** The whole of a function's error answer: the code, and why where it says. */
+export async function errorBody(error: unknown): Promise<{ error?: string; reason?: string }> {
+  if (!(error instanceof FunctionsHttpError)) return {}
   return error.context
     .json()
-    .then((body: { error?: string }) => body.error)
-    .catch(() => undefined)
+    .then((body: { error?: string; reason?: string }) => body ?? {})
+    .catch(() => ({}))
 }
 
 function messageFor(code: string | undefined): string {

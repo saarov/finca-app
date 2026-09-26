@@ -809,6 +809,26 @@
   animation: text-shimmer 1.8s linear infinite;
 }
 
+/* The recipe suggester's status line (ThinkingStatus.tsx): ink, with a
+   paler band drifting through it. Ink and not the accent, because the
+   accent version of this was unreadable wherever the accent was also the
+   ground. The band is `--faint`, so it reads as light passing over the
+   words rather than the words fading out. *
+@utility thinking-text {
+  background: linear-gradient(
+      90deg,
+      var(--ink) 0%,
+      var(--ink) 40%,
+      var(--faint) 50%,
+      var(--ink) 60%,
+      var(--ink) 100%
+    )
+    0 0 / 250% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: text-shimmer 2.2s linear infinite;
+}
+
 /* A field the reader might fill, waiting: a faint wash of the accent drifts
    across it, so the eye already knows where the answer will land. */
 @keyframes field-await {
