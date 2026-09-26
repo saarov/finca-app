@@ -28,16 +28,40 @@ import { IconCamera, IconLibrary } from './Icons'
  * would make it the tallest thing in the sheet. The brew's own page is where
  * the photo is shown large.
  */
+export interface PhotoCopy {
+  emptyTitle: string
+  emptyHint: string
+  addedHint: string
+  existingHint: string
+}
+
+const BREW_COPY: PhotoCopy = {
+  emptyTitle: 'Add a photo',
+  emptyHint: 'Optional — the cup, the bed, the view.',
+  addedHint: 'Saved with the brew.',
+  existingHint: 'Kept with this brew.',
+}
+
 export function PhotoInput({
   file,
   existingUrl,
   onPick,
   onClear,
+  copy = BREW_COPY,
+  scanning = false,
 }: {
   file: File | null
   existingUrl?: string | null
   onPick: (file: File) => void
   onClear: () => void
+  /**
+   * The words, which depend on what the photo is of. A brew's photo is "the
+   * cup, the bed, the view"; a coffee's is the bag, and the bag's photo is
+   * also how the label reader is found, so it says so before there is one.
+   */
+  copy?: PhotoCopy
+  /** The label reader is reading this photo: it wears the scan. */
+  scanning?: boolean
 }) {
   const cameraRef = useRef<HTMLInputElement>(null)
   const libraryRef = useRef<HTMLInputElement>(null)
@@ -79,8 +103,9 @@ export function PhotoInput({
 
       {shown ? (
         <div className="flex gap-4 rounded-lg bg-surface p-3 shadow-xs">
-          <div className="aspect-[4/5] w-24 shrink-0 overflow-hidden rounded-sm bg-raised">
+          <div className="relative aspect-[4/5] w-24 shrink-0 overflow-hidden rounded-sm bg-raised">
             <img src={shown} alt="Selected photo" className="h-full w-full object-cover" />
+            {scanning && <ScanOverlay />}
           </div>
           <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
             <div>
@@ -88,7 +113,7 @@ export function PhotoInput({
                 {previewUrl ? 'Photo added' : 'Photo'}
               </div>
               <div className="mt-0.5 text-caption leading-snug text-muted">
-                {previewUrl ? 'Saved with the brew.' : 'Kept with this brew.'}
+                {previewUrl ? copy.addedHint : copy.existingHint}
               </div>
             </div>
             {/* Replace from either source, or take it away. Icons for the two
@@ -118,8 +143,8 @@ export function PhotoInput({
               <IconCamera className="h-5 w-5" />
             </span>
             <span className="min-w-0">
-              <span className="block text-body font-medium text-ink">Add a photo</span>
-              <span className="block text-caption text-muted">Optional — the cup, the bed, the view.</span>
+              <span className="block text-body font-medium text-ink">{copy.emptyTitle}</span>
+              <span className="block text-caption text-muted">{copy.emptyHint}</span>
             </span>
           </div>
           <div className="flex divide-x divide-hairline border-t border-hairline">
@@ -176,5 +201,31 @@ function IconAction({
     >
       {children}
     </button>
+  )
+}
+
+/**
+ * The photo being read: the picture dims a little, a viewfinder's corners
+ * close in on it, and a band of light passes down and back up the label for
+ * as long as the reading takes.
+ *
+ * Drawn over the thumbnail rather than as a spinner beside it, because what
+ * is being waited on is something happening *to this picture* — the scan
+ * says what the wait is for, where a spinner only says there is one. It
+ * loops rather than filling a bar: there is no progress to report, and a bar
+ * that stalls at 90% while the answer is on its way is worse than none.
+ *
+ * Decoration only (aria-hidden); the button under it says "Reading the
+ * label" in words, and with Reduce Motion the beam simply is not there.
+ */
+function ScanOverlay() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <div className="scan-dim absolute inset-0 bg-black/25" />
+      <div className="scan-beam absolute inset-x-0 top-0 h-2/5" />
+      {(['left-1.5 top-1.5 border-l-2 border-t-2 rounded-tl-[5px]', 'right-1.5 top-1.5 border-r-2 border-t-2 rounded-tr-[5px]', 'left-1.5 bottom-1.5 border-l-2 border-b-2 rounded-bl-[5px]', 'right-1.5 bottom-1.5 border-r-2 border-b-2 rounded-br-[5px]'] as const).map((corner) => (
+        <span key={corner} className={`scan-corner absolute h-3.5 w-3.5 border-white/90 ${corner}`} />
+      ))}
+    </div>
   )
 }

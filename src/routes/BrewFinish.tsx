@@ -67,6 +67,7 @@ export function BrewFinish({
   const [bagId, setBagId] = useState<string | null>(null)
   const [newCoffee, setNewCoffee] = useState<CoffeeDraft | null>(null)
   const [newRoastDate, setNewRoastDate] = useState(todayISODate)
+  const [dateGlow, setDateGlow] = useState(0)
   // A fresh bag of a coffee already on the list — a second purchase of the
   // same beans, which until now could only be recorded from the Beans tab.
   const [newBag, setNewBag] = useState<{ coffeeId: string; roastDate: string } | null>(null)
@@ -390,10 +391,17 @@ export function BrewFinish({
                 compact
                 onChange={(patch) => setNewCoffee((prev) => (prev ? { ...prev, ...patch } : prev))}
                 roastDate={newRoastDate}
-                onRoastDate={(date) => setNewRoastDate(clampRoastDate(date))}
+                onRoastDate={(date, fromLabel) => {
+                  setNewRoastDate(clampRoastDate(date))
+                  if (fromLabel) setDateGlow((n) => n + 1)
+                }}
               />
               <Field label="Roast date">
                 <TextInput
+                  // Remounted with a glow when the label reader fills it, like the
+                  // fields above it.
+                  key={dateGlow}
+                  className={dateGlow ? 'field-fill' : ''}
                   type="date"
                   value={newRoastDate}
                   max={todayISODate()}

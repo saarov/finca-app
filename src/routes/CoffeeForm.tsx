@@ -30,6 +30,7 @@ export function CoffeeForm() {
   const [coffee, setCoffee] = useState<Coffee | null>(null)
   const [draft, setDraft] = useState<CoffeeDraft>(emptyCoffeeDraft)
   const [roastDate, setRoastDate] = useState(todayISODate)
+  const [dateGlow, setDateGlow] = useState(0)
   const [existingUrl, setExistingUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(editing)
   const [saving, setSaving] = useState(false)
@@ -79,12 +80,19 @@ export function CoffeeForm() {
             existingPhotoUrl={existingUrl}
             onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
             roastDate={editing ? undefined : roastDate}
-            onRoastDate={editing ? undefined : (date) => setRoastDate(clampRoastDate(date))}
+            onRoastDate={editing ? undefined : (date, fromLabel) => {
+              setRoastDate(clampRoastDate(date))
+              if (fromLabel) setDateGlow((n) => n + 1)
+            }}
           />
 
           {!editing && (
             <Field label="Roast date" hint="Creates the first bag of this coffee.">
               <TextInput
+                  // Remounted with a glow when the label reader fills it, like the
+                  // fields above it.
+                  key={dateGlow}
+                  className={dateGlow ? 'field-fill' : ''}
                 type="date"
                 value={roastDate}
                 max={todayISODate()}
