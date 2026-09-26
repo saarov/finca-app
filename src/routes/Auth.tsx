@@ -1,41 +1,47 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { Button, ErrorNote, Field, Spinner, TextInput } from "../components/ui";
 import { InstallHint } from "../components/InstallHint";
+import { FincaMark } from "../components/FincaMark";
+import { IconBack, IconMail } from "../components/Icons";
 
 type Mode = "signin" | "signup" | "magic" | "reset";
 
-/**
- * Magic links are hidden, not removed.
- *
- * They draw on the same email budget as everything else, and on Supabase's
- * built-in sender that budget is two messages an hour across the whole
- * project — so offering the option to twenty people means most of them press
- * it and get a 429 instead of a link. Everything behind this flag still
- * works; turn it back on once custom SMTP is wired up.
- */
+/** What was just emailed, and to whom — the screen that replaces the form. */
+type Sent = { kind: "magic" | "reset" | "confirm"; email: string };
+
 const OFFER_MAGIC_LINK = true;
 
-const COPY: Record<Mode, { action: string; alt: string; altMode: Mode }> = {
-  signin: { action: "Sign in", alt: "Create an account", altMode: "signup" },
-  signup: {
-    action: "Create account",
-    alt: "I already have an account",
-    altMode: "signin",
-  },
-  magic: {
-    action: "Email me a link",
-    alt: "Use a password instead",
-    altMode: "signin",
-  },
-  reset: {
-    action: "Email a reset link",
-    alt: "Back to signing in",
-    altMode: "signin",
-  },
-};
-
+/**
+ * The front door.
+ *
+ * It used to be a heading, a form, and then three grey lines of text under a
+ * hairline — "Create an account", "Sign in with an emailed link", "Forgot your
+ * password?" — set at the same size and the same weight, so the one fork that
+ * matters to somebody arriving (do I have an account or not) read as an item
+ * in a list of footnotes, beside a way to recover a password they may never
+ * have set.
+ *
+ * So the page is split by what each thing is:
+ *
+ * - **Signing in and creating an account are two tabs** over one form. They
+ *   take the same two fields and differ in one word, and a switch at the top
+ *   says that plainly, before any typing, instead of after the button.
+ * - **"Forgot?" sits on the password field**, the one place it applies, and
+ *   only on the sign-in tab — on the sign-up form it would be suggesting a
+ *   password nobody has chosen yet is lost.
+ * - **The emailed link is a button**, under an "or", because it is a second
+ *   way in and not a footnote. Both it and the reset are their own small
+ *   screens with a way back, since each asks for one field and says one
+ *   thing.
+ * - **Anything sent by email ends on a screen that says so**, with the address
+ *   it went to, rather than a grey note under a form that is still asking to
+ *   be filled in.
+ *
+ * The form sits in the lower half of the screen and the name in the upper,
+ * so the field and the button land under a thumb on a phone held in one hand.
+ */
 export function Auth() {
   const {
     signInWithPassword,
@@ -49,9 +55,11 @@ export function Auth() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sent, setSent] = useState<Sent | null>(null);
 
   const switchTo = (next: Mode) => {
     setMode(next);
+    setSent(null);
     setError(null);
     setNotice(null);
   };
@@ -61,35 +69,31 @@ export function Auth() {
     setBusy(true);
     setError(null);
     setNotice(null);
+    const address = email.trim();
     try {
       if (mode === "magic") {
-        await sendMagicLink(email.trim());
-        setNotice("Check your email for a sign-in link.");
+        await sendMagicLink(address);
+        setSent({ kind: "magic", email: address });
       } else if (mode === "reset") {
-        await sendPasswordReset(email.trim());
-        // Deliberately says "if": Supabase answers the same way whether or
-        // not the address has an account, and so should this, or the form
-        // becomes a way to find out who has one.
-        setNotice(
-          "If that address has an account, a link to set a new password is on its way.",
-        );
+        await sendPasswordReset(address);
+        setSent({ kind: "reset", email: address });
       } else if (mode === "signup") {
         const { needsConfirmation, alreadyRegistered } =
-          await signUpWithPassword(email.trim(), password);
+          await signUpWithPassword(address, password);
         if (alreadyRegistered) {
           // Put them where they need to be rather than only telling them.
           // The address is already in the field; all that is missing is the
-          // password, and the way to recover it is one line below.
+          // password, and the way to recover it is on the field itself.
           setMode("signin");
           setPassword("");
           setNotice(
-            "That address already has an account. Sign in below — or use “Forgot your password?” if you cannot remember it.",
+            "That address already has an account. Sign in below, or tap “Forgot?” if you cannot remember the password.",
           );
         } else if (needsConfirmation) {
-          setNotice("Check your email to confirm the account, then sign in.");
+          setSent({ kind: "confirm", email: address });
         }
       } else {
-        await signInWithPassword(email.trim(), password);
+        await signInWithPassword(address, password);
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -98,115 +102,335 @@ export function Auth() {
     }
   };
 
-  const copy = COPY[mode];
+  const tabbed = mode === "signin" || mode === "signup";
 
   return (
     <>
       <InstallHint />
-      <div className="mx-auto flex min-h-dvh max-w-[420px] flex-col justify-center px-6 py-12">
-        <header className="mb-9">
-          <h1 className="font-display text-hero leading-none tracking-tight">
+      <div className="safe-t safe-b mx-auto flex min-h-dvh max-w-[420px] flex-col px-6">
+        <header className="pt-[max(2rem,11vh)]">
+          {/* The carafe pours once as the page arrives: the same gesture it
+              makes in the Brew header when tapped, offered here as a hello.
+              `motion-safe` leaves it standing for anyone who asked for less
+              movement. */}
+          <FincaMark className="h-11 text-accent motion-safe:mark-pour" />
+          <h1 className="mt-5 font-display text-hero leading-none tracking-tight">
             Finca
           </h1>
-          <p className="mt-2.5 text-body leading-relaxed text-muted">
+          <p className="mt-3 max-w-[30ch] text-body leading-relaxed text-muted">
             A brewing log. What went in, how long it took, and whether it was
             any good.
           </p>
         </header>
 
-        <form onSubmit={onSubmit} className="space-y-4">
-          <Field label="Email">
-            <TextInput
-              type="email"
-              required
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+        <main className="mt-auto pb-5 pt-8">
+          {sent ? (
+            <SentPanel
+              key={sent.kind}
+              sent={sent}
+              onBack={() => switchTo("signin")}
             />
-          </Field>
+          ) : (
+            <div key={tabbed ? "tabbed" : mode} className="rise">
+              {tabbed ? (
+                <Tabs mode={mode} onChange={switchTo} />
+              ) : (
+                <SubHeader mode={mode} onBack={() => switchTo("signin")} />
+              )}
 
-          {(mode === "signin" || mode === "signup") && (
-            <Field
-              label="Password"
-              hint={mode === "signup" ? "At least six characters." : undefined}
-            >
-              <TextInput
-                type="password"
-                required
-                minLength={6}
-                autoComplete={
-                  mode === "signup" ? "new-password" : "current-password"
-                }
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </Field>
-          )}
+              <form onSubmit={onSubmit} className="mt-5 space-y-4">
+                <Field label="Email">
+                  <TextInput
+                    type="email"
+                    required
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </Field>
 
-          {error && <ErrorNote>{error}</ErrorNote>}
-          {notice && (
-            <p className="rounded-sm border border-hairline bg-surface px-3 py-2 text-sm text-muted">
-              {notice}
-            </p>
-          )}
+                {tabbed && (
+                  <PasswordField
+                    creating={mode === "signup"}
+                    value={password}
+                    onChange={setPassword}
+                    onForgot={() => switchTo("reset")}
+                  />
+                )}
 
-          <Button
-            type="submit"
-            variant="primary"
-            full
-            disabled={busy}
-            className="mt-2"
-          >
-            {busy ? (
-              <Spinner className="border-white/40 border-t-white" />
-            ) : (
-              copy.action
-            )}
-          </Button>
-        </form>
+                {error && <ErrorNote>{error}</ErrorNote>}
+                {notice && (
+                  <p className="rounded-sm bg-raised px-3.5 py-2.5 text-small text-ink">
+                    {notice}
+                  </p>
+                )}
 
-        <div className="mt-6 flex flex-col items-center gap-3 border-t border-hairline pt-5 text-sm">
-          <button
-            type="button"
-            className="text-accent"
-            onClick={() => switchTo(copy.altMode)}
-          >
-            {copy.alt}
-          </button>
-          {OFFER_MAGIC_LINK && mode !== "magic" && mode !== "reset" && (
-            <button
-              type="button"
-              className="text-muted"
-              onClick={() => switchTo("magic")}
-            >
-              Sign in with an emailed link
-            </button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  full
+                  disabled={busy}
+                  className="mt-2"
+                >
+                  {busy ? (
+                    <Spinner className="border-white/40 border-t-white" />
+                  ) : (
+                    ACTION[mode]
+                  )}
+                </Button>
+              </form>
+
+              {OFFER_MAGIC_LINK && mode === "signin" && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="my-4 flex items-center gap-3 text-caption text-faint"
+                  >
+                    <span className="h-px flex-1 bg-hairline" />
+                    or
+                    <span className="h-px flex-1 bg-hairline" />
+                  </div>
+                  <Button full onClick={() => switchTo("magic")}>
+                    <IconMail className="h-5 w-5 text-muted" />
+                    Email me a sign-in link
+                  </Button>
+                </>
+              )}
+            </div>
           )}
-          {/* Only where it applies. Offering it on the sign-up form would be
-              suggesting a password the user has not chosen yet is lost. */}
-          {mode === "signin" && (
-            <button
-              type="button"
-              className="text-muted"
-              onClick={() => switchTo("reset")}
-            >
-              Forgot your password?
-            </button>
-          )}
-        </div>
+        </main>
 
         {/* Offered before the account is made, not after. A notice you can
             only reach once you have already handed over the data is a record
             of the decision rather than a part of making it. */}
-        <p className="mt-6 text-center text-caption text-muted">
-          <Link to="/privacy" className="text-muted underline">
+        <footer className="pb-6 text-center text-caption">
+          <Link
+            to="/privacy"
+            className="-my-3 inline-block py-3 text-muted underline decoration-hairline underline-offset-4"
+          >
             What Finca keeps about you
           </Link>
-        </p>
+        </footer>
       </div>
     </>
+  );
+}
+
+const ACTION: Record<Mode, string> = {
+  signin: "Sign in",
+  signup: "Create account",
+  magic: "Email me a link",
+  reset: "Email a reset link",
+};
+
+/**
+ * Sign in / Create account.
+ *
+ * Tabs rather than buttons, in the accessibility tree as well as on screen:
+ * the form's own submit is the button named "Sign in", and two controls with
+ * that name and role would leave a screen reader (and every test script that
+ * signs in) guessing which one submits.
+ */
+function Tabs({
+  mode,
+  onChange,
+}: {
+  mode: Mode;
+  onChange: (mode: Mode) => void;
+}) {
+  const tabs: { id: Mode; label: string }[] = [
+    { id: "signin", label: "Sign in" },
+    { id: "signup", label: "Create account" },
+  ];
+  return (
+    <div
+      role="tablist"
+      aria-label="Account"
+      className="relative grid grid-cols-2 rounded-sm bg-raised p-1"
+    >
+      {/* One thumb that slides, not two backgrounds that swap: the movement
+          is what says these are two positions of one switch. */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-[0.625rem] bg-thumb shadow-sm transition-transform duration-(--duration-base) ease-(--ease-out)"
+        style={{ transform: mode === "signup" ? "translateX(100%)" : "none" }}
+      />
+      {tabs.map((tab) => {
+        const selected = tab.id === mode;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(tab.id)}
+            className={`relative py-2.5 text-small font-semibold transition-colors duration-(--duration-tap) ${
+              selected ? "text-ink" : "text-muted"
+            }`}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The heading of a one-field detour, with the way back above it. */
+function SubHeader({
+  mode,
+  onBack,
+}: {
+  mode: Mode;
+  onBack: () => void;
+}) {
+  const copy =
+    mode === "magic"
+      ? {
+          title: "Sign in with a link",
+          body: "No password needed. We will email a link that signs you in.",
+        }
+      : {
+          title: "Reset your password",
+          body: "Enter the address you signed up with and we will email a link to set a new one.",
+        };
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onBack}
+        className="-ml-1.5 -my-2 flex items-center gap-0.5 py-2 text-small font-medium text-accent"
+      >
+        <IconBack className="h-5 w-5" strokeWidth={2} />
+        Sign in
+      </button>
+      <h2 className="mt-3 font-display text-title tracking-tight">
+        {copy.title}
+      </h2>
+      <p className="mt-1.5 text-small leading-relaxed text-muted">
+        {copy.body}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The password, with Show and — on the sign-in tab — Forgot.
+ *
+ * Not built on `Field`, because `Field` is a `<label>` wrapped round its
+ * control, and a button inside a label becomes a candidate for what the label
+ * activates: tapping the word "Password" could have sent somebody off to the
+ * reset screen. Here the label points at the input by id and the button sits
+ * beside it, outside.
+ *
+ * Show is a word, not an eye. It is the one control on the page nobody should
+ * have to decode, and a password typed on a phone keyboard is exactly the
+ * thing worth checking before pressing Sign in.
+ */
+function PasswordField({
+  creating,
+  value,
+  onChange,
+  onForgot,
+}: {
+  creating: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  onForgot: () => void;
+}) {
+  const id = useId();
+  const hintId = useId();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="min-w-0">
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <label htmlFor={id} className="label">
+          Password
+        </label>
+        {!creating && (
+          <button
+            type="button"
+            onClick={onForgot}
+            aria-label="Forgot your password?"
+            className="-my-2 py-2 text-caption font-medium text-accent"
+          >
+            Forgot?
+          </button>
+        )}
+      </div>
+      <div className="relative">
+        <TextInput
+          id={id}
+          type={shown ? "text" : "password"}
+          required
+          minLength={6}
+          autoComplete={creating ? "new-password" : "current-password"}
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-describedby={creating ? hintId : undefined}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="pr-16"
+        />
+        <button
+          type="button"
+          onClick={() => setShown((s) => !s)}
+          aria-pressed={shown}
+          aria-controls={id}
+          className="absolute inset-y-0 right-0 px-4 text-caption font-semibold text-muted"
+        >
+          {shown ? "Hide" : "Show"}
+        </button>
+      </div>
+      {creating && (
+        <span id={hintId} className="mt-1 block text-xs text-muted">
+          At least six characters.
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The form's replacement once something is in the post.
+ *
+ * The reset wording keeps its "if": Supabase answers the same way whether or
+ * not the address has an account, and so should this, or the form becomes a
+ * way to find out who has one.
+ */
+function SentPanel({ sent, onBack }: { sent: Sent; onBack: () => void }) {
+  const address = <span className="font-medium text-ink">{sent.email}</span>;
+  const body =
+    sent.kind === "magic" ? (
+      <>A sign-in link is on its way to {address}.</>
+    ) : sent.kind === "reset" ? (
+      <>
+        If {address} has an account, a link to set a new password is on its
+        way.
+      </>
+    ) : (
+      <>
+        Confirm the account from the email sent to {address}, then come back
+        and sign in.
+      </>
+    );
+  return (
+    <div role="status" className="rise text-center">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent-soft text-accent">
+        <IconMail className="h-7 w-7" />
+      </span>
+      <h2 className="mt-4 font-display text-title tracking-tight">
+        Check your email
+      </h2>
+      <p className="mx-auto mt-2 max-w-[32ch] text-body leading-relaxed text-muted">
+        {body}
+      </p>
+      <Button full className="mt-7" onClick={onBack}>
+        Back to signing in
+      </Button>
+    </div>
   );
 }

@@ -12,6 +12,12 @@
   --ground: #f7f4ef;
   --surface: #fffdf9;
   --raised: #f2ede4;
+  /* The selected half of a switch, sitting in a `--raised` track. It has to
+     read as lifted *out of* the track, so it is lighter than it in both
+     themes — which in the light one is simply the surface, and in the dark
+     one is a step above the raised grey, because the dark surface is darker
+     than its track and a selected tab sunk below the others reads as off. */
+  --thumb: #fffdf9;
   --ink: #1a1714;
   --muted: #6b6259;
   /* The quietest ink: placeholders, the inactive tabs, a figure that is not
@@ -144,6 +150,7 @@
   --ground: #151311;
   --surface: #221e1a;
   --raised: #2c2724;
+  --thumb: #423b35;
   --ink: #ede7de;
   --muted: #a29889;
   /* Here faint can clear 4.5 on a card and still sit well apart from muted,
@@ -229,6 +236,7 @@
   --color-ground: var(--ground);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
+  --color-thumb: var(--thumb);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-faint: var(--faint);

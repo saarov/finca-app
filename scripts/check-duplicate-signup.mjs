@@ -68,7 +68,7 @@ await page.waitForTimeout(600)
 const hint = page.getByRole('button', { name: 'Got it' })
 if (await hint.isVisible().catch(() => false)) { await hint.click(); await page.waitForTimeout(400) }
 
-await page.getByRole('button', { name: 'Create an account' }).click()
+await page.getByRole('tab', { name: 'Create account' }).click()
 await page.waitForTimeout(400)
 await page.getByPlaceholder('you@example.com').fill(EMAIL)
 await page.locator('input[type="password"]').fill(THEIRS)
@@ -95,7 +95,7 @@ check(!(await canSignIn(EMAIL, THEIRS)), 'and the one the stranger supplied does
 
 console.log('\na genuinely new address still works:')
 const FRESH = probe('new-probe')
-await page.getByRole('button', { name: 'Create an account' }).click()
+await page.getByRole('tab', { name: 'Create account' }).click()
 await page.waitForTimeout(400)
 await page.getByPlaceholder('you@example.com').fill(FRESH)
 await page.locator('input[type="password"]').fill('Fresh-passw0rd-3!')

@@ -257,3 +257,13 @@ export function IconSuggest(props: IconProps) {
     </Svg>
   )
 }
+
+/** An envelope — for anything that arrives by email. */
+export function IconMail(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="m4.5 7.5 7.5 5.5 7.5-5.5" />
+    </Svg>
+  )
+}
