@@ -37,6 +37,9 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [error, setError] = useState<string | null>(null)
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   const [added, setAdded] = useState<string | null>(null)
+  // "Not this coffee" on a shelf match: the brew goes back to starting on
+  // the newest bag, and a photographed bag can be added as the new one it is.
+  const [unmatched, setUnmatched] = useState(false)
   // A bag being added holds the recipe back, so the brew is not set up
   // pointing at a coffee that is a moment from existing.
   const [adding, setAdding] = useState(false)
@@ -50,6 +53,7 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
     setError(null)
     setSuggestion(null)
     setAdded(null)
+    setUnmatched(false)
   }, [open])
 
   const method = methodLabel(setup.method)
@@ -61,6 +65,7 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
     setError(null)
     try {
       setSuggestion(await suggestBrew({ method: setup.method, file, text }))
+      setUnmatched(false)
     } catch (e: unknown) {
       setError(e instanceof SuggestError ? e.message : 'Could not reach Claude. Try again in a moment.')
     } finally {
@@ -70,7 +75,8 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
 
   const use = () => {
     if (!suggestion) return
-    applyRecipe({ ...suggestion.setup, coffeeId: added ?? suggestion.shelfCoffee?.id ?? null })
+    const matched = unmatched ? null : suggestion.shelfCoffee
+    applyRecipe({ ...suggestion.setup, coffeeId: added ?? matched?.id ?? null })
     toast(`“${suggestion.name}” is set`)
     onClose()
   }
@@ -120,7 +126,8 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
     >
       {suggestion ? (
         <Result
-          suggestion={suggestion}
+          suggestion={unmatched ? { ...suggestion, shelfCoffee: null } : suggestion}
+          onUnmatch={() => setUnmatched(true)}
           method={method}
           file={file}
           added={added}
@@ -347,6 +354,7 @@ function BagPhoto({
 
 function Result({
   suggestion,
+  onUnmatch,
   method,
   file,
   added,
@@ -354,6 +362,7 @@ function Result({
   onAdding,
 }: {
   suggestion: Suggestion
+  onUnmatch: () => void
   method: string
   file: File | null
   added: string | null
@@ -376,13 +385,20 @@ function Result({
       </div>
 
       {suggestion.shelfCoffee ? (
-        <p className="flex items-start gap-2 text-caption leading-relaxed text-muted">
+        <div className="flex items-start gap-2 text-caption leading-relaxed text-muted">
           <IconCheck className="mt-[3px] h-3.5 w-3.5 shrink-0 text-good" strokeWidth={2.2} />
-          <span>
-            That is <span className="text-ink">{suggestion.shelfCoffee.name}</span> from your Beans;
-            the brew will start out logged against it.
-          </span>
-        </p>
+          <p className="min-w-0 flex-1">
+            Matched to <span className="text-ink">{suggestion.shelfCoffee.name}</span> in your
+            Beans. The brew will be saved to that bag.{' '}
+            <button
+              type="button"
+              onClick={onUnmatch}
+              className="press whitespace-nowrap font-medium text-accent"
+            >
+              Not this coffee
+            </button>
+          </p>
+        </div>
       ) : (
         file &&
         suggestion.label && (

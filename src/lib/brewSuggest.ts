@@ -112,14 +112,66 @@ export async function suggestBrew({
   const text_ = (value: unknown, max: number) =>
     typeof value === 'string' ? value.trim().slice(0, max) : ''
 
+  const label = file && raw.label && typeof raw.label === 'object' ? labelOrNull(raw.label) : null
+  const claimed = coffees.find((coffee) => coffee.id === raw.shelf_coffee_id) ?? null
   return {
     name: text_(raw.name, 40) || `${METHODS[method].label} recipe`,
     summary: text_(raw.summary, 400),
     setup: toSetup(method, raw),
-    label: file && raw.label && typeof raw.label === 'object' ? labelOrNull(raw.label) : null,
-    shelfCoffee: coffees.find((coffee) => coffee.id === raw.shelf_coffee_id) ?? null,
+    label,
+    shelfCoffee: claimed && namesTheCoffee(claimed, [text, label?.name, label?.roaster]) ? claimed : null,
   }
 }
+
+/**
+ * Whether what was given actually names this coffee, before the brew is
+ * pointed at it.
+ *
+ * Claude is asked to match a shelf coffee only when it is clearly the same
+ * one, and still tied a description of some other coffee to Colombia El
+ * Paraiso — a shared country is a strong pull for a model and no evidence at
+ * all, since most shelves hold more than one coffee from the same place. So
+ * the match is checked here, against the words themselves: the description,
+ * and what the label said (which comes back in English, so a Hebrew label
+ * still compares). It stands if one of the words that make the coffee's
+ * name its own appears — Paraiso, Guji, Chelbesa — or, for a coffee whose
+ * name is only a country, if its roaster and that country both do. A match
+ * refused here costs nothing: the brew simply starts on the newest bag, as
+ * it would have without the suggester.
+ */
+function namesTheCoffee(coffee: CoffeeWithBags, given: (string | null | undefined)[]): boolean {
+  const heard = new Set(given.flatMap((part) => words(part ?? '')))
+  const name = words(coffee.name)
+  const own = name.filter((word) => !GENERIC.has(word))
+  if (own.some((word) => heard.has(word))) return true
+  const roaster = words(coffee.roaster ?? '')
+  return (
+    own.length === 0 &&
+    roaster.length > 0 &&
+    roaster.every((word) => heard.has(word)) &&
+    name.some((word) => heard.has(word))
+  )
+}
+
+/** Lower case, accents off, split on anything that is not a letter or digit. */
+function words(text: string): string[] {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 3)
+}
+
+/**
+ * Words in a coffee's name that say nothing about which coffee it is: where
+ * coffee grows, and the words every bag uses. "El" and "La" are already gone
+ * at three letters.
+ */
+const GENERIC = new Set([
+  ...'ethiopia ethiopian kenya kenyan colombia colombian brazil brazilian guatemala guatemalan costa rica rican rwanda rwandan burundi uganda ugandan honduras panama peru peruvian mexico mexican yemen indonesia sumatra java bolivia ecuador salvador nicaragua tanzania india china papua guinea congo malawi zambia hawaii jamaica vietnam thailand myanmar laos philippines nepal timor'.split(' '),
+  ...'coffee coffees roast roasters roastery single origin estate farm finca lot blend espresso filter decaf washed natural honey anaerobic light medium dark house the and'.split(' '),
+])
 
 /**
  * Why there is no recipe, in words that say what to do about it.
