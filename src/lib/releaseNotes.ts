@@ -34,6 +34,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.12',
+    date: '2026-09-26',
+    notes: [
+      '“Suggest a recipe” on the Brew tab: photograph the bag or describe the coffee, and Claude sets up a recipe for the method you have chosen, grind included, worked out from your own recent brews. Nothing changes until you tap “Use this recipe”.',
+      'Photograph a bag that is not in Beans yet and it offers to add it, photo and all, so you do not have to take the picture twice.',
+    ],
+  },
+  {
     version: 'v1.11',
     date: '2026-09-26',
     notes: [

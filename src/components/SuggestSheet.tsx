@@ -1,0 +1,464 @@
+import { useEffect, useRef, useState } from 'react'
+import { Sheet } from './Sheet'
+import { Facts } from './SetupCard'
+import { Button, ErrorNote, Field, Spinner } from './ui'
+import { IconCamera, IconCheck, IconLibrary, IconSuggest } from './Icons'
+import { emptyCoffeeDraft, persistCoffeeDraft } from './CoffeeFields'
+import { useBrewSession } from '../lib/brewSession'
+import { SuggestError, suggestBrew, type Suggestion } from '../lib/brewSuggest'
+import { setupFacts } from '../lib/recipes'
+import { createBag } from '../lib/db'
+import { methodLabel } from '../lib/methods'
+import { todayISODate } from '../lib/format'
+import { toast } from '../lib/toast'
+
+/**
+ * The recipe suggester: a photo of the bag, a few words, or both, and back
+ * comes a recipe for the method already chosen on the tab.
+ *
+ * Two steps in one sheet. First what to go on; then what Claude made of it,
+ * said in a sentence or two with the figures under it, and nothing set on
+ * the tab until "Use this recipe" — the same rule as the label reader, which
+ * fills a form for checking rather than saving a coffee. A suggestion lands
+ * on the tab the way a saved recipe does, whole, and every figure can still
+ * be adjusted there.
+ *
+ * A photo of a bag that is not on the shelf yet ends with an offer to add
+ * it, photo and all, from what the label said. Whoever photographed the bag
+ * to get a recipe would otherwise photograph it a second time to add it —
+ * and a coffee added here is also the one the finish sheet starts on.
+ */
+export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { setup, applyRecipe } = useBrewSession()
+  const [file, setFile] = useState<File | null>(null)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
+  const [added, setAdded] = useState<string | null>(null)
+  // A bag being added holds the recipe back, so the brew is not set up
+  // pointing at a coffee that is a moment from existing.
+  const [adding, setAdding] = useState(false)
+
+  // Fresh every time it opens. A suggestion is for this brew; last time's
+  // photo waiting in the sheet would be for the last bag.
+  useEffect(() => {
+    if (!open) return
+    setFile(null)
+    setText('')
+    setError(null)
+    setSuggestion(null)
+    setAdded(null)
+  }, [open])
+
+  const method = methodLabel(setup.method)
+  const ready = Boolean(file || text.trim())
+
+  const suggest = async () => {
+    if (!ready || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      setSuggestion(await suggestBrew({ method: setup.method, file, text }))
+    } catch (e: unknown) {
+      setError(e instanceof SuggestError ? e.message : 'Could not reach Claude. Try again in a moment.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const use = () => {
+    if (!suggestion) return
+    applyRecipe({ ...suggestion.setup, coffeeId: added ?? suggestion.shelfCoffee?.id ?? null })
+    toast(`“${suggestion.name}” is set`)
+    onClose()
+  }
+
+  return (
+    <Sheet
+      open={open}
+      title={suggestion ? 'Suggested recipe' : `Suggest a ${method.toLowerCase()} recipe`}
+      onClose={onClose}
+      dismissible={!busy}
+      footer={
+        suggestion ? (
+          <div className="flex gap-2">
+            <Button variant="quiet" onClick={() => setSuggestion(null)} disabled={adding}>
+              Back
+            </Button>
+            <Button variant="primary" full onClick={use} disabled={adding} className="py-3.5">
+              Use this recipe
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="primary"
+            full
+            onClick={suggest}
+            disabled={!ready || busy}
+            aria-live="polite"
+            className="py-3.5"
+          >
+            {busy ? (
+              <span className="reading-text">Working out a recipe</span>
+            ) : (
+              <>
+                <IconSuggest className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                Suggest a recipe
+              </>
+            )}
+          </Button>
+        )
+      }
+    >
+      {suggestion ? (
+        <Result
+          suggestion={suggestion}
+          method={method}
+          file={file}
+          added={added}
+          onAdded={setAdded}
+          onAdding={setAdding}
+        />
+      ) : (
+        <Compose
+          file={file}
+          onFile={setFile}
+          text={text}
+          onText={setText}
+          busy={busy}
+          error={error}
+          onSubmit={suggest}
+        />
+      )}
+    </Sheet>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+
+function Compose({
+  file,
+  onFile,
+  text,
+  onText,
+  busy,
+  error,
+  onSubmit,
+}: {
+  file: File | null
+  onFile: (file: File | null) => void
+  text: string
+  onText: (text: string) => void
+  busy: boolean
+  error: string | null
+  onSubmit: () => void
+}) {
+  return (
+    <div className="space-y-4">
+      <BagPhoto file={file} onFile={onFile} busy={busy} />
+
+      <div className="flex items-center gap-3 text-caption text-faint">
+        <span className="h-px flex-1 bg-hairline" />
+        {file ? 'anything to add?' : 'or describe it'}
+        <span className="h-px flex-1 bg-hairline" />
+      </div>
+
+      {/* The comet goes round whichever of the two it is working from: the
+          photo when there is one, the words when there are only words. */}
+      <div className={`rounded-sm ${busy && !file ? 'border-comet comet-thick' : ''}`}>
+        <Field label={file ? 'Notes' : 'Describe it'}>
+          <textarea
+            rows={3}
+            value={text}
+            maxLength={600}
+            disabled={busy}
+            onChange={(e) => onText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) onSubmit()
+            }}
+            className="w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint disabled:opacity-60"
+            placeholder={
+              file
+                ? 'Optional — “make it iced”, “for a big mug”.'
+                : 'A washed Ethiopian, light roast, floral. Or: something sweet and heavy.'
+            }
+          />
+        </Field>
+      </div>
+
+      <p className="text-caption leading-relaxed text-muted">
+        Claude designs it from this and your recent brews, and works the grind out from the
+        settings you have used before. Nothing changes until you choose to use it.
+      </p>
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </div>
+  )
+}
+
+/**
+ * The bag photo, in the label reader's card shape: a tile that becomes the
+ * photo, two lines, two buttons, one height whatever it holds.
+ */
+function BagPhoto({
+  file,
+  onFile,
+  busy,
+}: {
+  file: File | null
+  onFile: (file: File | null) => void
+  busy: boolean
+}) {
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const libraryRef = useRef<HTMLInputElement>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!file) {
+      setPreview(null)
+      return
+    }
+    const url = URL.createObjectURL(file)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0]
+    if (picked) onFile(picked)
+    e.target.value = ''
+  }
+
+  return (
+    <div className={`rounded-lg ${busy && file ? 'border-comet comet-thick' : ''}`}>
+      {/* Two inputs for the same reason as PhotoInput's: `capture` opens the
+          camera but hides the library. */}
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={onChange}
+      />
+      <input ref={libraryRef} type="file" accept="image/*" className="hidden" onChange={onChange} />
+
+      <div className="rounded-lg bg-surface p-4 shadow-sm">
+        <div className="flex items-center gap-3.5">
+          <span className="relative flex h-[72px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-sm bg-accent-soft text-accent">
+            {preview ? (
+              <>
+                <img src={preview} alt="The bag" className="h-full w-full object-cover" />
+                {busy && (
+                  <span
+                    aria-hidden="true"
+                    className="reading-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2"
+                  />
+                )}
+              </>
+            ) : (
+              <IconCamera className="h-6 w-6" strokeWidth={1.7} />
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-lead font-medium leading-snug text-ink">
+              {busy && file ? (
+                <span className="reading-text">Reading the bag</span>
+              ) : file ? (
+                'Bag photo added'
+              ) : (
+                'Photo of the bag'
+              )}
+            </div>
+            {/* The details have to be legible for a photo to be worth
+                sending; saying so before the photo is taken saves a retake. */}
+            <p className="line-clamp-2 min-h-[2lh] text-caption leading-snug text-muted">
+              The name, origin and tasting notes need to be readable in it.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          {file ? (
+            <>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => cameraRef.current?.click()}
+                className="px-3 text-small"
+              >
+                <IconCamera className="h-4 w-4" />
+                Retake
+              </Button>
+              <Button type="button" disabled={busy} onClick={() => onFile(null)} className="px-3 text-small">
+                Remove
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={busy}
+                onClick={() => cameraRef.current?.click()}
+                className="px-3 text-small"
+              >
+                <IconCamera className="h-4 w-4" />
+                Take photo
+              </Button>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => libraryRef.current?.click()}
+                className="px-3 text-small"
+              >
+                <IconLibrary className="h-4 w-4" />
+                Library
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+
+function Result({
+  suggestion,
+  method,
+  file,
+  added,
+  onAdded,
+  onAdding,
+}: {
+  suggestion: Suggestion
+  method: string
+  file: File | null
+  added: string | null
+  onAdded: (coffeeId: string) => void
+  onAdding: (adding: boolean) => void
+}) {
+  return (
+    <div className="note-in space-y-4">
+      <div>
+        <span className="label">{method}</span>
+        <h3 className="mt-1 text-title font-semibold leading-tight text-ink">{suggestion.name}</h3>
+        {suggestion.summary && (
+          <p className="mt-2 text-body leading-relaxed text-muted">{suggestion.summary}</p>
+        )}
+      </div>
+
+      <div className="rounded-lg bg-surface p-4 shadow-xs">
+        <span className="label">The recipe</span>
+        <Facts facts={setupFacts(suggestion.setup, true)} className="mt-1.5 text-body" />
+      </div>
+
+      {suggestion.shelfCoffee ? (
+        <p className="flex items-start gap-2 text-caption leading-relaxed text-muted">
+          <IconCheck className="mt-[3px] h-3.5 w-3.5 shrink-0 text-good" strokeWidth={2.2} />
+          <span>
+            That is <span className="text-ink">{suggestion.shelfCoffee.name}</span> from your Beans;
+            the brew will start out logged against it.
+          </span>
+        </p>
+      ) : (
+        file &&
+        suggestion.label && (
+          <AddToBeans
+            file={file}
+            suggestion={suggestion}
+            added={added}
+            onAdded={onAdded}
+            onAdding={onAdding}
+          />
+        )
+      )}
+    </div>
+  )
+}
+
+/**
+ * The offer to put a photographed bag on the shelf, with what would be saved
+ * spelled out above the button. Saved as it stands rather than through the
+ * form: the fields are on the card to be read first, and anything the label
+ * got wrong is one edit away on the coffee's page.
+ */
+function AddToBeans({
+  file,
+  suggestion,
+  added,
+  onAdded,
+  onAdding,
+}: {
+  file: File
+  suggestion: Suggestion
+  added: string | null
+  onAdded: (coffeeId: string) => void
+  onAdding: (adding: boolean) => void
+}) {
+  const label = suggestion.label!
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const details = [label.roaster, label.region, label.process, label.roast_level && `${label.roast_level} roast`]
+    .filter(Boolean)
+    .join(' · ')
+  const today = todayISODate()
+  const roastDate = label.roast_date && label.roast_date <= today ? label.roast_date : null
+
+  const add = async () => {
+    setSaving(true)
+    onAdding(true)
+    setError(null)
+    try {
+      const coffee = await persistCoffeeDraft({
+        ...emptyCoffeeDraft(),
+        name: label.name ?? '',
+        roaster: label.roaster ?? '',
+        region: label.region ?? '',
+        process: label.process ?? '',
+        variety: label.variety ?? '',
+        roast_level: label.roast_level ?? '',
+        notes: label.notes ?? '',
+        photoFile: file,
+      })
+      // Today when the label gives no roast date, the same default as the
+      // new-coffee form's: it is a bag bought about now.
+      await createBag({ coffee_id: coffee.id, roast_date: roastDate ?? today })
+      onAdded(coffee.id)
+      toast(`Added ${coffee.name} to Beans`)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not add that coffee.')
+    } finally {
+      setSaving(false)
+      onAdding(false)
+    }
+  }
+
+  return (
+    <div className="rounded-lg border border-hairline p-4">
+      <span className="label">{added ? 'In your Beans' : 'Not in your Beans yet'}</span>
+      <div className="mt-1.5 truncate text-body font-medium text-ink">{label.name}</div>
+      {details && <p className="mt-0.5 truncate text-caption text-muted">{details}</p>}
+      {label.notes && <p className="mt-0.5 truncate text-caption text-muted">{label.notes}</p>}
+      {added ? (
+        <p className="note-in mt-3 flex items-center gap-2 text-caption text-muted">
+          <IconCheck className="h-3.5 w-3.5 shrink-0 text-good" strokeWidth={2.2} />
+          Added with this photo. The brew will start out logged against it.
+        </p>
+      ) : (
+        <>
+          <Button full onClick={add} disabled={saving} className="mt-3 text-small">
+            {saving ? <Spinner /> : 'Add to Beans, with this photo'}
+          </Button>
+          {error && (
+            <div className="mt-3">
+              <ErrorNote>{error}</ErrorNote>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

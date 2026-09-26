@@ -1,0 +1,235 @@
+/**
+ * suggest-brew — designs a recipe for the Brew tab from a bag photo, a few
+ * words, or both.
+ *
+ * The browser sends the method already chosen on the tab, the photo (shrunk
+ * the same way the label reader's is) and/or the description, and a little
+ * of the person's own record: their grinder, whether they write grind as
+ * numbers or words, their recent brews with this method, and the names of
+ * the coffees on their shelf. What comes back is a short description and the
+ * figures the tab is made of, which the app shows before anything is set —
+ * nothing here writes to the database.
+ *
+ * Why the history goes along: a grind can only be suggested in the person's
+ * own grinder's numbers by someone who has seen those numbers, next to how
+ * the brews they made came out. Without it the best anyone could say is
+ * "medium-fine". It is the person's own data read with their own session,
+ * and it is trimmed on the phone before it is sent (see src/lib/brewSuggest.ts).
+ *
+ * Why the shelf goes along: a photo of a bag already on the shelf should be
+ * recognised as that bag — including a Hebrew label for a coffee saved under
+ * its English name, which no string match on the phone would catch — so the
+ * app can link the brew to it instead of offering to add it a second time.
+ *
+ * The key, the JWT check and the daily allowance are the same as scan-bag's;
+ * see _shared/common.ts. The two share one allowance.
+ */
+import {
+  CORS,
+  IMAGE_TYPES,
+  MAX_IMAGE_CHARS,
+  callTool,
+  claimAllowance,
+  reply,
+} from '../_shared/common.ts'
+import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
+
+/**
+ * What Claude needs to know about each method to fill the Brew tab in —
+ * kept to the tab's own vocabulary. Mirrors src/lib/methods.ts: the stage
+ * names and their order for the two immersion methods are the ones the app
+ * draws, and a plan with a different number of stages would be dropped.
+ */
+const METHODS: Record<string, string> = {
+  pourover: `Pour-over (V60 and similar). "ratio" is grams of water per gram of coffee (e.g. 16 for 1:16). "target_s" is the total brew time including drawdown. You may give "pours": a staged plan of 1 to 5 pours, the first being the bloom, each with the cumulative grams of water on the scale when that pour ends (the last equals the full brew water, which is dose × ratio, less any ice) and the second it starts (the bloom at 0). Also give "drawdown_at_s", when the last pour is done and the bed drains, before target_s. Leave "pours" null for a simple one-go brew. Pour-over can be brewed iced (Japanese method): set "iced" and "ice_pct", the share of the recipe's total water that goes in the carafe as ice (10–70; 30–40 is usual) — the dose × ratio stays the whole recipe, and the pours add up to the rest.`,
+  espresso: `Espresso. "ratio" is grams of liquid in the cup per gram of dry coffee (e.g. 2 for a 1:2 shot). "target_s" is the shot time in seconds. No stages, no ice.`,
+  aeropress: `AeroPress. "ratio" is grams of water per gram of coffee. "target_s" is the total time until the press is finished. You may give "stage_starts": exactly three start times in seconds for its stages in order — Pour (always 0), Steep, Press — each at least 5 s after the one before and before target_s. No ice.`,
+  frenchpress: `French press. "ratio" is grams of water per gram of coffee. "target_s" is the total time until plunging. You may give "stage_starts": exactly three start times in seconds for its stages in order — Pour (always 0), Steep, Break crust — each at least 5 s after the one before and before target_s. No ice.`,
+}
+
+const TOOL = {
+  name: 'suggest_recipe',
+  description: 'Set up the Brew tab with a recipe for this coffee.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      usable: {
+        type: 'boolean',
+        description:
+          'False only if there is nothing to go on: a photo that is not a coffee bag, or whose details cannot be read, with no description that says what the coffee is or what is wanted.',
+      },
+      name: {
+        type: 'string',
+        description:
+          'A short name for the recipe, at most 28 characters, e.g. "Bright Guji V60" or "Sweet Brazil shot".',
+      },
+      summary: {
+        type: 'string',
+        description:
+          'One or two plain sentences, at most 240 characters, saying why this recipe suits this coffee and, if you changed the grind from their last brew, why. No markdown, no lists.',
+      },
+      dose_g: { type: 'number', description: 'Dry coffee in grams, to half a gram.' },
+      ratio: { type: 'number', description: 'See the method notes. To a tenth.' },
+      target_s: { type: 'integer', description: 'See the method notes.' },
+      temp_c: { type: ['integer', 'null'], description: 'Water temperature in °C.' },
+      grind: {
+        type: ['string', 'null'],
+        description:
+          'The setting alone, as it goes in the grind field: e.g. "24" or "1.5.0" in their grinder\'s numbers, or "Medium-fine" in words. At most 14 characters, never a sentence; any reasoning goes in the summary. Null if there is no sensible setting to give.',
+      },
+      iced: { type: 'boolean', description: 'Pour-over only; false otherwise.' },
+      ice_pct: { type: ['integer', 'null'], description: 'Pour-over only, when iced.' },
+      pours: {
+        type: ['array', 'null'],
+        description: 'Pour-over only. See the method notes.',
+        items: {
+          type: 'object',
+          properties: {
+            at_s: { type: 'integer' },
+            water_g: { type: 'number' },
+          },
+          required: ['at_s', 'water_g'],
+        },
+      },
+      drawdown_at_s: { type: ['integer', 'null'], description: 'Pour-over only.' },
+      stage_starts: {
+        type: ['array', 'null'],
+        items: { type: 'integer' },
+        description: 'AeroPress and French press only. See the method notes.',
+      },
+      shelf_coffee_id: {
+        type: ['string', 'null'],
+        description:
+          'The id of the coffee on their shelf that the photo or description is clearly the same coffee as: named outright, or the same roaster and the same farm, lot or region. An origin or style alone ("a Brazil", "a natural Ethiopian") is not enough. Null otherwise.',
+      },
+      label: {
+        type: ['object', 'null'],
+        description:
+          'Only when a photo of a bag was given: what its label says. Null when there is no photo or no readable label.',
+        properties: LABEL_PROPERTIES,
+        required: LABEL_KEYS,
+      },
+    },
+    required: [
+      'usable',
+      'name',
+      'summary',
+      'dose_g',
+      'ratio',
+      'target_s',
+      'temp_c',
+      'grind',
+      'iced',
+      'ice_pct',
+      'pours',
+      'drawdown_at_s',
+      'stage_starts',
+      'shelf_coffee_id',
+      'label',
+    ],
+  },
+}
+
+const PROMPT = `You are an experienced barista helping someone set up their next brew in a coffee app. Design one recipe for the method below, for the coffee in the photo and/or description, and fill it in with the suggest_recipe tool.
+
+Method: {method}
+
+Their grinder: {grinder}
+They write grind settings as: {format}
+
+Their recent brews with this method, newest first (rating out of 10; "next time" is what they noted about the grind afterwards):
+{brews}
+
+The coffees on their shelf:
+{shelf}
+
+{request}
+
+How to decide:
+- Use what you know about the coffee (origin, process, roast level, tasting notes) to choose dose, ratio, temperature and time. A description may instead ask for a style of cup ("something sweet for iced", "a bigger mug") — honour it.
+- If they have brewed this same coffee before, start from their best-rated brew of it and adjust using its rating and their grind note rather than starting over.
+- For the grind, work in their grinder's own scale: take the settings they have actually used with this method as the reference, and move from the closest one (same coffee first, then similar roast) by what the coffee needs. {grind_rule}
+- Keep it practical for a home brewer: round numbers, nothing exotic.
+- The summary talks to them directly ("you"), in the voice of someone who brews coffee, not a manual.`
+
+const GRIND_WITH_HISTORY =
+  'If their grind note says finer or coarser, apply it.'
+const GRIND_NUMBERS_NO_HISTORY =
+  'They have no grind history for this method, so leave grind null unless their grinder is one you know well enough to give a setting on its own scale.'
+const GRIND_WORDS = 'Write the grind in plain words, e.g. "Medium-fine".'
+
+const MAX_TEXT = 600
+/** The history and shelf are trimmed on the phone; this is only a backstop. */
+const MAX_CONTEXT_CHARS = 20_000
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  if (req.method !== 'POST') return reply(405, { error: 'method' })
+
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
+  if (!apiKey) return reply(503, { error: 'not_configured' })
+
+  let body: {
+    method?: unknown
+    image?: unknown
+    media_type?: unknown
+    text?: unknown
+    context?: { grinder?: unknown; grind_format?: unknown; brews?: unknown; shelf?: unknown }
+  }
+  try {
+    body = await req.json()
+  } catch {
+    return reply(400, { error: 'bad_request' })
+  }
+
+  const method = typeof body.method === 'string' ? body.method : ''
+  if (!METHODS[method]) return reply(400, { error: 'bad_request' })
+
+  const image = typeof body.image === 'string' && body.image.length > 0 ? body.image : null
+  const mediaType = typeof body.media_type === 'string' ? body.media_type : 'image/jpeg'
+  if (image && (image.length > MAX_IMAGE_CHARS || !IMAGE_TYPES.includes(mediaType))) {
+    return reply(400, { error: 'bad_request' })
+  }
+  const text = typeof body.text === 'string' ? body.text.trim().slice(0, MAX_TEXT) : ''
+  if (!image && !text) return reply(400, { error: 'bad_request' })
+
+  const context = body.context ?? {}
+  if (JSON.stringify(context).length > MAX_CONTEXT_CHARS) return reply(400, { error: 'bad_request' })
+  const grinder = typeof context.grinder === 'string' && context.grinder.trim() ? context.grinder.trim() : null
+  const words = context.grind_format === 'words'
+  const brews = Array.isArray(context.brews) ? context.brews : []
+  const shelf = Array.isArray(context.shelf) ? context.shelf : []
+
+  const refused = await claimAllowance(req)
+  if (refused) return refused
+
+  const today = new Date().toISOString().slice(0, 10)
+  const request = [
+    image ? `The photo is of the bag. ${LABEL_RULES.replace('{today}', today)} Put what the label says in "label".` : 'There is no photo.',
+    text ? `What they wrote: """${text}"""` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+  const hasGrinds = brews.some((b) => b && typeof b === 'object' && 'grind' in b && b.grind)
+
+  const prompt = PROMPT.replace('{method}', METHODS[method])
+    .replace('{grinder}', grinder ?? 'not given')
+    .replace('{format}', words ? 'words' : 'numbers on their grinder')
+    .replace('{brews}', brews.length ? brews.map((b) => JSON.stringify(b)).join('\n') : 'none yet')
+    .replace('{shelf}', shelf.length ? shelf.map((c) => JSON.stringify(c)).join('\n') : 'empty')
+    .replace('{request}', request)
+    .replace('{grind_rule}', words ? GRIND_WORDS : hasGrinds ? GRIND_WITH_HISTORY : GRIND_NUMBERS_NO_HISTORY)
+
+  const content: unknown[] = []
+  if (image) {
+    content.push({ type: 'image', source: { type: 'base64', media_type: mediaType, data: image } })
+  }
+  content.push({ type: 'text', text: prompt })
+
+  const answer = await callTool(apiKey, TOOL, content, 1500)
+  if ('failed' in answer) return answer.failed
+
+  const { usable, ...suggestion } = answer.input
+  if (!usable) return reply(422, { error: 'unreadable' })
+  return reply(200, { suggestion })
+})

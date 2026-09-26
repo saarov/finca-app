@@ -9,7 +9,8 @@ import { useAuth } from '../lib/auth'
  * describes a different app than the one it ships with is worse than none —
  * it reads as boilerplate and nobody believes the rest of it. If the tables
  * or the processors change, this changes with them — as it did when the
- * label reader (supabase/functions/scan-bag) brought Anthropic in.
+ * label reader (supabase/functions/scan-bag) brought Anthropic in, and the
+ * recipe suggester (suggest-brew) widened what goes to it.
  */
 export function Privacy() {
   // Read before signing up as well as after, so back has two meanings.
@@ -38,8 +39,9 @@ export function Privacy() {
             you bought them in. Any photos you add.
           </P>
           <P>
-            If you use the label reader, the time of each scan, so there can be a daily limit on
-            it. Not the photo, and not what was read from it — only that a scan happened.
+            If you use the label reader or recipe suggestions, the time of each one, so there can
+            be a daily limit on them. Not the photo, not what you wrote, and not what came back —
+            only that it happened.
           </P>
           <P>That is the whole list. There is nothing else, and nothing is inferred about you.</P>
         </Section>
@@ -65,12 +67,14 @@ export function Privacy() {
             password reset.
           </P>
           <P>
-            One more is used only when you ask for it. <B>Anthropic</B> reads bag labels: when you
-            scan a label, that one photo is sent to Anthropic's Claude to be read, and the details
-            it finds come back to the form for you to check. Nothing else goes with it — not your
-            email, not your brews, not your other coffees. Under Anthropic's commercial terms, what
-            is sent this way is not used to train its models. If you never scan a label, nothing
-            is ever sent to Anthropic.
+            One more is used only when you ask for it. <B>Anthropic</B>'s Claude reads bag labels
+            and suggests recipes. When you scan a label, that one photo is sent, and nothing else
+            with it. When you ask for a recipe, the photo or words you gave go along with a little
+            of your own record so the suggestion fits your kit: your grinder's name, your recent
+            brews with that method (the coffee, the figures, the grind and the rating), and the
+            names of the coffees on your shelf. Never your email or your notes. Under Anthropic's
+            commercial terms, what is sent this way is not used to train its models. If you never
+            use either, nothing is ever sent to Anthropic.
           </P>
           <P>Nothing goes anywhere else.</P>
         </Section>

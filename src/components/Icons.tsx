@@ -243,3 +243,17 @@ export function IconScan(props: IconProps) {
     </Svg>
   )
 }
+
+/**
+ * Two sparks: the recipe suggester. The one mark that already means
+ * "something will be worked out for you", so it is used for that and nothing
+ * else.
+ */
+export function IconSuggest(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M10 4.5 11.6 9l4.4 1.6-4.4 1.6L10 16.7l-1.6-4.5L4 10.6 8.4 9z" />
+      <path d="M17.5 14.5 18.3 16.7l2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />
+    </Svg>
+  )
+}

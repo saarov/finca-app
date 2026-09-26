@@ -66,6 +66,13 @@ export interface BrewSetup {
    * written before recipes existed, which reads the same as null.
    */
   recipeId?: string | null
+  /**
+   * The coffee a suggested recipe was designed for, when it is one on the
+   * shelf, so the finish sheet can start on that bag instead of the newest.
+   * Not part of a recipe (see RECIPE_FIELDS): loading a saved one clears it,
+   * because a saved recipe is not about any one bag.
+   */
+  coffeeId?: string | null
 }
 
 const STORAGE_KEY = 'brew:session'

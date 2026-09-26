@@ -370,6 +370,37 @@ const POUR_LABELS = ['First pour', 'Second pour', 'Third pour', 'Fourth pour']
 const POUR_HINT = 'Steady spiral'
 const FINAL_POUR_HINT = 'Finish to full weight'
 
+/**
+ * A pour-over plan built from scratch: the bloom, then each pour to its
+ * cumulative share of the water, then the drawdown.
+ *
+ * For a plan that arrives whole rather than being edited into shape — the
+ * recipe suggester's. The bloom and drawdown are the method's own, so a
+ * suggested plan wears the same names and hints as one built by hand, and
+ * the pours are counted with the same labels `addPour` gives them. The last
+ * pour lands on the full weight whatever the share it was given.
+ */
+export function pourPlan(pours: { atS: number; waterPct: number }[], drawdownAtS: number): Stage[] {
+  const own = METHODS.pourover.stages
+  const bloom = own.find((s) => s.id === 'bloom')!
+  const drawdown = own.find((s) => s.id === 'drawdown')!
+  const stages: Stage[] = pours.map((pour, i) => {
+    const waterPct = i === pours.length - 1 ? 1 : pour.waterPct
+    if (i === 0) return { ...bloom, atS: pour.atS, waterPct }
+    const last = i === pours.length - 1
+    return {
+      id: `pour${i}`,
+      label: POUR_LABELS[i - 1],
+      short: String(i),
+      atS: pour.atS,
+      waterPct,
+      hint: last ? FINAL_POUR_HINT : POUR_HINT,
+    }
+  })
+  stages.push({ ...drawdown, atS: drawdownAtS })
+  return stages
+}
+
 /** The positions in `stages` of the stages that actually pour. */
 function pourIndices(stages: Stage[]): number[] {
   const found: number[] = []

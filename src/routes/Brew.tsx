@@ -17,6 +17,7 @@ import {
 } from '../components/ui'
 import { IconSettings } from '../components/Icons'
 import { SetupCard } from '../components/SetupCard'
+import { SuggestSheet } from '../components/SuggestSheet'
 import { usePourEgg } from '../components/PourEgg'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
@@ -24,6 +25,7 @@ import { PourGraph } from '../components/PourGraph'
 import { useBrewSession } from '../lib/brewSession'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
 import { cacheOwner } from '../lib/readCache'
+import { useOnline } from '../lib/connection'
 import { adviceLabel } from '../lib/grindAdvice'
 import { DialInReference } from '../components/DialInSheet'
 import { useAsync } from '../lib/useAsync'
@@ -63,6 +65,8 @@ const lastGrindSeen = new Map<string, LastGrind | null>()
 export function Brew() {
   const { setup, timer, patchSetup, selectMethod } = useBrewSession()
   const [finishing, setFinishing] = useState(false)
+  const [suggesting, setSuggesting] = useState(false)
+  const online = useOnline()
   const { startDelayS } = useStartDelay()
   const { planView, setPlanView } = usePlanView()
   const leadIn = useLeadIn(startDelayS, timer.start)
@@ -141,6 +145,7 @@ export function Brew() {
         <Collapse open={!timer.started} animateOnMount={false}>
           <SetupCard
             note={lastGrind?.advice ? <GrindNote lastGrind={lastGrind} /> : undefined}
+            onSuggest={online ? () => setSuggesting(true) : undefined}
             onAdjust={() =>
               recipeRef.current?.scrollIntoView({
                 // An explicit behaviour overrides the stylesheet's
@@ -151,6 +156,7 @@ export function Brew() {
             }
           />
         </Collapse>
+        <SuggestSheet open={suggesting} onClose={() => setSuggesting(false)} />
 
         <TimerFace
           elapsedMs={timer.elapsedMs}

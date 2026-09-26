@@ -1,0 +1,272 @@
+import { supabase } from './supabase'
+import { getProfile, listBrews, listCoffees } from './db'
+import { setupForMethod, type BrewSetup } from './brewSession'
+import {
+  DEFAULT_ICE_PCT,
+  MAX_ICE_PCT,
+  METHODS,
+  MIN_ICE_PCT,
+  MIN_STAGE_G,
+  MIN_STAGE_S,
+  iceSplit,
+  pourPlan,
+  recipeWaterG,
+  targetWaterG,
+  type MethodId,
+} from './methods'
+import { clamp, daysOffRoast, round } from './format'
+import { LIMIT_MESSAGE, cleanLabel, errorCode, photoPayload, type LabelFields } from './labelScan'
+import type { CoffeeWithBags } from './types'
+
+/**
+ * A recipe for the Brew tab, designed by Claude from a bag photo, a few
+ * words, or both.
+ *
+ * The photo goes to the `suggest-brew` Edge Function with the method already
+ * chosen on the tab and a small slice of the person's own record — see that
+ * function for why each part is sent. What comes back is checked here before
+ * it goes anywhere near the tab: every figure clamped to something the tab
+ * can hold, and a stage plan that does not add up dropped rather than
+ * repaired, because a plan the steppers would refuse to produce is a plan
+ * the timer would run badly. Nothing is set until the person says so.
+ */
+
+export interface Suggestion {
+  name: string
+  summary: string
+  setup: BrewSetup
+  /** What the bag's label says, when a photo was read. */
+  label: LabelFields | null
+  /** The coffee on the shelf this was recognised as, if any. */
+  shelfCoffee: CoffeeWithBags | null
+}
+
+export class SuggestError extends Error {}
+
+/** How many of this method's brews go along: enough to see a grinder's range. */
+const HISTORY = 12
+/** How many shelf coffees go along, newest first. */
+const SHELF = 60
+
+export async function suggestBrew({
+  method,
+  file,
+  text,
+}: {
+  method: MethodId
+  file: File | null
+  text: string
+}): Promise<Suggestion> {
+  // The context is a nicety, not a requirement: a history that will not load
+  // still leaves a photo worth answering.
+  const [image, brews, coffees, profile] = await Promise.all([
+    file ? photoPayload(file) : Promise.resolve(null),
+    listBrews().catch(() => []),
+    listCoffees().catch(() => [] as CoffeeWithBags[]),
+    getProfile().catch(() => null),
+  ])
+
+  const { data, error } = await supabase.functions.invoke('suggest-brew', {
+    body: {
+      method,
+      image,
+      media_type: 'image/jpeg',
+      text: text.trim(),
+      context: {
+        grinder: profile?.default_grinder ?? null,
+        grind_format: profile?.grind_format ?? 'numbers',
+        brews: brews
+          // The ones that say something: a grind to calibrate against, or a
+          // rating to learn from. A brew logged with neither only takes up
+          // room that an older, informative one could have had.
+          .filter((brew) => brew.method === method && (brew.grind_setting || brew.rating))
+          .slice(0, HISTORY)
+          .map((brew) => {
+            const coffee = brew.bag?.coffee
+            const water = recipeWaterG(brew)
+            return {
+              coffee: coffee ? [coffee.name, coffee.roaster].filter(Boolean).join(' · ') : null,
+              days_off_roast: daysOffRoast(brew.bag?.roast_date),
+              dose_g: brew.dose_g,
+              ratio: brew.dose_g && water ? round(water / brew.dose_g, 1) : null,
+              time_s: brew.actual_time_s,
+              temp_c: brew.water_temp_c,
+              grind: brew.grind_setting,
+              next_time: brew.grind_advice,
+              rating: brew.rating,
+              iced: brew.is_iced || undefined,
+            }
+          }),
+        shelf: coffees.slice(0, SHELF).map((coffee) => ({
+          id: coffee.id,
+          name: coffee.name,
+          roaster: coffee.roaster,
+        })),
+      },
+    },
+  })
+
+  if (error) throw new SuggestError(messageFor(await errorCode(error), Boolean(file)))
+
+  const raw = (data?.suggestion ?? {}) as Record<string, unknown>
+  const text_ = (value: unknown, max: number) =>
+    typeof value === 'string' ? value.trim().slice(0, max) : ''
+
+  return {
+    name: text_(raw.name, 40) || `${METHODS[method].label} recipe`,
+    summary: text_(raw.summary, 400),
+    setup: toSetup(method, raw),
+    label: file && raw.label && typeof raw.label === 'object' ? labelOrNull(raw.label) : null,
+    shelfCoffee: coffees.find((coffee) => coffee.id === raw.shelf_coffee_id) ?? null,
+  }
+}
+
+function messageFor(code: string | undefined, photo: boolean): string {
+  switch (code) {
+    case 'unreadable':
+      return photo
+        ? 'Could not make out the bag. The name, origin and tasting notes need to be readable.'
+        : 'Not enough to go on. Say what the coffee is, or what kind of cup you are after.'
+    case 'limit':
+      return LIMIT_MESSAGE
+    case 'not_configured':
+      return 'Suggestions are not set up yet.'
+    default:
+      return 'Could not reach Claude. Try again in a moment.'
+  }
+}
+
+/** A label with nothing on it is no label; the offer to add it would be empty. */
+function labelOrNull(raw: object): LabelFields | null {
+  const label = cleanLabel(raw as Record<string, unknown>)
+  return label.name ? label : null
+}
+
+const num = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null
+
+/**
+ * The tab's setup a suggestion describes, laid over the method's defaults
+ * like a saved recipe is (see `setupFromRecipe`), with every figure held to
+ * what the tab could have been set to by hand.
+ */
+export function toSetup(method: MethodId, raw: Record<string, unknown>): BrewSetup {
+  const def = METHODS[method]
+  const base = setupForMethod(method)
+  const espresso = method === 'espresso'
+
+  const doseG = clamp(round((num(raw.dose_g) ?? def.defaultDoseG) * 2, 0) / 2, 3, 80)
+  const ratio = clamp(round(num(raw.ratio) ?? def.defaultRatio, 1), espresso ? 1 : 5, espresso ? 5 : 25)
+  const targetS = clamp(Math.round(num(raw.target_s) ?? def.defaultTargetS), 10, 1800)
+  const temp = num(raw.temp_c)
+  const iced = def.supportsIce && raw.iced === true
+  const icePct = iced
+    ? clamp(Math.round(num(raw.ice_pct) ?? DEFAULT_ICE_PCT), MIN_ICE_PCT, MAX_ICE_PCT)
+    : DEFAULT_ICE_PCT
+
+  const setup: BrewSetup = {
+    ...base,
+    doseG,
+    ratio,
+    targetS,
+    useTarget: true,
+    tempC: temp === null ? null : clamp(Math.round(temp), 70, 100),
+    // A setting, not a sentence. The tool asks for the setting alone, but
+    // one explanation that slipped into the field would read as nonsense cut
+    // off in the grind box, so anything that long is left for the person.
+    grind: typeof raw.grind === 'string' && raw.grind.trim().length <= 16 ? raw.grind.trim() : '',
+    iced,
+    icePct,
+    recipeId: null,
+  }
+
+  const brewWater = iceSplit(targetWaterG(doseG, ratio), iced, icePct).brewWaterG
+  const stages =
+    method === 'pourover'
+      ? pourStages(raw, targetS, brewWater)
+      : def.stages.length > 0
+        ? immersionStages(raw, method, targetS)
+        : null
+  if (stages) {
+    setup.useStages = true
+    setup.timedStages = stages.timed
+    setup.stages = stages.stages
+  }
+  return setup
+}
+
+/**
+ * A suggested pour-over plan, or null for a one-go brew or one that does not
+ * add up. The weights have to climb by at least the smallest step the bar
+ * allows; the times, if they are usable, have to climb the same way and end
+ * before the target. Weights that add up with times that do not still make a
+ * plan — one poured by the scale, the way many people pour anyway.
+ */
+function pourStages(raw: Record<string, unknown>, targetS: number, brewWater: number) {
+  if (!Array.isArray(raw.pours)) return null
+  const pours = raw.pours
+    .map((pour) => ({ atS: num(pour?.at_s), waterG: num(pour?.water_g) }))
+    .filter((pour): pour is { atS: number | null; waterG: number } => pour.waterG !== null)
+  const range = METHODS.pourover.pourRange!
+  if (pours.length < range.min || pours.length > range.max || pours.length !== raw.pours.length) {
+    return null
+  }
+
+  // Shares of the last pour's weight rather than of the brew water: Claude's
+  // total and the tab's can differ by a gram or two of rounding, and the last
+  // pour has to land exactly on the full weight either way.
+  const total = pours[pours.length - 1].waterG
+  let previous = 0
+  for (const pour of pours) {
+    if (pour.waterG - previous < (MIN_STAGE_G * total) / Math.max(brewWater, 1)) return null
+    previous = pour.waterG
+  }
+
+  let timed = pours[0].atS === 0
+  let last = 0
+  pours.forEach((pour, i) => {
+    if (i === 0) return
+    if (pour.atS === null || pour.atS < last + MIN_STAGE_S) timed = false
+    else last = pour.atS
+  })
+  if (last > targetS - 2 * MIN_STAGE_S) timed = false
+
+  // Untimed, the plan still needs times on it for the day the switch is
+  // turned on: spread over the first three quarters of the target, the
+  // drawdown after.
+  const span = targetS * 0.75
+  const starts = timed
+    ? pours.map((pour) => pour.atS as number)
+    : pours.map((_, i) => Math.round((span * i) / pours.length))
+  const lastStart = starts[starts.length - 1]
+  const drawdown = clamp(
+    Math.round(timed ? (num(raw.drawdown_at_s) ?? lastStart + 30) : span),
+    lastStart + MIN_STAGE_S,
+    targetS - MIN_STAGE_S,
+  )
+
+  return {
+    timed,
+    stages: pourPlan(
+      pours.map((pour, i) => ({ atS: starts[i], waterPct: pour.waterG / total })),
+      drawdown,
+    ),
+  }
+}
+
+/** The method's own stages at the suggested times, or null if they do not fit. */
+function immersionStages(raw: Record<string, unknown>, method: MethodId, targetS: number) {
+  const own = METHODS[method].stages
+  if (!Array.isArray(raw.stage_starts) || raw.stage_starts.length !== own.length) return null
+  const starts = raw.stage_starts.map(num)
+  if (starts[0] !== 0) return null
+  for (let i = 1; i < starts.length; i += 1) {
+    const at = starts[i]
+    if (at === null || at < (starts[i - 1] as number) + MIN_STAGE_S) return null
+  }
+  if ((starts[starts.length - 1] as number) > targetS - MIN_STAGE_S) return null
+  return {
+    timed: true,
+    stages: own.map((stage, i) => ({ ...stage, atS: Math.round(starts[i] as number) })),
+  }
+}

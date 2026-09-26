@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Sheet } from './Sheet'
 import { Button, Collapse, ErrorNote, Field, TextInput } from './ui'
-import { IconCheck, IconChevron, IconEdit } from './Icons'
+import { IconCheck, IconChevron, IconEdit, IconSuggest } from './Icons'
 import { useBrewSession } from '../lib/brewSession'
 import { createRecipe, deleteRecipe, listRecipes, updateRecipe } from '../lib/db'
 import {
@@ -42,8 +42,20 @@ import type { Recipe } from '../lib/types'
  *
  * If recipes cannot be read at all — no table, or a refusal — the picker is
  * left out and the card is the figures and the note alone.
+ *
+ * `onSuggest` opens the recipe suggester, and is only passed with a
+ * connection: offline there is nothing it could do, and a row that answers
+ * every tap with an error is worse than no row.
  */
-export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () => void }) {
+export function SetupCard({
+  note,
+  onAdjust,
+  onSuggest,
+}: {
+  note?: ReactNode
+  onAdjust: () => void
+  onSuggest?: () => void
+}) {
   const { setup, applyRecipe, patchSetup } = useBrewSession()
   const { data: fetched, error, reload, setData } = useAsync(listRecipes)
   if (fetched) recipesSeen = { owner: cacheOwner(), list: fetched }
@@ -100,6 +112,21 @@ export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () =
           </div>
           <Facts facts={setupFacts(setup)} className="mt-1.5 text-lead" />
         </div>
+        {/* A row of the card rather than a button beside it: a suggestion is
+            another way of arriving at the figures just above, the same as
+            the recipe picker is. Held open with a height when the
+            connection comes and goes, like the note under it. */}
+        <Collapse open={Boolean(onSuggest)} animateOnMount={false}>
+          <button
+            type="button"
+            onClick={onSuggest}
+            className="press flex min-h-11 w-full items-center gap-2.5 border-t border-hairline px-4 py-2.5 text-left"
+          >
+            <IconSuggest className="h-[18px] w-[18px] shrink-0 text-accent" strokeWidth={1.7} />
+            <span className="text-small font-medium text-accent">Suggest a recipe</span>
+            <IconChevron className="ml-auto h-3.5 w-3.5 shrink-0 text-faint" strokeWidth={2} />
+          </button>
+        </Collapse>
         {/* A note that is known when the card mounts is simply there; one
             that arrives after (the first visit, or a method switch) opens on
             a height rather than shoving the timer down in one frame. */}
@@ -157,7 +184,9 @@ export function Facts({ facts, className = '' }: { facts: SetupFact[]; className
       {facts.map((fact, i) => (
         <span key={fact.key} className={fact.unset ? 'text-faint' : undefined}>
           {i > 0 && <span className="text-faint"> · </span>}
-          {fact.text}
+          {/* Each figure kept whole — "4 stages" broken across two lines
+              reads as a 4 and a word — so a long line breaks at a dot. */}
+          <span className="whitespace-nowrap">{fact.text}</span>
         </span>
       ))}
     </p>

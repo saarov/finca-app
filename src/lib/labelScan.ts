@@ -35,25 +35,25 @@ export interface LabelFields {
 export class LabelScanError extends Error {}
 
 export async function scanBagLabel(file: File): Promise<LabelFields> {
-  const blob = await compressImage(file)
-  const image = await toBase64(blob)
-
   const { data, error } = await supabase.functions.invoke('scan-bag', {
-    body: { image, media_type: 'image/jpeg' },
+    body: { image: await photoPayload(file), media_type: 'image/jpeg' },
   })
+  if (error) throw new LabelScanError(messageFor(await errorCode(error)))
+  return cleanLabel(data?.fields ?? {})
+}
 
-  if (error) {
-    const code =
-      error instanceof FunctionsHttpError
-        ? await error.context
-            .json()
-            .then((body: { error?: string }) => body.error)
-            .catch(() => undefined)
-        : undefined
-    throw new LabelScanError(messageFor(code))
-  }
+/** The photo as the functions take it: shrunk, then base64 without the prefix. */
+export async function photoPayload(file: File): Promise<string> {
+  return toBase64(await compressImage(file))
+}
 
-  return clean(data?.fields ?? {})
+/** The short code a function answered an error with (`limit`, `unreadable`…). */
+export async function errorCode(error: unknown): Promise<string | undefined> {
+  if (!(error instanceof FunctionsHttpError)) return undefined
+  return error.context
+    .json()
+    .then((body: { error?: string }) => body.error)
+    .catch(() => undefined)
 }
 
 function messageFor(code: string | undefined): string {
@@ -61,7 +61,7 @@ function messageFor(code: string | undefined): string {
     case 'unreadable':
       return 'No coffee label in that photo. A straight-on shot of the front works best.'
     case 'limit':
-      return 'That is today’s limit for the label reader. It resets within a day.'
+      return LIMIT_MESSAGE
     case 'not_configured':
       return 'The label reader is not set up yet.'
     default:
@@ -69,12 +69,16 @@ function messageFor(code: string | undefined): string {
   }
 }
 
+/** One allowance covers the label reader and the recipe suggester. */
+export const LIMIT_MESSAGE =
+  'That is today’s limit for reading labels and suggesting recipes. It resets within a day.'
+
 /**
  * Trusts the function's schema but not blindly: a process or roast level the
  * selects cannot hold would be silently dropped by them anyway, and a date
  * that is not a date would break the date field.
  */
-function clean(raw: Record<string, unknown>): LabelFields {
+export function cleanLabel(raw: Record<string, unknown>): LabelFields {
   const text = (value: unknown) =>
     typeof value === 'string' && value.trim() ? value.trim() : null
   const oneOf = (value: unknown, allowed: readonly string[]) =>

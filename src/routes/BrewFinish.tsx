@@ -107,9 +107,17 @@ export function BrewFinish({
     listCoffees()
       .then((rows) => {
         setCoffees(rows)
-        // Default to the freshest bag of the most recently added coffee,
-        // which is nearly always what is in the grinder.
-        setBagId((prev) => prev ?? newestBag(rows[0]?.bags ?? [])?.id ?? null)
+        // Default to the freshest bag of the coffee a suggested recipe was
+        // made for, if there was one; otherwise of the most recently added
+        // coffee, which is nearly always what is in the grinder.
+        const suggested = rows.find((row) => row.id === setup.coffeeId)
+        setBagId(
+          (prev) =>
+            prev ??
+            (suggested && newestBag(suggested.bags)?.id) ??
+            newestBag(rows[0]?.bags ?? [])?.id ??
+            null,
+        )
       })
       .catch(() => setCoffees([]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
