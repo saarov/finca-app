@@ -358,12 +358,22 @@ function PasswordField({
         <label htmlFor={id} className="label">
           Password
         </label>
-        {!creating && (
+        {/* One slot, two tenants: Forgot on the sign-in tab, the length
+            rule on the other, in the same size and line-height. The rule used
+            to sit under the field and Forgot to vanish from over it, and
+            between them the password box moved three pixels and the button
+            seventeen every time the tab changed. Sharing the slot, the row
+            keeps its height and nothing appears below the field. */}
+        {creating ? (
+          <span id={hintId} className="text-caption leading-5 text-muted">
+            At least 6 characters
+          </span>
+        ) : (
           <button
             type="button"
             onClick={onForgot}
             aria-label="Forgot your password?"
-            className="-my-2 py-2 text-caption font-medium text-accent"
+            className="-my-2 py-2 text-caption font-medium leading-5 text-accent"
           >
             Forgot?
           </button>
@@ -393,11 +403,6 @@ function PasswordField({
           {shown ? "Hide" : "Show"}
         </button>
       </div>
-      {creating && (
-        <span id={hintId} className="mt-1 block text-xs text-muted">
-          At least six characters.
-        </span>
-      )}
     </div>
   );
 }
