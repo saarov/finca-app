@@ -39,8 +39,8 @@ const OFFER_MAGIC_LINK = true;
  *   it went to, rather than a grey note under a form that is still asking to
  *   be filled in.
  *
- * The form sits in the lower half of the screen and the name in the upper,
- * so the field and the button land under a thumb on a phone held in one hand.
+ * The form sits low, under the name, so the field and the button land under
+ * a thumb on a phone held in one hand.
  */
 export function Auth() {
   const {
@@ -121,7 +121,17 @@ export function Auth() {
           </p>
         </header>
 
-        <main className="mt-auto pb-5 pt-8">
+        {/* The gap above the form grows with the screen but stops at a cap,
+            and whatever is left over goes below it, to the footer's auto
+            margin. The form used to take `mt-auto` itself, which anchored it
+            by its bottom edge: Create account is shorter than Sign in (no
+            "or", no link button, one hint more), so switching tabs moved the
+            fields under the finger that had just tapped the tab. Anchored by
+            its top, the tabs and the fields stay put and only what is below
+            them changes. */}
+        <div aria-hidden="true" className="min-h-8 grow max-h-[16vh]" />
+
+        <main className="pb-5">
           {sent ? (
             <SentPanel
               key={sent.kind}
@@ -204,7 +214,7 @@ export function Auth() {
         {/* Offered before the account is made, not after. A notice you can
             only reach once you have already handed over the data is a record
             of the decision rather than a part of making it. */}
-        <footer className="pb-6 text-center text-caption">
+        <footer className="mt-auto pb-6 text-center text-caption">
           <Link
             to="/privacy"
             className="-my-3 inline-block py-3 text-muted underline decoration-hairline underline-offset-4"
