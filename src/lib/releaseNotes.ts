@@ -34,6 +34,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.11',
+    date: '2026-09-26',
+    notes: [
+      'Adding a coffee, take a photo of the bag and tap “Read the label”: the name, roaster, origin, process, tasting notes and roast date are filled in for you to check. It only fills empty fields, and the photo is sent to Claude, by Anthropic, to be read.',
+    ],
+  },
+  {
     version: 'v1.10',
     date: '2026-09-26',
     notes: [
