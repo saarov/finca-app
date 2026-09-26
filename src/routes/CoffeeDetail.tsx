@@ -19,7 +19,7 @@ import { useGrindFormat } from '../lib/grindFormat'
 import { IconPlus } from '../components/Icons'
 import { CoverArt } from '../components/CoverArt'
 import { createBag, deleteBag, deleteCoffee, getCoffee, listBrewsForCoffee, setBagFinished } from '../lib/db'
-import { deleteBagPhoto, signedPhotoUrl } from '../lib/storage'
+import { cachedPhotoUrls, deleteBagPhoto, signedPhotoUrl } from '../lib/storage'
 import { useBrewSession } from '../lib/brewSession'
 import { clampRoastDate, formatDate, formatOffRoast, round, todayISODate } from '../lib/format'
 import { formatBrewRatio, formatBrewTime, methodLabel } from '../lib/methods'
@@ -41,6 +41,8 @@ export function CoffeeDetail() {
   const [coffee, setCoffee] = useState<CoffeeWithBags | null>(null)
   const [brews, setBrews] = useState<BrewWithBag[]>([])
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  const [photoSigned, setPhotoSigned] = useState(false)
+  const [photoFailed, setPhotoFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -50,9 +52,19 @@ export function CoffeeDetail() {
   const load = async () => {
     if (!id) return
     const [row, rows] = await Promise.all([getCoffee(id), listBrewsForCoffee(id)])
+    // The URL already on the phone goes in with the coffee, in the same
+    // render, so a photo seen a moment ago on the Beans grid is there on the
+    // first frame. Until signing has answered, a coffee with a photo shows the
+    // plain tile rather than its generated cover — the same rule as the grid,
+    // where "no URL yet" was being drawn as "no photo" and flashed the cover.
+    setPhotoUrl(row.photo_path ? (cachedPhotoUrls([row.photo_path]).get(row.photo_path) ?? null) : null)
+    setPhotoSigned(false)
+    setPhotoFailed(false)
     setCoffee(row)
     setBrews(rows)
-    setPhotoUrl(await signedPhotoUrl(row.photo_path))
+    const url = await signedPhotoUrl(row.photo_path)
+    setPhotoUrl(url)
+    setPhotoSigned(true)
   }
 
   useEffect(() => {
@@ -175,8 +187,16 @@ export function CoffeeDetail() {
     >
       <div className="mx-auto mb-8 max-w-[280px]">
         <div className="rise aspect-[4/5] w-full overflow-hidden rounded-lg bg-raised shadow-md">
-          {photoUrl ? (
-            <Photo src={photoUrl} path={coffee?.photo_path} eager className="h-full w-full object-cover" />
+          {coffee.photo_path && !photoFailed && (photoUrl || !photoSigned) ? (
+            photoUrl && (
+              <Photo
+                src={photoUrl}
+                path={coffee.photo_path}
+                eager
+                onFail={() => setPhotoFailed(true)}
+                className="h-full w-full object-cover"
+              />
+            )
           ) : (
             <CoverArt coffee={coffee} />
           )}
