@@ -50,7 +50,10 @@ export interface Brew {
   grind_setting: string | null
   /** A note left for the next brew: 'finer' | 'perfect' | 'coarser'. */
   grind_advice: string | null
+  /** Unused: a free-text grinder name from before grinders were rows. */
   grinder: string | null
+  /** The grinder it was ground on. Null for a brew from before, or one logged with none. */
+  grinder_id: string | null
   target_time_s: number | null
   actual_time_s: number | null
   stages: Stage[]
@@ -97,6 +100,35 @@ export interface Recipe {
 }
 
 export type GrindFormat = 'numbers' | 'words'
+
+/**
+ * A grinder someone owns. See the grinders section of schema.sql, and
+ * `lib/grinders.ts` for how the Brew tab picks one.
+ */
+export interface Grinder {
+  id: string
+  user_id: string
+  name: string
+  /** The methods it is normally used for. Empty: whatever no other grinder claims. */
+  methods: string[]
+  /** How it is adjusted, as suggest-brew looked it up. Null until then. */
+  scale: GrinderScale | null
+  /** Set when removed; its brews keep pointing at it. */
+  retired_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** The shape suggest-brew writes into `grinders.scale`; see its grinder.ts. */
+export interface GrinderScale {
+  grinder: string
+  found: boolean
+  mechanism: 'clicks' | 'numbered_dial' | 'rotation_dial' | 'stepless' | 'unknown'
+  how: string
+  example: string | null
+  ranges: Record<string, string | null>
+  checked: string
+}
 
 export interface Profile {
   user_id: string

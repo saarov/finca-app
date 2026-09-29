@@ -10,6 +10,7 @@ import type {
   Coffee,
   CoffeeInput,
   CoffeeWithBags,
+  Grinder,
   Profile,
   Recipe,
 } from './types'
@@ -257,11 +258,14 @@ export async function upsertBrewIgnoringDuplicate(input: BrewInput & { id: strin
 }
 
 /**
- * The grind used on the last brew of this method.
+ * The grind used on the last brew of this method, on this grinder.
  *
  * Scoped to the method on purpose: a grinder number for espresso means
  * nothing on a pour-over, so the most recent brew overall would usually be
- * the wrong thing to suggest.
+ * the wrong thing to suggest. And to the grinder, for the same reason one
+ * step further: 18 on the espresso grinder says nothing about the filter one.
+ * With no grinder (someone who has not set one up) it is the method alone,
+ * as it always was.
  */
 export interface LastGrind {
   setting: string
@@ -275,8 +279,11 @@ export interface LastGrind {
   coffee: string | null
 }
 
-export async function lastGrindForMethod(method: string): Promise<LastGrind | null> {
-  const { data, error } = await supabase
+export async function lastGrindForMethod(
+  method: string,
+  grinderId: string | null = null,
+): Promise<LastGrind | null> {
+  let query = supabase
     .from('brews')
     // The coffee comes along because the setting does not belong to it. This
     // query is scoped to the method and nothing else, so the number handed
@@ -287,9 +294,8 @@ export async function lastGrindForMethod(method: string): Promise<LastGrind | nu
     .select('grind_setting, grind_advice, bag:bags(coffee:coffees(name))')
     .eq('method', method)
     .not('grind_setting', 'is', null)
-    .order('brewed_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+  if (grinderId) query = query.eq('grinder_id', grinderId)
+  const { data, error } = await query.order('brewed_at', { ascending: false }).limit(1).maybeSingle()
   if (error || !data?.grind_setting) return null
   const row = data as unknown as {
     grind_setting: string
@@ -301,6 +307,33 @@ export async function lastGrindForMethod(method: string): Promise<LastGrind | nu
     advice: (row.grind_advice ?? null) as LastGrind['advice'],
     coffee: row.bag?.coffee?.name ?? null,
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Grinders                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Every grinder, retired ones too: old brews still name theirs. Oldest first. */
+export async function listGrinders(): Promise<Grinder[]> {
+  return cached('grinders', async () =>
+    unwrap(await supabase.from('grinders').select('*').order('created_at', { ascending: true })),
+  )
+}
+
+export async function createGrinder(input: { name: string; methods: string[] }): Promise<Grinder> {
+  const user_id = await requireUserId()
+  return unwrap(await supabase.from('grinders').insert({ ...input, user_id }).select('*').single())
+}
+
+/**
+ * Renaming a grinder forgets how it was looked up: the scale is about the
+ * model the name names, and a new name may be a different model.
+ */
+export async function updateGrinder(
+  id: string,
+  patch: Partial<Pick<Grinder, 'name' | 'methods' | 'retired_at'>> & { scale?: null },
+): Promise<Grinder> {
+  return unwrap(await supabase.from('grinders').update(patch).eq('id', id).select('*').single())
 }
 
 export async function updateBrew(id: string, patch: Partial<BrewInput>): Promise<Brew> {

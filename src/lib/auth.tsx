@@ -4,6 +4,7 @@ import { supabase, isConfigured } from './supabase'
 import { forgetAll, setCacheOwner } from './readCache'
 import { forgetPhotoUrls } from './storage'
 import { forgetGrinderScale } from './brewSuggest'
+import { publishGrinders } from './grinders'
 
 interface AuthValue {
   session: Session | null
@@ -144,6 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await forgetAll()
         forgetPhotoUrls()
         forgetGrinderScale()
+        publishGrinders(null)
         setSession(null)
         setRecovering(false)
       },

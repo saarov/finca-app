@@ -48,8 +48,10 @@ import {
 } from '../_shared/common.ts'
 import {
   GRIND_WORDS,
+  callerGrinder,
   cleanScale,
   lookUpGrinder,
+  saveScale,
   settleGrind,
   type GrinderScale,
 } from './grinder.ts'
@@ -300,6 +302,7 @@ Deno.serve(async (req) => {
       grinder?: unknown
       grind_format?: unknown
       grinder_scale?: unknown
+      grinder_id?: unknown
       brews?: unknown
       shelf?: unknown
     }
@@ -334,22 +337,26 @@ Deno.serve(async (req) => {
   const refused = await claimAllowance(req)
   if (refused) return refused
 
-  // The profile as it stands on the server wins; the phone's copy only when
-  // the server could not read it (see `callerProfile`).
-  const profile = await callerProfile(req)
-  const grinder = profile ? profile.grinder : sentGrinder
+  // Which grinder: the one the phone says this brew is on, read from its row
+  // (the phone's copy of the name only if that read fails). A phone from
+  // before grinders were rows sends no id, and gets the profile's grinder, as
+  // it did then. Either way the server's copy wins over the phone's.
+  const [profile, row] = await Promise.all([callerProfile(req), callerGrinder(req, context.grinder_id)])
+  const grinder = row ? row.name : context.grinder_id ? sentGrinder : profile ? profile.grinder : sentGrinder
   const words = profile ? profile.words : context.grind_format === 'words'
 
   // In words there is no scale to hold a setting to, so nothing to look up.
-  // Otherwise the phone's kept answer, if it is for this grinder and still
-  // good, or a fresh lookup — which is null only if the call itself failed.
+  // Otherwise what is kept — on the grinder's row, or from an older phone,
+  // its own copy — if it is for this grinder and still good; or a fresh
+  // lookup, kept on the row for next time. Null only if the call failed.
   let scale: GrinderScale | null = null
   let lookupFailed = false
   if (grinder && !words) {
-    scale = cleanScale(context.grinder_scale, grinder)
+    scale = cleanScale(row ? row.scale : context.grinder_scale, grinder)
     if (!scale) {
       scale = await lookUpGrinder(apiKey, grinder)
       lookupFailed = scale === null
+      if (scale && row) await saveScale(req, row.id, scale)
     }
   }
 

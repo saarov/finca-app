@@ -27,7 +27,11 @@ const page = await browser.newPage({ ...devices['iPhone 15 Pro'] })
 page.on('console', (m) => m.type() === 'error' && console.log('  console: ' + m.text()))
 
 await page.goto('http://localhost:5173', { waitUntil: 'networkidle' })
-await page.evaluate(() => localStorage.setItem('finca:installHintSeen', '1'))
+await page.evaluate(() => {
+  localStorage.setItem('finca:installHintSeen', '1')
+  // The e2e account has no grinder, so the Brew tab would ask for one.
+  localStorage.setItem('finca:grinderHintSeen', '1')
+})
 if (await page.getByPlaceholder('you@example.com').isVisible().catch(() => false)) {
   await page.getByPlaceholder('you@example.com').fill(get('E2E_EMAIL'))
   await page.locator('input[type="password"]').fill(get('E2E_PASSWORD'))

@@ -17,6 +17,9 @@ import {
 } from '../components/ui'
 import { IconChevron, IconSettings, IconSuggest } from '../components/Icons'
 import { SetupCard } from '../components/SetupCard'
+import { GrinderChoice } from '../components/GrinderChoice'
+import { GrinderHint } from '../components/GrinderHint'
+import { grinderFor, useGrinders } from '../lib/grinders'
 import { usePourEgg } from '../components/PourEgg'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
@@ -55,7 +58,7 @@ import { BrewFinish } from './BrewFinish'
  * the other), which means every visit to the tab used to start with no note
  * and grow one when the query came back. Memory, not storage: it only
  * bridges a tab switch, the fresh answer still replaces it every time, and a
- * reload starts clean. Keyed by the signed-in user as well as the method, the
+ * reload starts clean. Keyed by the signed-in user, the method and the grinder, the
  * same way the read cache is, so signing in as someone else never shows the
  * last person's coffee even for a beat.
  */
@@ -81,18 +84,26 @@ export function Brew() {
   const { startDelayS } = useStartDelay()
   const { planView, setPlanView } = usePlanView()
   const leadIn = useLeadIn(startDelayS, timer.start)
+  // The grind note is about this grinder's last setting, so it waits for the
+  // grinders to be known: asked before, it would answer for all of them and
+  // then change its mind.
+  const grinders = useGrinders()
+  const grinderId = grinderFor(setup.method, grinders, setup.grinderId)?.id ?? null
+  const grindKey = `${cacheOwner()}:${setup.method}:${grinderId ?? '-'}`
   const { data: fetchedGrind } = useAsync(
     () =>
-      lastGrindForMethod(setup.method).then((grind) => {
-        lastGrindSeen.set(`${cacheOwner()}:${setup.method}`, grind)
-        return grind
-      }),
-    [setup.method],
+      grinders === null
+        ? Promise.resolve(null)
+        : lastGrindForMethod(setup.method, grinderId).then((grind) => {
+            lastGrindSeen.set(grindKey, grind)
+            return grind
+          }),
+    [grindKey, grinders === null],
   )
   // The answer from the last visit until this visit's arrives, so coming
   // back to the tab paints the card whole instead of growing a note a
   // quarter of a second later. See `lastGrindSeen`.
-  const lastGrind = fetchedGrind ?? lastGrindSeen.get(`${cacheOwner()}:${setup.method}`) ?? null
+  const lastGrind = fetchedGrind ?? lastGrindSeen.get(grindKey) ?? null
   const egg = usePourEgg()
   const recipeRef = useRef<HTMLDivElement>(null)
 
@@ -164,6 +175,7 @@ export function Brew() {
           </Collapse>
           <SetupCard
             note={lastGrind?.advice ? <GrindNote lastGrind={lastGrind} /> : undefined}
+            grinder={<GrinderChoice grinders={grinders} disabled={timer.started} />}
             onAdjust={() =>
               recipeRef.current?.scrollIntoView({
                 // An explicit behaviour overrides the stylesheet's
@@ -389,6 +401,8 @@ export function Brew() {
           />
         </div>
       </Screen>
+
+      <GrinderHint grinders={grinders} brewing={timer.started} />
 
       <BrewFinish
         open={finishing}

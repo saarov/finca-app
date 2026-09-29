@@ -16,7 +16,7 @@ import {
 } from './methods'
 import { clamp, daysOffRoast, round } from './format'
 import { LIMIT_MESSAGE, cleanLabel, errorBody, photoPayload, type LabelFields } from './labelScan'
-import { newestBag, type CoffeeWithBags } from './types'
+import { newestBag, type CoffeeWithBags, type Grinder } from './types'
 import { signedPhotoUrl } from './storage'
 
 /**
@@ -58,8 +58,14 @@ export async function suggestBrew({
   file,
   coffee,
   text,
+  grinder,
+  grinderCount,
 }: {
   method: MethodId
+  /** The grinder this brew is on (see `grinderFor`), or null with none set up. */
+  grinder: Grinder | null
+  /** How many grinders are in use, which decides whether an unmarked brew can be trusted as this one's. */
+  grinderCount: number
   /** A bag photographed for this. Ignored when `coffee` is given. */
   file: File | null
   /** A coffee chosen from Beans. */
@@ -75,6 +81,14 @@ export async function suggestBrew({
     getProfile().catch(() => null),
   ])
 
+  // Only brews ground on this grinder: a setting is a point on one grinder's
+  // scale, and another's history would be calibrating against the wrong
+  // numbers. A brew that records no grinder is from before grinders were
+  // kept, and is taken as this one's only when there is just the one.
+  const onThisGrinder = grinder
+    ? brews.filter((brew) => brew.grinder_id === grinder.id || (!brew.grinder_id && grinderCount <= 1))
+    : brews
+
   const { data, error } = await supabase.functions.invoke('suggest-brew', {
     body: {
       method,
@@ -85,18 +99,18 @@ export async function suggestBrew({
       context: {
         // The function reads both from the profile itself and only falls
         // back to these when it cannot; see `callerProfile` there.
-        grinder: profile?.default_grinder ?? null,
+        grinder: grinder?.name ?? profile?.default_grinder ?? null,
+        grinder_id: grinder?.id ?? null,
         grind_format: profile?.grind_format ?? 'numbers',
-        grinder_scale: keptScale(),
         // How this person's grinder is written, from any method: the notation
         // belongs to the grinder, not to the brew. A Chestnut C5 is set as
         // rotations, dial number and the step between ("1.6.1"), and a
         // suggestion of "22 clicks" for one is a setting that does not exist.
         // What they have actually typed is the surest guide to the form.
         grind_examples: [
-          ...new Set(brews.map((brew) => brew.grind_setting?.trim()).filter(Boolean)),
+          ...new Set(onThisGrinder.map((brew) => brew.grind_setting?.trim()).filter(Boolean)),
         ].slice(0, 6),
-        brews: brews
+        brews: onThisGrinder
           // The ones that say something: a grind to calibrate against, or a
           // rating to learn from. A brew logged with neither only takes up
           // room that an older, informative one could have had.
@@ -127,12 +141,7 @@ export async function suggestBrew({
     },
   })
 
-  if (error) {
-    const body = await errorBody(error)
-    keepScale(body.grinder_scale)
-    throw new SuggestError(messageFor(body, coffee ? 'coffee' : file ? 'photo' : 'text'))
-  }
-  keepScale(data?.grinder_scale)
+  if (error) throw new SuggestError(messageFor(await errorBody(error), coffee ? 'coffee' : file ? 'photo' : 'text'))
 
   const raw = (data?.suggestion ?? {}) as Record<string, unknown>
   const text_ = (value: unknown, max: number) =>
@@ -159,37 +168,12 @@ export async function suggestBrew({
 }
 
 /**
- * How the person's grinder is set, as the function last looked it up.
- *
- * The function searches the web for a grinder's adjustment — clicks, a
- * numbered dial, rotations of one ("1.6.1") — the first time it sees it, and
- * hands the answer back to be kept here and sent with every suggestion after.
- * The answer does not change from brew to brew, and a search adds seconds to
- * the wait. Which grinder it is about, and whether it is still good, is the
- * function's to judge (grinder.ts); this only keeps what it was given. It is
- * a preference-sized thing about one person's kit, so it goes on sign-out
- * with everything else that belongs to them.
+ * How the grinder is set used to be kept here, on the phone, under this key.
+ * It lives on the grinder's row now (grinders.scale, written by the function),
+ * so it is shared between phones; the key is only cleared on sign-out, for
+ * phones that still hold one.
  */
 const SCALE_KEY = 'grinder:scale'
-
-function keptScale(): unknown {
-  try {
-    const raw = localStorage.getItem(SCALE_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-/** Keeps a scale the function sent back. Nothing sent is nothing learned, not a reason to forget. */
-function keepScale(scale: unknown) {
-  if (!scale || typeof scale !== 'object') return
-  try {
-    localStorage.setItem(SCALE_KEY, JSON.stringify(scale))
-  } catch {
-    // Private mode or a full disk: the next suggestion looks it up again.
-  }
-}
 
 export function forgetGrinderScale() {
   try {
@@ -201,18 +185,16 @@ export function forgetGrinderScale() {
 
 /**
  * Whether this suggestion will start by looking the grinder up, so the wait
- * can say so. A guess from what is kept here — the function decides — but the
- * same rules: a grinder set, written as numbers, and no answer for it yet (or
+ * can say so. A guess from the grinder's row — the function decides — on the
+ * same rules: a grinder, written as numbers, and nothing found for it yet (or
  * a "not found" more than a week old).
  */
-export function willLookUpGrinder(grinder: string | null | undefined, format: string | undefined): boolean {
-  if (!grinder?.trim() || format === 'words') return false
-  const kept = keptScale() as { grinder?: unknown; found?: unknown; checked?: unknown } | null
-  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
-  if (!kept || typeof kept.grinder !== 'string' || norm(kept.grinder) !== norm(grinder)) return true
-  if (kept.found === true) return false
-  const checked = typeof kept.checked === 'string' ? Date.parse(`${kept.checked}T00:00:00Z`) : NaN
-  return !(Date.now() - checked < 7 * 86_400_000)
+export function willLookUpGrinder(grinder: Grinder | null, format: string | undefined): boolean {
+  if (!grinder || format === 'words') return false
+  const scale = grinder.scale
+  if (!scale) return true
+  if (scale.found) return false
+  return !(Date.now() - Date.parse(`${scale.checked}T00:00:00Z`) < 7 * 86_400_000)
 }
 
 /**

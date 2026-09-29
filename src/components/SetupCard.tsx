@@ -43,7 +43,16 @@ import type { Recipe } from '../lib/types'
  * If recipes cannot be read at all — no table, or a refusal — the picker is
  * left out and the card is the figures and the note alone.
  */
-export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () => void }) {
+export function SetupCard({
+  note,
+  grinder,
+  onAdjust,
+}: {
+  note?: ReactNode
+  /** Which grinder this brew is on, under the figures; see GrinderChoice. */
+  grinder?: ReactNode
+  onAdjust: () => void
+}) {
   const { setup, applyRecipe, patchSetup } = useBrewSession()
   const { data: fetched, error, reload, setData } = useAsync(listRecipes)
   if (fetched) recipesSeen = { owner: cacheOwner(), list: fetched }
@@ -99,6 +108,7 @@ export function SetupCard({ note, onAdjust }: { note?: ReactNode; onAdjust: () =
             </button>
           </div>
           <Facts facts={setupFacts(setup)} className="mt-1.5 text-lead" />
+          {grinder}
         </div>
         {/* A note that is known when the card mounts is simply there; one
             that arrives after (the first visit, or a method switch) opens on

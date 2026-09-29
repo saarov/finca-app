@@ -69,7 +69,7 @@ export async function callerProfile(
 }
 
 /** A Supabase client acting as whoever called: their JWT, the public anon key, RLS as usual. */
-function asCaller(req: Request) {
+export function asCaller(req: Request) {
   return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
   })

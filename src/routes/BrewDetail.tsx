@@ -8,7 +8,8 @@ import { coverHues } from '../components/CoverArt'
 import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
 import { deleteBrew, getBrew, listBrewsForCoffee } from '../lib/db'
 import { useGrindFormat } from '../lib/grindFormat'
-import type { BrewWithBag } from '../lib/types'
+import type { BrewWithBag, Grinder } from '../lib/types'
+import { useGrinders } from '../lib/grinders'
 import { signedPhotoUrl } from '../lib/storage'
 import { adviceLabel } from '../lib/grindAdvice'
 import { NOTE_CHIP_CLASS, noteChipColours } from '../lib/tastingNotes'
@@ -36,6 +37,7 @@ export function BrewDetail() {
   const { repeat } = useBrewSession()
 
   const { data: brew, loading, error } = useAsync(() => getBrew(id!), [id])
+  const grinders = useGrinders()
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -267,7 +269,7 @@ export function BrewDetail() {
           label="Water temp"
           value={brew.water_temp_c !== null ? `${round(brew.water_temp_c, 0)} °C` : '—'}
         />
-        <Row label="Grind" value={brew.grind_setting || '—'} />
+        <Row label="Grind" value={grindWithGrinder(brew.grind_setting, brew.grinder_id, grinders)} />
         {brew.grind_advice && (
           <Row label="Next time" value={adviceLabel(brew.grind_advice) ?? brew.grind_advice} />
         )}
@@ -412,4 +414,15 @@ const AS_METHOD: Record<string, string> = {
   pourover: 'as a pour-over',
   aeropress: 'in an AeroPress',
   frenchpress: 'in a French press',
+}
+
+/**
+ * The setting, and which grinder it was on when there has ever been more
+ * than one: "18" alone is enough for someone with one grinder, and ambiguous
+ * for someone with two.
+ */
+function grindWithGrinder(setting: string | null, grinderId: string | null, grinders: Grinder[] | null): string {
+  if (!setting) return '—'
+  const grinder = grinders?.find((g) => g.id === grinderId)
+  return grinder && (grinders?.length ?? 0) > 1 ? `${setting} · ${grinder.name}` : setting
 }

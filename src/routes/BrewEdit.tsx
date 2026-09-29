@@ -23,7 +23,8 @@ import { toast } from '../lib/toast'
 import { deleteBagPhoto, signedPhotoUrl, uploadBrewPhoto } from '../lib/storage'
 import { METHODS, isMethodId, methodLabel } from '../lib/methods'
 import { formatDate } from '../lib/format'
-import type { BrewWithBag, CoffeeWithBags } from '../lib/types'
+import type { BrewWithBag, CoffeeWithBags, Grinder } from '../lib/types'
+import { useGrinders } from '../lib/grinders'
 
 /**
  * Editing a logged brew.
@@ -47,6 +48,8 @@ export function BrewEdit() {
   const [tempC, setTempC] = useState<number | null>(null)
   const [grind, setGrind] = useState('')
   const [advice, setAdvice] = useState<GrindAdvice | null>(null)
+  const [grinderId, setGrinderId] = useState<string | null>(null)
+  const grinders = useGrinders()
   const [bagId, setBagId] = useState<string | null>(null)
   const [notes, setNotes] = useState<string[]>([])
   const [freeNotes, setFreeNotes] = useState('')
@@ -69,6 +72,7 @@ export function BrewEdit() {
         setTempC(row.water_temp_c)
         setGrind(row.grind_setting ?? '')
         setAdvice((row.grind_advice as GrindAdvice | null) ?? null)
+        setGrinderId(row.grinder_id)
         setBagId(row.bag_id)
         setNotes(row.tasting_notes)
         setFreeNotes(row.notes ?? '')
@@ -103,6 +107,7 @@ export function BrewEdit() {
         water_temp_c: tempC,
         grind_setting: grind.trim() || null,
         grind_advice: advice,
+        grinder_id: grinderId,
         rating,
         tasting_notes: notes,
         notes: freeNotes.trim() || null,
@@ -191,6 +196,27 @@ export function BrewEdit() {
           </Field>
         </div>
 
+        {/* Only with a choice to make. The brew's own grinder is offered even
+            if it has since been removed, so opening an old brew never
+            quietly moves it to another. */}
+        {editableGrinders(grinders, grinderId).length > 1 && (
+          <div>
+            <span className="label">Ground on</span>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {editableGrinders(grinders, grinderId).map((grinder) => (
+                <Chip
+                  choice
+                  key={grinder.id}
+                  selected={grinder.id === grinderId}
+                  onClick={() => setGrinderId(grinder.id)}
+                >
+                  {grinder.name}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div>
           <span className="label">Next time</span>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -256,4 +282,9 @@ export function BrewEdit() {
       </form>
     </Screen>
   )
+}
+
+/** The grinders a brew can be moved to: those in use, and its own. */
+function editableGrinders(grinders: Grinder[] | null, own: string | null): Grinder[] {
+  return (grinders ?? []).filter((grinder) => !grinder.retired_at || grinder.id === own)
 }

@@ -24,10 +24,13 @@ page.on('requestfailed', (r) => console.log('  request failed: ' + r.url().slice
 // as it arrived had the click on Sign in swallowed by the sheet, and failed
 // for a reason that had nothing to do with the deployment. Marked as seen it
 // stays away — which is what a returning visitor looks like in any case.
-// The key is InstallHint.tsx's SEEN_KEY.
+// The key is InstallHint.tsx's SEEN_KEY. The Brew tab's "which grinder do you
+// use?" sheet (GrinderHint.tsx) does the same thing after sign-in on an
+// account with no grinder, which the e2e account is, so it is marked too.
 await page.addInitScript(() => {
   try {
     localStorage.setItem('finca:installHintSeen', '1')
+    localStorage.setItem('finca:grinderHintSeen', '1')
   } catch {
     /* Private mode. The sheet will show, and the run is a coin toss again. */
   }

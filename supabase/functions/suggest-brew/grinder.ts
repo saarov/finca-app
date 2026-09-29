@@ -17,7 +17,7 @@
  * it is looked up again. An answer that found nothing is only trusted for a
  * week, so a grinder that was obscure on Monday gets another try.
  */
-import { callTool } from '../_shared/common.ts'
+import { asCaller, callTool } from '../_shared/common.ts'
 
 export const MECHANISMS = ['clicks', 'numbered_dial', 'rotation_dial', 'stepless', 'unknown'] as const
 export type Mechanism = (typeof MECHANISMS)[number]
@@ -83,6 +83,31 @@ const PROMPT = `Find out how this coffee grinder is adjusted: "{grinder}".
 Search the web for it — the maker's own product page or manual first, then retailers or reviews — unless you already know this exact model for certain. What matters is the adjustment: counted clicks, a numbered dial, several turns of a numbered dial (rotations.number.step, like "1.6.1"), or stepless; how owners write a setting; and the usual settings for espresso, pour-over, AeroPress and French press.
 
 If you cannot find this exact model, say so (found false, mechanism "unknown"). Do not answer from a different or similar-sounding grinder. Then record what you found with the record_grinder tool.`
+
+/**
+ * One of the caller's grinders, read as the caller — so RLS decides whether
+ * it is theirs, and an id that is not comes back as nothing. Null too when
+ * the read fails, for the phone's copy of the name to stand in.
+ */
+export async function callerGrinder(
+  req: Request,
+  id: unknown,
+): Promise<{ id: string; name: string; scale: unknown } | null> {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null
+  const { data, error } = await asCaller(req).from('grinders').select('id, name, scale').eq('id', id).maybeSingle()
+  if (error) console.error('grinder', error.message)
+  return data?.name ? { id: data.id, name: data.name.trim(), scale: data.scale } : null
+}
+
+/**
+ * Keeps a fresh lookup on the grinder's row, as the caller, so the next
+ * suggestion — from this phone or another — starts from it. A failure only
+ * means the next one looks it up again, so it is logged and let go.
+ */
+export async function saveScale(req: Request, id: string, scale: GrinderScale): Promise<void> {
+  const { error } = await asCaller(req).from('grinders').update({ scale }).eq('id', id)
+  if (error) console.error('grinder scale', error.message)
+}
 
 /** Looks the grinder up. Null when the call failed, so no answer is kept. */
 export async function lookUpGrinder(apiKey: string, grinder: string): Promise<GrinderScale | null> {

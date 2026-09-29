@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { FincaMark } from '../components/FincaMark'
 import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { deleteAccount, getProfile, saveProfile } from '../lib/db'
+import { deleteAccount } from '../lib/db'
+import { GrindersSettings } from '../components/GrindersSettings'
 import { formatVersion } from '../lib/format'
 import { useGrindFormat } from '../lib/grindFormat'
 import type { GrindFormat } from '../lib/types'
@@ -33,8 +34,6 @@ export function Settings() {
   const { startDelayS, setStartDelayS } = useStartDelay()
 
   const { format: grindFormat, setFormat: setGrindFormat } = useGrindFormat()
-  const [grinder, setGrinder] = useState('')
-  const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // Typed out in full rather than a second tap. Everything here goes at once
@@ -55,31 +54,6 @@ export function Settings() {
     } catch (e: unknown) {
       setEraseError(e instanceof Error ? e.message : 'Could not delete the account.')
       setBusy(false)
-    }
-  }
-
-  useEffect(() => {
-    let active = true
-    getProfile()
-      .then((profile) => {
-        if (active && profile) setGrinder(profile.default_grinder ?? '')
-      })
-      .catch(() => {
-        // A missing profile is normal; it is created on first save.
-      })
-    return () => {
-      active = false
-    }
-  }, [])
-
-  const persistGrinder = async () => {
-    setError(null)
-    try {
-      await saveProfile({ default_grinder: grinder.trim() || null })
-      setSaved(true)
-      window.setTimeout(() => setSaved(false), 1800)
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not save that.')
     }
   }
 
@@ -120,21 +94,14 @@ export function Settings() {
         </div>
       </section>
 
-      <section className="mt-9">
-        <SectionHeading>Grinder</SectionHeading>
-        <Field label="Name" hint="Shown as a reminder of what your grind numbers refer to.">
-          <TextInput
-            value={grinder}
-            placeholder="Niche Zero"
-            onChange={(e) => setGrinder(e.target.value)}
-            onBlur={persistGrinder}
-          />
-        </Field>
-        {saved && <p className="mt-2 text-caption text-accent">Saved</p>}
+      <section id="grinders" className="mt-9 scroll-mt-24">
+        <SectionHeading>Grinders</SectionHeading>
+        <GrindersSettings />
 
-        {/* Under the grinder's name because it is a fact about the grinder:
-            some have a numbered scale, some are set by feel. */}
-        <div className="mt-5">
+        {/* Still one choice for every grinder: it decides which keypad every
+            grind field raises and whether the dial-in chart is drawn, and
+            both of those are written against one setting today. */}
+        <div className="mt-6">
           <span className="label">Grind settings</span>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {GRIND_FORMATS.map((option) => (

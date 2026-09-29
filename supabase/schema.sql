@@ -326,6 +326,72 @@ begin
   end if;
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- grinders
+--
+-- A grind setting is a point on one grinder's scale and means nothing on
+-- another's: 18 on a Niche is not 18 on a Comandante, and a Chestnut is not
+-- set in single numbers at all. So grinders are rows, each brew records the
+-- one it was ground on, and everything that reads a past setting — the grind
+-- note on the Brew tab, the suggester's history — reads it per grinder.
+--
+-- `methods` is what a grinder is normally used for, so the Brew tab can pick
+-- it without asking: the espresso grinder for espresso, the filter grinder
+-- for the rest. A method belongs to at most one grinder (the app keeps it
+-- that way); a grinder listing none is used for whatever no other claims.
+--
+-- `scale` is how it is adjusted — clicks, a numbered dial, turns of one,
+-- stepless — as suggest-brew looked it up on the web, kept here so the search
+-- happens once per grinder rather than once per suggestion or per phone.
+--
+-- A grinder is retired, not deleted, while brews point at it: its name stays
+-- on those brews' records. brews.grinder_id is ON DELETE SET NULL all the
+-- same, so deleting one never takes history with it.
+--
+-- `profiles.default_grinder` predates this and is kept for phones still on
+-- an older version, which read it. It is copied in below as the first grinder.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.grinders (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name        text not null check (char_length(btrim(name)) between 1 and 80),
+  methods     text[] not null default '{}',
+  scale       jsonb,
+  retired_at  timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists grinders_user_idx on public.grinders (user_id);
+
+alter table public.brews add column if not exists grinder_id uuid references public.grinders (id) on delete set null;
+create index if not exists brews_grinder_idx on public.brews (grinder_id);
+
+-- The grinder already in each profile becomes that person's first grinder,
+-- for every method, and the brews they logged with a grind setting are
+-- marked as ground on it. Right for anyone who has only ever had the one;
+-- wrong only for someone who changed grinders earlier, which no record here
+-- can tell apart. Runs once per person: only where they have no grinders yet.
+do $$
+declare
+  p record;
+  gid uuid;
+begin
+  for p in
+    select user_id, btrim(default_grinder) as name from public.profiles
+    where nullif(btrim(default_grinder), '') is not null
+      and not exists (select 1 from public.grinders g where g.user_id = profiles.user_id)
+  loop
+    insert into public.grinders (user_id, name, methods)
+    values (p.user_id, p.name, '{pourover,espresso,aeropress,frenchpress}')
+    returning id into gid;
+
+    update public.brews set grinder_id = gid
+    where user_id = p.user_id and grinder_id is null and grind_setting is not null;
+  end loop;
+end $$;
+
 -- PostgREST caches the shape of the schema; make it pick these up at once
 -- rather than on its next refresh.
 notify pgrst, 'reload schema';
@@ -363,6 +429,11 @@ create trigger profiles_touch_updated_at
   before update on public.profiles
   for each row execute function public.touch_updated_at();
 
+drop trigger if exists grinders_touch_updated_at on public.grinders;
+create trigger grinders_touch_updated_at
+  before update on public.grinders
+  for each row execute function public.touch_updated_at();
+
 drop trigger if exists recipes_touch_updated_at on public.recipes;
 create trigger recipes_touch_updated_at
   before update on public.recipes
@@ -377,6 +448,7 @@ alter table public.coffees  enable row level security;
 alter table public.bags     enable row level security;
 alter table public.brews    enable row level security;
 alter table public.recipes  enable row level security;
+alter table public.grinders enable row level security;
 alter table public.label_scans enable row level security;
 
 drop policy if exists "profiles are private" on public.profiles;
@@ -402,6 +474,16 @@ create policy "brews are private" on public.brews
   for all to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+drop policy if exists "grinders are private" on public.grinders;
+create policy "grinders are private" on public.grinders
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Reachable through the Data API as the signed-in user, whatever the
+-- project's default grants for new tables are; RLS above decides which rows.
+grant select, insert, update, delete on public.grinders to authenticated;
 
 drop policy if exists "recipes are private" on public.recipes;
 create policy "recipes are private" on public.recipes

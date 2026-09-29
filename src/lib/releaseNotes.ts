@@ -34,6 +34,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.14',
+    date: '2026-09-30',
+    notes: [
+      'Add every grinder you own in Settings and say which methods each is for. The Brew tab grinds on the right one — tap its name to use another for one brew — and grind notes and suggested recipes go by that grinder’s own settings.',
+      'Settings shows how each grinder is adjusted, as Finca looked it up, so you can check it got yours right.',
+    ],
+  },
+  {
     version: 'v1.13',
     date: '2026-09-29',
     notes: [

@@ -53,13 +53,11 @@ export async function errorCode(error: unknown): Promise<string | undefined> {
 }
 
 /** The whole of a function's error answer: the code, and why where it says. */
-export async function errorBody(
-  error: unknown,
-): Promise<{ error?: string; reason?: string; grinder_scale?: unknown }> {
+export async function errorBody(error: unknown): Promise<{ error?: string; reason?: string }> {
   if (!(error instanceof FunctionsHttpError)) return {}
   return error.context
     .json()
-    .then((body: { error?: string; reason?: string; grinder_scale?: unknown }) => body ?? {})
+    .then((body: { error?: string; reason?: string }) => body ?? {})
     .catch(() => ({}))
 }
 

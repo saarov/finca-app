@@ -10,7 +10,9 @@ import { CoverArt } from './CoverArt'
 import { useBrewSession } from '../lib/brewSession'
 import { SuggestError, suggestBrew, willLookUpGrinder, type Suggestion } from '../lib/brewSuggest'
 import { setupFacts } from '../lib/recipes'
-import { createBag, getProfile, listCoffees } from '../lib/db'
+import { createBag, getProfile, listCoffees, listGrinders } from '../lib/db'
+import { activeGrinders, grinderFor, grindersKnown, publishGrinders, useGrinders } from '../lib/grinders'
+import { Link } from 'react-router-dom'
 import { methodLabel } from '../lib/methods'
 import { formatOffRoast, todayISODate } from '../lib/format'
 import { toast } from '../lib/toast'
@@ -78,8 +80,11 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const { data: coffees } = useAsync(() => (open ? listCoffees() : Promise.resolve(null)), [open])
   const offered = (coffees ?? []).filter((shelf) => activeBags(shelf.bags ?? []).length > 0)
   const photos = usePhotoUrls(offered.map((shelf) => shelf.photo_path))
-  // Only to know whether the wait will begin with a grinder lookup.
+  // Which grinder the recipe is for, and whether the wait will begin with
+  // looking it up (and so says so).
   const { data: profile } = useAsync(() => (open ? getProfile() : Promise.resolve(null)), [open])
+  const grinders = useGrinders()
+  const grinder = grinderFor(setup.method, grinders, setup.grinderId)
 
   const method = methodLabel(setup.method)
   const ready = Boolean(file || coffee || text.trim())
@@ -88,12 +93,27 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
     if (!ready || busy) return
     // Decided before the wait begins, so its first line is already the
     // right one, from the profile read when the sheet opened.
-    setLookingUp(willLookUpGrinder(profile?.default_grinder, profile?.grind_format))
+    const lookup = willLookUpGrinder(grinder, profile?.grind_format)
+    setLookingUp(lookup)
     setBusy(true)
     setError(null)
     try {
-      setSuggestion(await suggestBrew({ method: setup.method, file, coffee, text }))
+      setSuggestion(
+        await suggestBrew({
+          method: setup.method,
+          file,
+          coffee,
+          text,
+          grinder,
+          grinderCount: activeGrinders(grinders).length,
+        }),
+      )
       setUnmatched(false)
+      // A first suggestion on a grinder looked it up and kept what it found
+      // on the grinder's row; re-read, so Settings and the next wait know.
+      if (lookup) {
+        listGrinders().then(publishGrinders).catch(() => {})
+      }
     } catch (e: unknown) {
       setError(e instanceof SuggestError ? e.message : 'Could not reach Claude. Try again in a moment.')
     } finally {
@@ -104,7 +124,12 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const use = () => {
     if (!suggestion) return
     const matched = unmatched ? null : suggestion.shelfCoffee
-    applyRecipe({ ...suggestion.setup, coffeeId: added ?? matched?.id ?? null })
+    applyRecipe({
+      ...suggestion.setup,
+      coffeeId: added ?? matched?.id ?? null,
+      // Designed for the grinder this brew was on, so it stays on it.
+      grinderId: setup.grinderId,
+    })
     toast(`“${suggestion.name}” is set`)
     onClose()
   }
@@ -196,6 +221,7 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
           onText={setText}
           busy={busy}
           lookingUp={lookingUp}
+          noGrinder={grinders !== null && grindersKnown() && grinder === null}
           error={error}
           onSubmit={suggest}
         />
@@ -220,6 +246,7 @@ function Compose({
   onText,
   busy,
   lookingUp,
+  noGrinder,
   error,
   onSubmit,
 }: {
@@ -235,6 +262,8 @@ function Compose({
   onText: (text: string) => void
   busy: boolean
   lookingUp: boolean
+  /** No grinder set up: the grind can only come back in words. */
+  noGrinder: boolean
   error: string | null
   onSubmit: () => void
 }) {
@@ -312,6 +341,18 @@ function Compose({
           </div>
         )}
       </div>
+
+      {/* The quiet half of the grinder reminder: the Brew tab asks once,
+          and this is where not having one shows. */}
+      {noGrinder && !busy && (
+        <p className="text-caption leading-relaxed text-muted">
+          No grinder set, so the grind comes back in words.{' '}
+          <Link to="/settings#grinders" className="font-medium text-accent">
+            Add yours
+          </Link>{' '}
+          for a setting on its own scale.
+        </p>
+      )}
 
       {error && <ErrorNote>{error}</ErrorNote>}
     </div>

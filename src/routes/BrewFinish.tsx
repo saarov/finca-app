@@ -30,6 +30,7 @@ import { CoffeePicker } from '../components/CoffeePicker'
 import { useBrewSession } from '../lib/brewSession'
 import { METHODS, iceSplit, stripStageTimes, targetWaterG } from '../lib/methods'
 import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
+import { activeGrinders, grinderFor, useGrinders } from '../lib/grinders'
 import { enqueue, isNetworkError, newBrewId } from '../lib/queue'
 import { markFresh } from '../lib/freshBrew'
 import { toast } from '../lib/toast'
@@ -103,7 +104,6 @@ export function BrewFinish({
     setTimeOverride(null)
     setNewBag(null)
     setError(null)
-    lastGrindForMethod(setup.method).then(setLastGrind)
     listCoffees()
       .then((rows) => {
         setCoffees(rows)
@@ -123,6 +123,19 @@ export function BrewFinish({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
+  // Which grinder this brew was ground on: the one the Brew tab showed. The
+  // grind is a setting on its scale, so "last time" is looked up on it too —
+  // once the grinders are known, which may be a moment after the sheet opens.
+  const grinders = useGrinders()
+  const grinder = grinderFor(setup.method, grinders, setup.grinderId)
+  const grinderId = grinder?.id ?? null
+  const namedGrinder = activeGrinders(grinders).length > 1 ? grinder?.name : undefined
+  useEffect(() => {
+    if (!open || grinders === null) return
+    lastGrindForMethod(setup.method, grinderId).then(setLastGrind)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, grinderId, grinders === null])
+
   const canSave = !saving && (newCoffee === null || newCoffee.name.trim().length > 0)
 
   const save = async () => {
@@ -141,6 +154,7 @@ export function BrewFinish({
       grind_setting: grind.trim() || null,
       grind_advice: advice,
       grinder: null,
+      grinder_id: grinderId,
       target_time_s: setup.useTarget ? setup.targetS : null,
       actual_time_s: elapsedS,
       // Empty unless the brew was actually run staged, so the saved row is
@@ -318,7 +332,9 @@ export function BrewFinish({
             </p>
           )}
 
-          <Field label="Grind setting">
+          {/* The grinder named beside the field only when there is a choice
+              of them: with one, it could only be that one. */}
+          <Field label="Grind setting" trailing={namedGrinder}>
             <GrindInput
               value={grind}
               placeholder={lastGrind ? `Last grind: ${lastGrind.setting}` : def.grindHint}

@@ -73,6 +73,13 @@ export interface BrewSetup {
    * because a saved recipe is not about any one bag.
    */
   coffeeId?: string | null
+  /**
+   * The grinder chosen for this brew, when it is not the one the method
+   * normally uses. Absent or null means "the method's own" — see
+   * `grinderFor` in lib/grinders.ts. Only this brew: saving it, or choosing
+   * another method, goes back to the usual one.
+   */
+  grinderId?: string | null
 }
 
 const STORAGE_KEY = 'brew:session'
@@ -214,6 +221,9 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         icePct: brew.ice_pct ?? DEFAULT_ICE_PCT,
         stages: hadStages ? brew.stages.map((s) => ({ ...s })) : base.stages,
         recipeId: null,
+        // Brewing it again means grinding it on the same grinder; its
+        // setting is a number on that one's scale.
+        grinderId: brew.grinder_id,
       })
       timer.reset()
     },
