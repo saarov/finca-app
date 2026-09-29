@@ -48,9 +48,9 @@ export function Privacy() {
 
         <Section title="What it does not do">
           <P>
-            No analytics, no tracking pixels, no advertising, no third-party scripts of any kind.
-            Nothing is sold, shared or handed to anyone for marketing. There are no cookies beyond
-            the one that keeps you signed in.
+            No tracking pixels and no advertising. The one analytics tool is Vercel's, and it only
+            counts visits — see below. Nothing is sold, shared or handed to anyone for marketing.
+            There are no cookies beyond the one that keeps you signed in.
           </P>
           <P>
             Nobody else can read your log. Every table checks the signed-in account against the
@@ -65,6 +65,14 @@ export function Privacy() {
             accounts and photos, <B>Vercel</B> for hosting the app itself, and <B>Resend</B> for
             sending the handful of emails the app needs — confirming an address, a sign-in link, a
             password reset.
+          </P>
+          <P>
+            Vercel also counts visits, so I can tell whether the app is being used. Each visit
+            records which screen was opened (the address, which for a brew or a coffee includes
+            its random id), where the visitor came from, and the browser, device type and country.
+            It sets no cookie, does not follow you from one site to another, and is not tied to
+            your account or your email. It is separate from your log, and deleting your account
+            does not reach it, since nothing in it says whose it is.
           </P>
           <P>
             One more is used only when you ask for it. <B>Anthropic</B>'s Claude reads bag labels
