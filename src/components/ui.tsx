@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  createContext,
+  isValidElement,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { ReactNode, InputHTMLAttributes, ButtonHTMLAttributes } from 'react'
 import { formatClock, parseDuration, round } from '../lib/format'
 import { useTicker } from '../lib/useTicker'
@@ -130,20 +139,59 @@ export function Field({
   trailing?: ReactNode
   children: ReactNode
 }) {
+  const id = useId()
+
+  const heading = (text: ReactNode) => (
+    <span className="mb-1.5 flex items-baseline justify-between gap-2">
+      {text}
+      {trailing && <span className="tnum shrink-0 text-micro text-faint">{trailing}</span>}
+    </span>
+  )
+  const footnote = hint && <span className="mt-1 block text-xs text-muted">{hint}</span>
+
+  /*
+   * A stepper cannot sit inside the label the way a text field does. A label
+   * with no `for` belongs to the first labelable element inside it, and in a
+   * stepper that is the − button, not the number: tapping the word "Dose", or
+   * the empty space either side of the figure, pressed − and quietly took a
+   * step off the recipe. The number box, meanwhile, had no name at all to a
+   * screen reader. So around a stepper the label names its input by id, and
+   * the stepper is its neighbour rather than its child.
+   *
+   * Everything else keeps the wrapping label. It is the one form that works
+   * for any control without the control knowing it is in a field — including
+   * the plain <select>s and <textarea>s passed straight in — and a single
+   * input inside a label has nothing before it to be mistaken for.
+   */
+  if (isValidElement(children) && STEPPERS.has(children.type)) {
+    return (
+      // `min-w-0` for the same reason as below.
+      <div className="min-w-0">
+        {heading(
+          <label className="label" htmlFor={id}>
+            {label}
+          </label>,
+        )}
+        <FieldControlId.Provider value={id}>{children}</FieldControlId.Provider>
+        {footnote}
+      </div>
+    )
+  }
+
   return (
     // `min-w-0` matters: a grid item defaults to min-width:auto, so a control
     // with a wide intrinsic size — a date input on iOS especially — refuses to
     // shrink into its column and overlaps the field beside it.
     <label className="block min-w-0">
-      <span className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="label">{label}</span>
-        {trailing && <span className="tnum shrink-0 text-micro text-faint">{trailing}</span>}
-      </span>
+      {heading(<span className="label">{label}</span>)}
       {children}
-      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+      {footnote}
     </label>
   )
 }
+
+/** The id a `Field` has given its stepper's input, so its label can point at it. */
+const FieldControlId = createContext<string | undefined>(undefined)
 
 export function TextInput({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -179,6 +227,7 @@ export function Stepper({
   prefix?: string
   suffix?: string
 }) {
+  const fieldId = useContext(FieldControlId)
   const nudge = (delta: number) => {
     const next = round(Math.min(max, Math.max(min, value + delta)), decimals)
     onChange(next)
@@ -190,6 +239,7 @@ export function Stepper({
         <span className="tnum shrink-0 pl-1 text-lead text-muted">{prefix}</span>
       )}
       <input
+        id={fieldId}
         type="text"
         inputMode="decimal"
         size={Math.max(2, String(round(value, decimals)).length)}
@@ -233,6 +283,7 @@ export function DurationStepper({
   max?: number
 }) {
   const [text, setText] = useState<string | null>(null)
+  const fieldId = useContext(FieldControlId)
   const clamp = (seconds: number) => Math.min(max, Math.max(min, seconds))
 
   const commit = () => {
@@ -248,6 +299,7 @@ export function DurationStepper({
       onIncrease={() => onChange(clamp(value + step))}
     >
       <input
+        id={fieldId}
         type="text"
         inputMode="numeric"
         value={text ?? formatClock(value)}
@@ -260,7 +312,8 @@ export function DurationStepper({
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur()
         }}
-        aria-label="Minutes and seconds"
+        // Inside a field its label names it; this is only for the bare one.
+        aria-label={fieldId ? undefined : 'Minutes and seconds'}
         size={5}
         className="tnum w-auto shrink-0 bg-transparent text-center text-lead outline-none"
       />
@@ -296,6 +349,7 @@ export function OptionalStepper({
   decimals?: number
   suffix?: string
 }) {
+  const fieldId = useContext(FieldControlId)
   const nudge = (delta: number) => {
     const from = value ?? seed - delta
     onChange(round(Math.min(max, Math.max(min, from + delta)), decimals))
@@ -304,6 +358,7 @@ export function OptionalStepper({
   return (
     <StepperShell onDecrease={() => nudge(-step)} onIncrease={() => nudge(step)}>
       <input
+        id={fieldId}
         type="text"
         inputMode="decimal"
         size={Math.max(2, String(value === null ? seed : round(value, decimals)).length)}
@@ -357,7 +412,18 @@ function StepperShell({
       >
         −
       </button>
-      <div className="flex flex-1 items-baseline justify-center gap-1 py-2">{children}</div>
+      {/* The input is only as wide as its figure, so most of this box is the
+          space around it. A tap there means "let me type". While the stepper
+          sat inside its field's label, that tap pressed − instead; now it
+          goes to the number. */}
+      <div
+        className="flex flex-1 items-baseline justify-center gap-1 py-2"
+        onClick={(e) => {
+          if (!(e.target instanceof HTMLInputElement)) e.currentTarget.querySelector('input')?.focus()
+        }}
+      >
+        {children}
+      </div>
       <button
         type="button"
         onClick={onIncrease}
@@ -369,6 +435,9 @@ function StepperShell({
     </div>
   )
 }
+
+/** The controls `Field` labels by id rather than by wrapping. See `Field`. */
+const STEPPERS = new Set<unknown>([Stepper, OptionalStepper, DurationStepper])
 
 /* -------------------------------------------------------------------------- */
 /* Switch                                                                      */
