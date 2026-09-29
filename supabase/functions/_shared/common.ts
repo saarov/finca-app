@@ -9,7 +9,13 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-export const MODEL = 'claude-sonnet-5'
+/**
+ * Sonnet 5.5: the same price as Sonnet 5, and better at using a tool it is
+ * given — which matters now that the suggester looks grinders up on the web.
+ * It does not accept a forced tool choice, which is why `callTool` asks for
+ * the tool in the prompt and checks that it was used (see there).
+ */
+export const MODEL = 'claude-sonnet-5-5'
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -30,13 +36,43 @@ export function reply(status: number, body: unknown) {
  * response to send back when the claim fails, or null to carry on.
  */
 export async function claimAllowance(req: Request): Promise<Response | null> {
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
-  })
-  const { data: allowed, error } = await supabase.rpc('claim_label_scan')
+  const { data: allowed, error } = await asCaller(req).rpc('claim_label_scan')
   if (error) return reply(401, { error: 'unauthorized' })
   if (!allowed) return reply(429, { error: 'limit' })
   return null
+}
+
+/**
+ * The caller's grinder and how they write grind settings, read here rather
+ * than taken from the phone.
+ *
+ * The phone sends its copy too, but that copy is whatever its own read of the
+ * profile managed — null when that read failed or had not come back — and a
+ * suggestion made without the grinder is a suggestion in the wrong units.
+ * Reading it here, as the caller, means it goes along every time the profile
+ * can be reached at all. Null only when it cannot, for the phone's copy to
+ * stand in.
+ */
+export async function callerProfile(
+  req: Request,
+): Promise<{ grinder: string | null; words: boolean } | null> {
+  const { data, error } = await asCaller(req)
+    .from('profiles')
+    .select('default_grinder, grind_format')
+    .maybeSingle()
+  if (error) {
+    console.error('profile', error.message)
+    return null
+  }
+  const grinder = typeof data?.default_grinder === 'string' ? data.default_grinder.trim() : ''
+  return { grinder: grinder || null, words: data?.grind_format === 'words' }
+}
+
+/** A Supabase client acting as whoever called: their JWT, the public anon key, RLS as usual. */
+function asCaller(req: Request) {
+  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+  })
 }
 
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -45,39 +81,110 @@ export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 export const MAX_IMAGE_CHARS = 5_000_000
 
 /**
- * One forced tool call, answered with the tool's input — or with the
- * response to send back when Claude could not be reached or did not call it.
- * The detail of a failure goes to the function's logs, not to the phone.
+ * One call that ends in the given tool being used, answered with the tool's
+ * input — or with the response to send back when Claude could not be reached
+ * or never used it. The detail of a failure goes to the function's logs, not
+ * to the phone.
+ *
+ * Sonnet 5.5 refuses a forced `tool_choice`, so the tool is offered with
+ * `auto`, asked for in the prompt, and checked for here. `strict` keeps the
+ * guarantee forcing used to give — an input that matches the schema — and
+ * one tool call at a time keeps a search from being requested in the same
+ * breath as the answer, which the API would answer without running it.
+ *
+ * With `searches`, Claude may use web search first, up to that many times.
+ * Searching runs on Anthropic's side inside the one request; the loop below
+ * is for the two ways a turn can end early: `pause_turn` (a long search turn,
+ * resumed by sending it back as it came) and a turn that ended in words
+ * instead of the tool, which gets one plain reminder. Every turn is appended,
+ * never edited, so the thinking the model did carries through.
  */
 export async function callTool(
   apiKey: string,
-  tool: { name: string },
+  tool: { name: string; input_schema: unknown },
   content: unknown[],
-  maxTokens: number,
+  {
+    maxTokens,
+    effort,
+    searches = 0,
+  }: { maxTokens: number; effort: 'low' | 'medium' | 'high'; searches?: number },
 ): Promise<{ input: Record<string, unknown> } | { failed: Response }> {
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: maxTokens,
-      tools: [tool],
-      tool_choice: { type: 'tool', name: tool.name },
-      messages: [{ role: 'user', content }],
-    }),
-  })
+  const upstream = () => ({ failed: reply(502, { error: 'upstream' }) })
+  const tools: unknown[] = [{ ...tool, input_schema: closed(tool.input_schema), strict: true }]
+  if (searches > 0) tools.unshift({ type: 'web_search_20260209', name: 'web_search', max_uses: searches })
+  const messages: { role: string; content: unknown }[] = [{ role: 'user', content }]
+  let reminded = false
 
-  if (!res.ok) {
-    console.error('anthropic', res.status, await res.text())
-    return { failed: reply(502, { error: 'upstream' }) }
+  for (let turn = 0; turn < 4; turn += 1) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        // A decline by the safety classifiers is retried on another model
+        // rather than coming back empty. Nothing about coffee should trip
+        // them, but a refusal would otherwise read as "could not reach".
+        'anthropic-beta': 'server-side-fallback-2026-07-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: maxTokens,
+        output_config: { effort },
+        fallbacks: 'default',
+        tools,
+        tool_choice: { type: 'auto', disable_parallel_tool_use: true },
+        messages,
+      }),
+    })
+
+    if (!res.ok) {
+      console.error('anthropic', res.status, await res.text())
+      return upstream()
+    }
+
+    const message = await res.json()
+    const call = message.content?.find(
+      (part: { type: string; name?: string }) => part.type === 'tool_use' && part.name === tool.name,
+    )
+    if (call?.input) return { input: call.input }
+
+    if (message.stop_reason === 'pause_turn') {
+      messages.push({ role: 'assistant', content: message.content })
+      continue
+    }
+    if (message.stop_reason === 'end_turn' && !reminded) {
+      reminded = true
+      messages.push({ role: 'assistant', content: message.content })
+      messages.push({ role: 'user', content: `Now give your answer with the ${tool.name} tool.` })
+      continue
+    }
+    console.error('anthropic', 'no tool call', message.stop_reason, JSON.stringify(message.stop_details ?? null))
+    return upstream()
   }
+  console.error('anthropic', 'no tool call after resuming')
+  return upstream()
+}
 
-  const message = await res.json()
-  const call = message.content?.find((part: { type: string }) => part.type === 'tool_use')
-  if (!call?.input) return { failed: reply(502, { error: 'upstream' }) }
-  return { input: call.input }
+/**
+ * The schema with `additionalProperties: false` on every object in it, which
+ * strict tool use requires. Done here once rather than written into each
+ * schema, where the next object added would be the one it was forgotten on.
+ */
+export function closed(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(closed)
+  if (!schema || typeof schema !== 'object') return schema
+  const node = Object.fromEntries(
+    Object.entries(schema as Record<string, unknown>).map(([key, value]) => [
+      key,
+      key === 'properties'
+        ? Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, closed(v)]))
+        : key === 'items'
+          ? closed(value)
+          : value,
+    ]),
+  )
+  const type = node.type
+  if (type === 'object' || (Array.isArray(type) && type.includes('object'))) node.additionalProperties = false
+  return node
 }

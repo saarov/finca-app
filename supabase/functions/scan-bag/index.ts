@@ -16,10 +16,11 @@
  * caller's own and nobody can spend another person's allowance. The cap is
  * shared with `suggest-brew`; see _shared/common.ts.
  *
- * Why a forced tool call rather than "reply in JSON": a tool's input schema
- * is enforced, so the answer is always the shape the form expects — process
- * and roast level from the app's own closed lists, a real date or nothing —
- * instead of prose that has to be picked apart and occasionally isn't JSON.
+ * Why a tool rather than "reply in JSON": the tool is strict, so its input
+ * is always the shape the form expects — process and roast level from the
+ * app's own closed lists, a real date or nothing — instead of prose that has
+ * to be picked apart and occasionally isn't JSON. (It used to be forced;
+ * Sonnet 5.5 does not allow that, so `callTool` asks for it and checks.)
  */
 import {
   CORS,
@@ -83,7 +84,9 @@ Deno.serve(async (req) => {
       { type: 'image', source: { type: 'base64', media_type: mediaType, data: image } },
       { type: 'text', text: PROMPT.replace('{today}', today) },
     ],
-    1024,
+    // Reading a label is extraction, the job low effort is for. The cap has
+    // room for the thinking Sonnet 5.5 always does as well as the answer.
+    { maxTokens: 4000, effort: 'low' },
   )
   if ('failed' in answer) return answer.failed
 

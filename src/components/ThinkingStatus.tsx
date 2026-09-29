@@ -25,15 +25,27 @@ import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from 'moti
  */
 const STEP_MS = 1700
 
-export function ThinkingStatus({ source }: { source: 'photo' | 'coffee' | 'text' }) {
-  const steps = source === 'photo' ? PHOTO_STEPS : source === 'coffee' ? COFFEE_STEPS : TEXT_STEPS
+export function ThinkingStatus({
+  source,
+  lookup = false,
+}: {
+  source: 'photo' | 'coffee' | 'text'
+  /** The grinder is being looked up first, which takes a few seconds of its own. */
+  lookup?: boolean
+}) {
+  const base = source === 'photo' ? PHOTO_STEPS : source === 'coffee' ? COFFEE_STEPS : TEXT_STEPS
+  // First, because that is the order the function does it in: the scale is
+  // settled before the recipe is designed against it. It stays up for two
+  // steps' worth of time, which is about what a search takes.
+  const steps = lookup ? [LOOKUP_STEP, ...base] : base
   const [index, setIndex] = useState(0)
 
   useEffect(() => {
     if (index >= steps.length - 1) return
-    const next = window.setTimeout(() => setIndex((i) => i + 1), STEP_MS)
+    const hold = lookup && index === 0 ? STEP_MS * 2 : STEP_MS
+    const next = window.setTimeout(() => setIndex((i) => i + 1), hold)
     return () => window.clearTimeout(next)
-  }, [index, steps.length])
+  }, [index, steps.length, lookup])
 
   return (
     <LazyMotion features={domAnimation} strict>
@@ -59,6 +71,8 @@ export function ThinkingStatus({ source }: { source: 'photo' | 'coffee' | 'text'
     </LazyMotion>
   )
 }
+
+const LOOKUP_STEP = 'Looking up how your grinder is set'
 
 const PHOTO_STEPS = [
   'Reading the label',

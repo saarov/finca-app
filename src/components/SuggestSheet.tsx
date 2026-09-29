@@ -8,9 +8,9 @@ import { emptyCoffeeDraft, persistCoffeeDraft } from './CoffeeFields'
 import { CoffeeThumb } from './CoffeePicker'
 import { CoverArt } from './CoverArt'
 import { useBrewSession } from '../lib/brewSession'
-import { SuggestError, suggestBrew, type Suggestion } from '../lib/brewSuggest'
+import { SuggestError, suggestBrew, willLookUpGrinder, type Suggestion } from '../lib/brewSuggest'
 import { setupFacts } from '../lib/recipes'
-import { createBag, listCoffees } from '../lib/db'
+import { createBag, getProfile, listCoffees } from '../lib/db'
 import { methodLabel } from '../lib/methods'
 import { formatOffRoast, todayISODate } from '../lib/format'
 import { toast } from '../lib/toast'
@@ -47,6 +47,8 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [picking, setPicking] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  // Decided as the request goes, since that is when the kept answer is read.
+  const [lookingUp, setLookingUp] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   const [added, setAdded] = useState<string | null>(null)
@@ -76,12 +78,17 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const { data: coffees } = useAsync(() => (open ? listCoffees() : Promise.resolve(null)), [open])
   const offered = (coffees ?? []).filter((shelf) => activeBags(shelf.bags ?? []).length > 0)
   const photos = usePhotoUrls(offered.map((shelf) => shelf.photo_path))
+  // Only to know whether the wait will begin with a grinder lookup.
+  const { data: profile } = useAsync(() => (open ? getProfile() : Promise.resolve(null)), [open])
 
   const method = methodLabel(setup.method)
   const ready = Boolean(file || coffee || text.trim())
 
   const suggest = async () => {
     if (!ready || busy) return
+    // Decided before the wait begins, so its first line is already the
+    // right one, from the profile read when the sheet opened.
+    setLookingUp(willLookUpGrinder(profile?.default_grinder, profile?.grind_format))
     setBusy(true)
     setError(null)
     try {
@@ -188,6 +195,7 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
           text={text}
           onText={setText}
           busy={busy}
+          lookingUp={lookingUp}
           error={error}
           onSubmit={suggest}
         />
@@ -211,6 +219,7 @@ function Compose({
   text,
   onText,
   busy,
+  lookingUp,
   error,
   onSubmit,
 }: {
@@ -225,6 +234,7 @@ function Compose({
   text: string
   onText: (text: string) => void
   busy: boolean
+  lookingUp: boolean
   error: string | null
   onSubmit: () => void
 }) {
@@ -298,7 +308,7 @@ function Compose({
         </p>
         {busy && (
           <div className="note-in [grid-area:1/1] self-center">
-            <ThinkingStatus source={coffee ? 'coffee' : file ? 'photo' : 'text'} />
+            <ThinkingStatus source={coffee ? 'coffee' : file ? 'photo' : 'text'} lookup={lookingUp} />
           </div>
         )}
       </div>

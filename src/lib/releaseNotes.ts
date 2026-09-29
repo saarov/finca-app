@@ -38,6 +38,7 @@ export const RELEASES: Release[] = [
     date: '2026-09-29',
     notes: [
       '“Suggest a recipe” can start from a coffee already in your Beans: pick it, and Claude designs the recipe from what you saved about it — reading the bag’s photo too, if it has one.',
+      'Suggested grinds are given on your own grinder’s scale. The first suggestion looks up how your grinder is set, so it takes a few seconds longer; if nothing can be found about it, the grind comes in words, like “Medium-fine”, and the note says so.',
     ],
   },
   {

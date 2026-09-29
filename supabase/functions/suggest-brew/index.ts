@@ -27,6 +27,13 @@
  * its English name, which no string match on the phone would catch — so the
  * app can link the brew to it instead of offering to add it a second time.
  *
+ * The grinder is read here from the caller's profile, not only taken from the
+ * phone (see `callerProfile`), and how it is adjusted is looked up on the web
+ * the first time it is seen (see grinder.ts). The recipe is then held to that
+ * scale: a setting that does not fit it is not passed on, and when nothing
+ * could be found about the grinder, the grind comes back in words with a note
+ * that says so, rather than as a number on a scale nobody checked.
+ *
  * The key, the JWT check and the daily allowance are the same as scan-bag's;
  * see _shared/common.ts. The two share one allowance.
  */
@@ -35,9 +42,17 @@ import {
   IMAGE_TYPES,
   MAX_IMAGE_CHARS,
   callTool,
+  callerProfile,
   claimAllowance,
   reply,
 } from '../_shared/common.ts'
+import {
+  GRIND_WORDS,
+  cleanScale,
+  lookUpGrinder,
+  settleGrind,
+  type GrinderScale,
+} from './grinder.ts'
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
 
 /**
@@ -93,12 +108,23 @@ const TOOL = {
       grind: {
         type: ['string', 'null'],
         description:
-          'The setting alone, as it goes in the grind field, in their grinder\'s own notation (see "Write the grind in their grinder\'s own notation" above — a rotation-dial grinder is never a single number like "18"): e.g. "24" on a click grinder, "1.5.0" on a rotation-dial one, or "Medium-fine" in words. At most 14 characters, never a sentence; the reasoning goes in grind_note.',
+          'The setting alone, as it goes in the grind field, following "The grind" above — null where it says to leave it null. At most 14 characters, never a sentence; the reasoning goes in grind_note.',
+      },
+      grind_general: {
+        type: 'string',
+        enum: GRIND_WORDS,
+        description:
+          'The same grind in plain words, always given. Used on its own when there is no setting to give.',
+      },
+      grind_texture: {
+        type: 'string',
+        description:
+          'What the grounds should feel like, as a short phrase, e.g. "like table salt" or "like coarse sand".',
       },
       grind_note: {
         type: 'string',
         description:
-          'One short sentence, at most 140 characters, saying where the grind comes from so they can trust or adjust it: the brew it moves from and by how much, in the grinder\'s own terms ("One step finer than the 1.6.1 you used on the Guji, which you marked finer next time"), or, with no history, that it is a starting point for their grinder ("A usual V60 starting point on the Chestnut C5"), or, with no grinder either, what it should feel like ("Like table salt: finer than sand, coarser than sugar"). No markdown.',
+          'One short sentence, at most 140 characters, saying where the grind comes from so they can trust or adjust it: the brew it moves from and by how much, in the grinder\'s own terms ("One step finer than the 1.6.1 you used on the Guji, which you marked finer next time"), or, with no history, that it is a starting point on their grinder ("A usual V60 starting point on the Chestnut C5"). No markdown.',
       },
       iced: { type: 'boolean', description: 'Pour-over only; false otherwise.' },
       ice_pct: { type: ['integer', 'null'], description: 'Pour-over only, when iced.' },
@@ -143,6 +169,8 @@ const TOOL = {
       'target_s',
       'temp_c',
       'grind',
+      'grind_general',
+      'grind_texture',
       'grind_note',
       'iced',
       'ice_pct',
@@ -181,33 +209,53 @@ Is there enough to go on?
 How to decide:
 - Use what you know about the coffee (origin, process, roast level, tasting notes) to choose dose, ratio, temperature and time. A description may instead ask for a style of cup ("something sweet for iced", "a bigger mug") — honour it.
 - If they have brewed this same coffee before, start from their best-rated brew of it and adjust using its rating and their grind note rather than starting over.
-- Write the grind in their grinder's own notation. Not every grinder counts clicks: many hand grinders (1Zpresso, Timemore Chestnut, Kingrinder and others) are set as rotations, then the number on the dial, then the step between numbers, written like "1.6.1". If their past settings show a notation, use exactly that form. If they have none, use the notation you know their grinder uses; if you do not know how their grinder is set, give the grind in words rather than inventing a number.
-- For the grind, work in their grinder's own scale: take the settings they have actually used with this method as the reference, and move from the closest one (same coffee first, then similar roast) by what the coffee needs. {grind_rule}
+- The grind: {grind_rule}
 - Keep it practical for a home brewer: round numbers, nothing exotic.
 - The summary talks to them directly ("you"), in the voice of someone who brews coffee, not a manual.`
 
-const GRIND_WITH_HISTORY =
-  'If their grind note says finer or coarser, apply it, and say so in grind_note.'
-const GRIND_GRINDER_NO_HISTORY =
-  'They have no grind history for this method yet. If you know their grinder well enough, give a starting setting on its own scale and say in grind_note that it is a starting point; if you do not know it, give the grind in words and describe the texture.'
-const GRIND_NOTHING =
-  'They have not named a grinder and have no grind history for this method, so give the grind in words (e.g. "Medium-fine") and describe the texture in grind_note.'
-const GRIND_WORDS = 'Write the grind in plain words, e.g. "Medium-fine".'
+const MECHANISM_WORDS: Record<string, string> = {
+  clicks: 'a whole number of clicks',
+  numbered_dial: 'a number on its dial',
+  rotation_dial: 'rotations, dial number and step, never a single number of clicks',
+  stepless: 'a number against its reference marks',
+}
 
-/**
- * Grinders set by rotation, dial number and the step between them, written
- * "1.6.1". Asked in general terms to use a grinder's own notation, the model
- * still answered a Chestnut C5 in clicks — reliably with a photo in the
- * request, where its attention is on the label — so the notation is worked
- * out here and stated, and an answer that ignores it is not passed on.
- */
-const DIAL_GRINDERS = /chestnut|1\s*zpresso|\bzp6\b|\bj-?max\b|\bk-?(ultra|max|plus|pro)\b|\bx-?(pro|ultra)\b|\bq2\b|\bjx\b|kingrinder/i
-const DIAL_SETTING = /^\d+\.\d+(\.\d+)?$/
+const GRIND_HISTORY =
+  'Take the settings they have used with this method as the reference, and move from the closest one (same coffee first, then similar roast) by what the coffee needs. If their grind note says finer or coarser, apply it, and say so in grind_note.'
+const GRIND_NO_HISTORY =
+  'They have no grind history for this method yet, so start from the usual settings above and say in grind_note that it is a starting point.'
 
-function dialNotation(grinder: string | null, examples: string[]): boolean {
-  const seen = examples.filter((g) => /\d/.test(g))
-  if (seen.length > 0) return seen.some((g) => /^\d+\.\d+\.\d+$/.test(g.trim()))
-  return Boolean(grinder && DIAL_GRINDERS.test(grinder))
+/** What the prompt says about the grinder, after the lookup. */
+function grinderLine(grinder: string | null, scale: GrinderScale | null, words: boolean): string {
+  if (!grinder) return 'not set'
+  if (words || !scale) return grinder
+  if (!scale.found) return `${grinder} (nothing could be found on how it is adjusted)`
+  const ranges = Object.entries(scale.ranges)
+    .filter(([, range]) => range)
+    .map(([method, range]) => `${method} ${range}`)
+    .join('; ')
+  return [
+    `${grinder}. ${scale.how}`,
+    scale.example ? `A setting is written like "${scale.example}".` : '',
+    ranges ? `Usual settings on it: ${ranges}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** What the prompt tells the model to do with the grind. */
+function grindRule(
+  grinder: string | null,
+  scale: GrinderScale | null,
+  words: boolean,
+  hasGrinds: boolean,
+): string {
+  if (words) return `They write the grind in words, so give "grind" in plain words, e.g. "Medium-fine". ${hasGrinds ? GRIND_HISTORY : ''}`
+  if (!grinder) return 'They have not set a grinder, so leave "grind" null; the general grind goes in grind_general and its feel in grind_texture.'
+  if (!scale?.found) {
+    return 'Nothing is known about how their grinder is adjusted, so leave "grind" null and do not invent a number; the general grind goes in grind_general and its feel in grind_texture.'
+  }
+  return `Give "grind" as a setting on their grinder, in its own notation: ${MECHANISM_WORDS[scale.mechanism]}${scale.example ? `, written like "${scale.example}"` : ''}. Past settings written another way are from before; convert rather than copy them. ${hasGrinds ? GRIND_HISTORY : GRIND_NO_HISTORY}`
 }
 
 const MAX_TEXT = 600
@@ -248,7 +296,13 @@ Deno.serve(async (req) => {
     media_type?: unknown
     text?: unknown
     saved_coffee?: unknown
-    context?: { grinder?: unknown; grind_format?: unknown; brews?: unknown; shelf?: unknown }
+    context?: {
+      grinder?: unknown
+      grind_format?: unknown
+      grinder_scale?: unknown
+      brews?: unknown
+      shelf?: unknown
+    }
   }
   try {
     body = await req.json()
@@ -270,8 +324,7 @@ Deno.serve(async (req) => {
 
   const context = (body.context ?? {}) as NonNullable<typeof body.context> & { grind_examples?: unknown }
   if (JSON.stringify(context).length > MAX_CONTEXT_CHARS) return reply(400, { error: 'bad_request' })
-  const grinder = typeof context.grinder === 'string' && context.grinder.trim() ? context.grinder.trim() : null
-  const words = context.grind_format === 'words'
+  const sentGrinder = typeof context.grinder === 'string' && context.grinder.trim() ? context.grinder.trim() : null
   const brews = Array.isArray(context.brews) ? context.brews : []
   const grindExamples = Array.isArray(context.grind_examples)
     ? context.grind_examples.filter((g): g is string => typeof g === 'string').slice(0, 6)
@@ -280,6 +333,25 @@ Deno.serve(async (req) => {
 
   const refused = await claimAllowance(req)
   if (refused) return refused
+
+  // The profile as it stands on the server wins; the phone's copy only when
+  // the server could not read it (see `callerProfile`).
+  const profile = await callerProfile(req)
+  const grinder = profile ? profile.grinder : sentGrinder
+  const words = profile ? profile.words : context.grind_format === 'words'
+
+  // In words there is no scale to hold a setting to, so nothing to look up.
+  // Otherwise the phone's kept answer, if it is for this grinder and still
+  // good, or a fresh lookup — which is null only if the call itself failed.
+  let scale: GrinderScale | null = null
+  let lookupFailed = false
+  if (grinder && !words) {
+    scale = cleanScale(context.grinder_scale, grinder)
+    if (!scale) {
+      scale = await lookUpGrinder(apiKey, grinder)
+      lookupFailed = scale === null
+    }
+  }
 
   const today = new Date().toISOString().slice(0, 10)
   const request = [
@@ -301,21 +373,13 @@ Deno.serve(async (req) => {
     grindExamples.length > 0 || brews.some((b) => b && typeof b === 'object' && 'grind' in b && b.grind)
 
   const prompt = PROMPT.replace('{method}', METHODS[method])
-    .replace('{grinder}', grinder ?? 'not given')
+    .replace('{grinder}', grinderLine(grinder, scale, words))
     .replace('{format}', words ? 'words' : 'numbers on their grinder')
     .replace('{grind_examples}', grindExamples.length ? grindExamples.map((g) => `"${g}"`).join(', ') : 'none yet')
     .replace('{brews}', brews.length ? brews.map((b) => JSON.stringify(b)).join('\n') : 'none yet')
     .replace('{shelf}', shelf.length ? shelf.map((c) => JSON.stringify(c)).join('\n') : 'empty')
     .replace('{request}', request)
-    .replace(
-      '{grind_rule}',
-      [
-        words && GRIND_WORDS,
-        hasGrinds ? GRIND_WITH_HISTORY : grinder ? GRIND_GRINDER_NO_HISTORY : GRIND_NOTHING,
-      ]
-        .filter(Boolean)
-        .join(' '),
-    )
+    .replace('{grind_rule}', grindRule(grinder, scale, words, hasGrinds))
 
   const content: unknown[] = []
   if (image) {
@@ -323,25 +387,9 @@ Deno.serve(async (req) => {
   }
   content.push({ type: 'text', text: prompt })
 
-  const dial = !words && dialNotation(grinder, grindExamples)
-  // The notation said where it cannot be missed: in the grind field's own
-  // description, which is read at the moment the field is written.
-  const tool = dial
-    ? {
-        ...TOOL,
-        input_schema: {
-          ...TOOL.input_schema,
-          properties: {
-            ...TOOL.input_schema.properties,
-            grind: {
-              type: ['string', 'null'],
-              description: `Their grinder (${grinder ?? 'theirs'}) is set as rotations, dial number and step, written like "1.6.1" — never a single number of clicks. Give the setting in exactly that form, and nothing else; the reasoning goes in grind_note.`,
-            },
-          },
-        },
-      }
-    : TOOL
-  const answer = await callTool(apiKey, tool, content, 1500)
+  // Medium effort: a recipe is a judgement across the coffee, the method and
+  // their own history, more than extraction and less than a hard problem.
+  const answer = await callTool(apiKey, TOOL, content, { maxTokens: 8000, effort: 'medium' })
   if ('failed' in answer) return answer.failed
 
   const { verdict, photo_shows, ...suggestion } = answer.input
@@ -351,16 +399,13 @@ Deno.serve(async (req) => {
   if (image && photo_shows !== 'coffee_bag' && !text && !savedCoffee) {
     return reply(422, { error: 'unusable', reason: 'not_coffee' })
   }
-  // A single number for a dial grinder is a setting that does not exist on
-  // it; better no setting and the note's guidance than a wrong one in the box.
-  if (dial && typeof suggestion.grind === 'string' && !DIAL_SETTING.test(suggestion.grind.trim())) {
-    suggestion.grind = null
-  }
   if (verdict !== 'ok') {
     // Which way it fell short, so the phone can say what to change. The
     // allowance is already spent; a refusal costs the same as an answer.
+    // The grinder's scale goes back all the same, so it is not looked up again.
     const reason = typeof verdict === 'string' ? verdict : 'too_little'
-    return reply(422, { error: 'unusable', reason })
+    return reply(422, { error: 'unusable', reason, grinder_scale: scale })
   }
-  return reply(200, { suggestion })
+  settleGrind(suggestion, { grinder, scale, words, lookupFailed })
+  return reply(200, { suggestion, grinder_scale: scale })
 })

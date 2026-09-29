@@ -3,6 +3,7 @@ import type { Session, User } from '@supabase/supabase-js'
 import { supabase, isConfigured } from './supabase'
 import { forgetAll, setCacheOwner } from './readCache'
 import { forgetPhotoUrls } from './storage'
+import { forgetGrinderScale } from './brewSuggest'
 
 interface AuthValue {
   session: Session | null
@@ -142,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCacheOwner(null)
         await forgetAll()
         forgetPhotoUrls()
+        forgetGrinderScale()
         setSession(null)
         setRecovering(false)
       },

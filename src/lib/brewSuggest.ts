@@ -83,8 +83,11 @@ export async function suggestBrew({
       text: text.trim(),
       saved_coffee: coffee ? savedCoffee(coffee) : null,
       context: {
+        // The function reads both from the profile itself and only falls
+        // back to these when it cannot; see `callerProfile` there.
         grinder: profile?.default_grinder ?? null,
         grind_format: profile?.grind_format ?? 'numbers',
+        grinder_scale: keptScale(),
         // How this person's grinder is written, from any method: the notation
         // belongs to the grinder, not to the brew. A Chestnut C5 is set as
         // rotations, dial number and the step between ("1.6.1"), and a
@@ -125,8 +128,11 @@ export async function suggestBrew({
   })
 
   if (error) {
-    throw new SuggestError(messageFor(await errorBody(error), coffee ? 'coffee' : file ? 'photo' : 'text'))
+    const body = await errorBody(error)
+    keepScale(body.grinder_scale)
+    throw new SuggestError(messageFor(body, coffee ? 'coffee' : file ? 'photo' : 'text'))
   }
+  keepScale(data?.grinder_scale)
 
   const raw = (data?.suggestion ?? {}) as Record<string, unknown>
   const text_ = (value: unknown, max: number) =>
@@ -150,6 +156,63 @@ export async function suggestBrew({
     shelfCoffee: claimed && namesTheCoffee(claimed, [text, label?.name, label?.roaster]) ? claimed : null,
     chosen: false,
   }
+}
+
+/**
+ * How the person's grinder is set, as the function last looked it up.
+ *
+ * The function searches the web for a grinder's adjustment — clicks, a
+ * numbered dial, rotations of one ("1.6.1") — the first time it sees it, and
+ * hands the answer back to be kept here and sent with every suggestion after.
+ * The answer does not change from brew to brew, and a search adds seconds to
+ * the wait. Which grinder it is about, and whether it is still good, is the
+ * function's to judge (grinder.ts); this only keeps what it was given. It is
+ * a preference-sized thing about one person's kit, so it goes on sign-out
+ * with everything else that belongs to them.
+ */
+const SCALE_KEY = 'grinder:scale'
+
+function keptScale(): unknown {
+  try {
+    const raw = localStorage.getItem(SCALE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+/** Keeps a scale the function sent back. Nothing sent is nothing learned, not a reason to forget. */
+function keepScale(scale: unknown) {
+  if (!scale || typeof scale !== 'object') return
+  try {
+    localStorage.setItem(SCALE_KEY, JSON.stringify(scale))
+  } catch {
+    // Private mode or a full disk: the next suggestion looks it up again.
+  }
+}
+
+export function forgetGrinderScale() {
+  try {
+    localStorage.removeItem(SCALE_KEY)
+  } catch {
+    // Nothing kept, nothing to forget.
+  }
+}
+
+/**
+ * Whether this suggestion will start by looking the grinder up, so the wait
+ * can say so. A guess from what is kept here — the function decides — but the
+ * same rules: a grinder set, written as numbers, and no answer for it yet (or
+ * a "not found" more than a week old).
+ */
+export function willLookUpGrinder(grinder: string | null | undefined, format: string | undefined): boolean {
+  if (!grinder?.trim() || format === 'words') return false
+  const kept = keptScale() as { grinder?: unknown; found?: unknown; checked?: unknown } | null
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+  if (!kept || typeof kept.grinder !== 'string' || norm(kept.grinder) !== norm(grinder)) return true
+  if (kept.found === true) return false
+  const checked = typeof kept.checked === 'string' ? Date.parse(`${kept.checked}T00:00:00Z`) : NaN
+  return !(Date.now() - checked < 7 * 86_400_000)
 }
 
 /**
