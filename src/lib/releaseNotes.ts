@@ -34,6 +34,11 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.12.3',
+    date: '2026-09-29',
+    notes: ['The app has been improved, and bugs have been fixed.'],
+  },
+  {
     version: 'v1.12.2',
     date: '2026-09-26',
     notes: [
