@@ -1,0 +1,347 @@
+<!--
+  Announcement email: Suggest a recipe, Read the label, grinders, and the
+  smaller things from v1.7-v1.10. Sent by hand from hello@fincacafe.casa.
+
+  Written for mail clients: table layout, inline styles, no custom properties,
+  no webfonts (they are stripped or blocked in most inboxes). The type is the
+  system sans stack, which lands on SF Pro on Apple devices. Nothing here
+  depends on an image loading; the one image is the icon, and the name beside
+  it is live text.
+
+  Lives outside supabase/emails/ so `npm run email:push` never sees it. There
+  are no {{ }} placeholders. Send each person their own copy, or use BCC.
+-->
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+
+<!-- Inbox preview line. Hidden in the body itself. -->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">
+  Photograph a bag and Claude sets up the recipe. Plus label reading, every grinder you own, and more.
+</div>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"
+       style="background-color:#efebe4;margin:0;padding:0;-webkit-text-size-adjust:100%;
+              font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Helvetica,Arial,sans-serif">
+  <tr>
+    <td align="center" style="padding:28px 12px 40px">
+
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="560"
+             style="width:100%;max-width:560px">
+
+        <!-- ───────────── Hero ───────────── -->
+        <tr>
+          <td style="background-color:#1a1512;border-radius:20px 20px 0 0;padding:34px 36px 40px">
+
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr>
+                <td>
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                      <td>
+                        <img src="https://fincacafe.casa/icon-192.png" width="28" height="28" alt=""
+                             style="display:block;border:0;width:28px;height:28px;border-radius:7px">
+                      </td>
+                      <td style="padding-left:10px;font-size:17px;line-height:28px;font-weight:600;
+                                 letter-spacing:-0.2px;color:#f7f2ea">Finca</td>
+                    </tr>
+                  </table>
+                </td>
+                <td align="right" style="font-size:11px;line-height:28px;letter-spacing:1.4px;
+                                         text-transform:uppercase;color:#9a8f83;font-weight:600">
+                  What&rsquo;s new
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:44px 0 14px;font-size:11px;line-height:16px;letter-spacing:1.6px;
+                      text-transform:uppercase;font-weight:700;color:#e08a5c">
+              Powered by Claude
+            </p>
+            <p style="margin:0 0 16px;font-size:36px;line-height:40px;font-weight:700;
+                      letter-spacing:-1.1px;color:#fbf7f0">
+              Finca now suggests your next recipe.
+            </p>
+            <p style="margin:0 0 28px;font-size:16px;line-height:25px;color:#c9bfb2">
+              Photograph a bag, or pick a coffee you&rsquo;ve saved. Claude sets up the recipe
+              and the grind for the method you chose, worked out from your own brews.
+            </p>
+
+
+            <!-- Mock of the suggestion sheet. Built from cells, not an image, so it
+                 shows with images blocked. The numbers are an example, and the
+                 label under it says so. -->
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"
+                   style="margin:0 0 30px;background-color:#fffdf9;border-radius:16px">
+              <tr>
+                <td style="padding:20px 22px 6px">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                    <tr>
+                      <td style="font-size:11px;line-height:16px;letter-spacing:1.4px;text-transform:uppercase;
+                                 font-weight:700;color:#3a6b94">Pour-over</td>
+                      <td align="right" style="font-size:11px;line-height:16px;letter-spacing:1.4px;
+                                 text-transform:uppercase;font-weight:700;color:#9a9089">Suggested</td>
+                    </tr>
+                  </table>
+                  <p style="margin:6px 0 0;font-size:19px;line-height:25px;font-weight:700;
+                            letter-spacing:-0.4px;color:#1a1714">Ethiopia Guji, washed</p>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:14px 16px 0">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                    <tr>
+                      <td width="25%" align="center" style="padding:0 3px">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+                          <td align="center" bgcolor="#f3e6dc" style="border-radius:10px;padding:10px 0">
+                            <span style="font-size:18px;line-height:22px;font-weight:700;color:#ac4d21">15 g</span><br>
+                            <span style="font-size:11px;line-height:16px;color:#6b6259">Dose</span></td></tr></table>
+                      </td>
+                      <td width="25%" align="center" style="padding:0 3px">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+                          <td align="center" bgcolor="#e3edf5" style="border-radius:10px;padding:10px 0">
+                            <span style="font-size:18px;line-height:22px;font-weight:700;color:#3a6b94">250 g</span><br>
+                            <span style="font-size:11px;line-height:16px;color:#6b6259">Water</span></td></tr></table>
+                      </td>
+                      <td width="25%" align="center" style="padding:0 3px">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+                          <td align="center" bgcolor="#f6ead0" style="border-radius:10px;padding:10px 0">
+                            <span style="font-size:18px;line-height:22px;font-weight:700;color:#8b6600">1.6.1</span><br>
+                            <span style="font-size:11px;line-height:16px;color:#6b6259">Grind</span></td></tr></table>
+                      </td>
+                      <td width="25%" align="center" style="padding:0 3px">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+                          <td align="center" bgcolor="#e6ecd9" style="border-radius:10px;padding:10px 0">
+                            <span style="font-size:18px;line-height:22px;font-weight:700;color:#3e793a">3:00</span><br>
+                            <span style="font-size:11px;line-height:16px;color:#6b6259">Time</span></td></tr></table>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:16px 22px 20px">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                    <tr>
+                      <td align="center" bgcolor="#ac4d21" style="border-radius:10px;padding:11px 0;
+                          font-size:14px;line-height:18px;font-weight:600;color:#fffdf9">Use this recipe</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:-18px 0 30px;font-size:12px;line-height:18px;color:#8a7f73;text-align:center">
+              An example. Yours comes from your own coffee and brews.
+            </p>
+
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" bgcolor="#d9743f" style="border-radius:12px">
+                  <a href="https://fincacafe.casa"
+                     style="display:inline-block;padding:15px 28px;font-size:15px;font-weight:600;
+                            line-height:20px;color:#1a1512;text-decoration:none;border-radius:12px;
+                            mso-line-height-rule:exactly">Try it in Finca &rarr;</a>
+                </td>
+              </tr>
+            </table>
+
+          </td>
+        </tr>
+
+        <!-- ───────────── How it works ───────────── -->
+        <tr>
+          <td style="background-color:#fffdf9;padding:36px 36px 8px">
+
+            <p style="margin:0 0 20px;font-size:11px;line-height:16px;letter-spacing:1.6px;
+                      text-transform:uppercase;font-weight:700;color:#9a9089">
+              How it works
+            </p>
+
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr>
+                <td width="36" valign="top" style="width:36px;padding:0 0 22px">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                    <tr><td align="center" width="26" height="26" bgcolor="#ac4d21"
+                            style="width:26px;height:26px;border-radius:13px;font-size:13px;
+                                   line-height:26px;font-weight:700;color:#fffdf9">1</td></tr>
+                  </table>
+                </td>
+                <td valign="top" style="padding:0 0 22px">
+                  <p style="margin:0 0 3px;font-size:16px;line-height:24px;font-weight:600;color:#1a1714;letter-spacing:-0.2px">
+                    Show it the coffee
+                  </p>
+                  <p style="margin:0;font-size:15px;line-height:23px;color:#6b6259">
+                    Take a photo of the bag, describe it in a few words, or pick one from your Beans.
+                  </p>
+                </td>
+              </tr>
+              <tr>
+                <td width="36" valign="top" style="width:36px;padding:0 0 22px">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                    <tr><td align="center" width="26" height="26" bgcolor="#ac4d21"
+                            style="width:26px;height:26px;border-radius:13px;font-size:13px;
+                                   line-height:26px;font-weight:700;color:#fffdf9">2</td></tr>
+                  </table>
+                </td>
+                <td valign="top" style="padding:0 0 22px">
+                  <p style="margin:0 0 3px;font-size:16px;line-height:24px;font-weight:600;color:#1a1714;letter-spacing:-0.2px">
+                    Claude sets up the recipe
+                  </p>
+                  <p style="margin:0;font-size:15px;line-height:23px;color:#6b6259">
+                    Dose, water, time and grind, for your method, on your grinder&rsquo;s own scale.
+                  </p>
+                </td>
+              </tr>
+              <tr>
+                <td width="36" valign="top" style="width:36px;padding:0 0 6px">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                    <tr><td align="center" width="26" height="26" bgcolor="#ac4d21"
+                            style="width:26px;height:26px;border-radius:13px;font-size:13px;
+                                   line-height:26px;font-weight:700;color:#fffdf9">3</td></tr>
+                  </table>
+                </td>
+                <td valign="top" style="padding:0 0 6px">
+                  <p style="margin:0 0 3px;font-size:16px;line-height:24px;font-weight:600;color:#1a1714;letter-spacing:-0.2px">
+                    You decide
+                  </p>
+                  <p style="margin:0;font-size:15px;line-height:23px;color:#6b6259">
+                    Nothing changes until you tap &ldquo;Use this recipe&rdquo;. If a photo isn&rsquo;t a
+                    bag, it tells you what to change instead of making something up.
+                  </p>
+                </td>
+              </tr>
+            </table>
+
+          </td>
+        </tr>
+
+        <!-- ───────────── Also new ───────────── -->
+        <tr>
+          <td style="background-color:#fffdf9;padding:28px 36px 0">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr><td height="1" bgcolor="#e8e1d6" style="height:1px;line-height:1px;font-size:1px">&nbsp;</td></tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background-color:#fffdf9;padding:30px 36px 16px">
+            <p style="margin:0;font-size:11px;line-height:16px;letter-spacing:1.6px;
+                      text-transform:uppercase;font-weight:700;color:#9a9089">
+              Also new
+            </p>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="background-color:#fffdf9;padding:0 28px 14px">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr>
+                <td bgcolor="#e6ecd9" style="border-radius:16px;padding:22px 22px 22px">
+                  <p style="margin:0 0 6px;font-size:11px;line-height:16px;letter-spacing:1.4px;
+                            text-transform:uppercase;font-weight:700;color:#3e793a">Add a coffee</p>
+                  <p style="margin:0 0 6px;font-size:18px;line-height:24px;font-weight:700;
+                            letter-spacing:-0.3px;color:#1a1714">Read the label</p>
+                  <p style="margin:0 0 16px;font-size:15px;line-height:23px;color:#4f473f">Photograph the bag and tap &ldquo;Read the label&rdquo;. It fills in what it can see for you to check. The photo is read by Claude, from Anthropic.</p>
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#fffdf9" style="border-radius:20px;padding:4px 11px;font-size:12px;line-height:16px;font-weight:600;color:#3e793a">Ethiopia</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#fffdf9" style="border-radius:20px;padding:4px 11px;font-size:12px;line-height:16px;font-weight:600;color:#3e793a">Washed</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#fffdf9" style="border-radius:20px;padding:4px 11px;font-size:12px;line-height:16px;font-weight:600;color:#3e793a">Blueberry</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#fffdf9" style="border-radius:20px;padding:4px 11px;font-size:12px;line-height:16px;font-weight:600;color:#3e793a">Jasmine</td></tr></table></td></tr></table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background-color:#fffdf9;padding:0 28px 14px">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr>
+                <td bgcolor="#e3edf5" style="border-radius:16px;padding:22px 22px 22px">
+                  <p style="margin:0 0 6px;font-size:11px;line-height:16px;letter-spacing:1.4px;
+                            text-transform:uppercase;font-weight:700;color:#3a6b94">Settings</p>
+                  <p style="margin:0 0 6px;font-size:18px;line-height:24px;font-weight:700;
+                            letter-spacing:-0.3px;color:#1a1714">Every grinder you own</p>
+                  <p style="margin:0 0 16px;font-size:15px;line-height:23px;color:#4f473f">Say which methods each one is for. The Brew tab grinds on the right one, and notes and suggestions use that grinder&rsquo;s own settings.</p>
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#fffdf9" style="border-radius:20px;padding:4px 11px;font-size:12px;line-height:16px;font-weight:600;color:#3a6b94">Chestnut &nbsp;1.6.1</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#3a6b94" style="border-radius:20px;padding:4px 11px;font-size:12px;line-height:16px;font-weight:600;color:#fffdf9">Pour-over</td></tr></table></td></tr></table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background-color:#fffdf9;padding:0 28px 14px">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr>
+                <td bgcolor="#f6ead0" style="border-radius:16px;padding:22px 22px 22px">
+                  <p style="margin:0 0 6px;font-size:11px;line-height:16px;letter-spacing:1.4px;
+                            text-transform:uppercase;font-weight:700;color:#8b6600">Brew tab</p>
+                  <p style="margin:0 0 6px;font-size:18px;line-height:24px;font-weight:700;
+                            letter-spacing:-0.3px;color:#1a1714">Saved recipes, one tap</p>
+                  <p style="margin:0 0 16px;font-size:15px;line-height:23px;color:#4f473f">The card above the timer shows your recipe, the numbers it comes to, and what your last brew said about the grind.</p>
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#fffdf9" style="border-radius:20px;padding:4px 11px;font-size:12px;line-height:16px;font-weight:600;color:#8b6600">15 g</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#fffdf9" style="border-radius:20px;padding:4px 11px;font-size:12px;line-height:16px;font-weight:600;color:#8b6600">250 g</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#fffdf9" style="border-radius:20px;padding:4px 11px;font-size:12px;line-height:16px;font-weight:600;color:#8b6600">3:00</td></tr></table></td></tr></table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background-color:#fffdf9;padding:0 28px 14px">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr>
+                <td bgcolor="#f6e2da" style="border-radius:16px;padding:22px 22px 22px">
+                  <p style="margin:0 0 6px;font-size:11px;line-height:16px;letter-spacing:1.4px;
+                            text-transform:uppercase;font-weight:700;color:#ac4d21">Every coffee</p>
+                  <p style="margin:0 0 6px;font-size:18px;line-height:24px;font-weight:700;
+                            letter-spacing:-0.3px;color:#1a1714">A dial-in chart</p>
+                  <p style="margin:0 0 16px;font-size:15px;line-height:23px;color:#4f473f">Every rated brew is placed by grind and rating, so you can see where a coffee tastes best. Tap a dot to open that brew.</p>
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td height="8" bgcolor="#a8412c" style="height:8px;line-height:8px;font-size:1px;border-radius:4px 0 0 4px;">&nbsp;</td><td height="8" bgcolor="#b5652b" style="height:8px;line-height:8px;font-size:1px;">&nbsp;</td><td height="8" bgcolor="#b08a2c" style="height:8px;line-height:8px;font-size:1px;">&nbsp;</td><td height="8" bgcolor="#7e8f3a" style="height:8px;line-height:8px;font-size:1px;">&nbsp;</td><td height="8" bgcolor="#4e8a4a" style="height:8px;line-height:8px;font-size:1px;border-radius:0 4px 4px 0;">&nbsp;</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-top:5px;font-size:11px;line-height:14px;color:#6b6259">Worse</td><td align="right" style="padding-top:5px;font-size:11px;line-height:14px;color:#6b6259">Best cup</td></tr></table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background-color:#fffdf9;padding:0 28px 14px">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr>
+                <td bgcolor="#efe9f4" style="border-radius:16px;padding:22px 22px 22px">
+                  <p style="margin:0 0 6px;font-size:11px;line-height:16px;letter-spacing:1.4px;
+                            text-transform:uppercase;font-weight:700;color:#6b4f8a">After a brew</p>
+                  <p style="margin:0 0 6px;font-size:18px;line-height:24px;font-weight:700;
+                            letter-spacing:-0.3px;color:#1a1714">Share it as a picture</p>
+                  <p style="margin:0 0 16px;font-size:15px;line-height:23px;color:#4f473f">A story or a card with the coffee, the recipe and your tasting notes. A timed pour-over also draws its pours as a graph while you brew.</p>
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="#ac4d21" style="width:22px;height:22px;border-radius:11px;font-size:1px;line-height:22px">&nbsp;</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="#3a6b94" style="width:22px;height:22px;border-radius:11px;font-size:1px;line-height:22px">&nbsp;</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="#4e8a4a" style="width:22px;height:22px;border-radius:11px;font-size:1px;line-height:22px">&nbsp;</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="#b08a2c" style="width:22px;height:22px;border-radius:11px;font-size:1px;line-height:22px">&nbsp;</td></tr></table></td><td style="padding:0 6px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="#1a1512" style="width:22px;height:22px;border-radius:11px;font-size:1px;line-height:22px">&nbsp;</td></tr></table></td></tr></table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr><td style="background-color:#fffdf9;font-size:1px;line-height:10px">&nbsp;</td></tr>
+
+        <!-- ───────────── Sign-off ───────────── -->
+        <tr>
+          <td style="background-color:#fffdf9;border-radius:0 0 20px 20px;padding:20px 36px 38px">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr><td height="1" bgcolor="#e8e1d6" style="height:1px;line-height:1px;font-size:1px">&nbsp;</td></tr>
+            </table>
+            <p style="margin:26px 0 0;font-size:15px;line-height:24px;color:#1a1714">
+              If the app is already on your phone, close it and reopen it to pick up the update.
+              If something looks wrong, or there&rsquo;s something you want that isn&rsquo;t there,
+              just reply. It comes straight to me.
+            </p>
+            <p style="margin:18px 0 0;font-size:15px;line-height:24px;color:#1a1714">
+              Happy brewing,<br>
+              <span style="font-weight:600">Saar</span>
+            </p>
+          </td>
+        </tr>
+
+        <!-- ───────────── Footer ───────────── -->
+        <tr>
+          <td align="center" style="padding:24px 16px 0;font-size:12px;line-height:18px;color:#9a9089">
+            You&rsquo;re getting this because you have a Finca account. It&rsquo;s a one-off note about
+            new features, not a newsletter. Reply if you&rsquo;d rather not hear about updates.<br>
+            <a href="https://fincacafe.casa" style="color:#9a9089;text-decoration:underline">fincacafe.casa</a>
+          </td>
+        </tr>
+
+      </table>
+
+    </td>
+  </tr>
+</table>

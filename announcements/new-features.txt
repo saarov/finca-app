@@ -1,0 +1,37 @@
+Subject: Finca can now suggest your recipe
+Preview: Photograph a bag and Claude sets up the recipe. Plus label reading, more than one grinder, and a few other things.
+From: Saar <hello@fincacafe.casa>
+
+Hi, it's Saar. I've been busy since you signed up, and there is a lot in Finca now that was not there before. The biggest is first.
+
+SUGGEST A RECIPE (powered by Claude)
+On the Brew tab, photograph a bag or describe a coffee, and Claude sets up a recipe for the method you picked, grind included. It works from your own recent brews, so it starts where you actually are. Already have the coffee saved? Pick it from your Beans and it designs the recipe from what you wrote down about it.
+Nothing changes until you tap "Use this recipe". If a photo is not a bag, or a label is too far away to read, it says what to change instead of making something up.
+
+Open Finca: https://fincacafe.casa
+(If the app is already on your phone, close it and reopen it to pick up the update.)
+
+ALSO NEW
+
+Read the label
+Adding a coffee, photograph the bag and tap "Read the label". The name, roaster, origin, process, tasting notes and roast date are filled in for you to check. The photo is read by Claude, from Anthropic.
+
+Every grinder you own
+Add your grinders in Settings and say which methods each one is for. The Brew tab grinds on the right one, and grind notes and suggested recipes use that grinder's own settings. Finca looks up how yours is adjusted, so a suggestion says "1.6.1" on a Chestnut, not a guess in clicks.
+
+Recipes you can load in one tap
+Save a recipe and the card above the timer shows it, with the numbers it comes to and what your last brew said about the grind.
+
+A dial-in chart for every coffee
+Every rated brew is placed by grind and rating, so you can see where a coffee tastes best. Tap a dot to open that brew.
+
+Share a brew as a picture
+Any brew can be a story or a card, carrying the coffee, the time, the recipe and your tasting notes. A timed pour-over also shows its pours as a graph while you brew.
+
+The recipe suggester and the label reader share an allowance of 20 a day, which is plenty for a morning. If something looks wrong, or you want something I haven't built, reply to this email. It comes straight to me.
+
+Happy brewing,
+Saar
+
+--
+You are getting this because you have a Finca account. This is a one-off note about new features, not a newsletter. Reply and tell me if you would rather not hear about updates.

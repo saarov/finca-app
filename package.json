@@ -15,6 +15,7 @@
     "check:prod": "node scripts/check-prod.mjs",
     "seed:test": "node scripts/seed.mjs --account .test.local",
     "email:push": "node scripts/push-email-templates.mjs",
+    "announce": "node scripts/announce.mjs",
     "auth:confirm": "node scripts/set-email-confirmation.mjs"
   },
   "dependencies": {
