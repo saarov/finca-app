@@ -1,33 +1,40 @@
 import { useEffect, useState } from 'react'
-import { getProfile, saveProfile } from './db'
-import type { GrindFormat } from './types'
+import { getProfile } from './db'
+import type { GrindFormat, Grinder } from './types'
 
 /**
- * Whether grind settings are numbers on the grinder's scale or words.
+ * Which keyboard a grind field brings up: the number pad, or the ordinary one.
  *
- * One answer for the whole app, set in Settings and kept on the profile so it
- * follows the account to another phone. It decides two things: which keypad
- * the grind fields raise, and whether the dial-in chart is drawn at all — a
- * chart of settings written as words would be a chart of whichever digit
- * happened to be in them.
+ * This used to be a setting — Numbers or Words, one answer for the whole app,
+ * chosen in Settings. With more than one grinder there was no right answer to
+ * it (a Niche is numbered, a grinder set by feel is not), and it was a
+ * setting about a fact the app now knows: each grinder's lookup says how it
+ * is adjusted. So the keyboard follows the grinder the brew is on:
  *
- * Numbers until the profile says otherwise. That is the column's default
- * too, so a profile that has never been saved and one saved before this
- * existed both read the same way.
+ * - a grinder whose lookup found how it is adjusted — clicks, a numbered
+ *   dial, turns of one, stepless marks — gets the number pad;
+ *   so does one not looked up yet, because nearly every grinder is numbered;
+ * - a grinder the lookup could find nothing about gets the ordinary keyboard;
+ * - with no grinder at all, the old setting still decides, read from the
+ *   profile, so nobody without a grinder finds their keyboard changed. It is
+ *   no longer shown anywhere; adding a grinder is how it changes.
  *
- * Held at module level and shared, so flipping it in Settings is already true
- * on the Brew tab when you get back there, without a second read.
+ * Only the keyboard. What is typed is kept as typed — the number pad's field
+ * used to strip everything but digits and one point, which turned a
+ * Chestnut's "1.6.1" into "1.61" — apart from a comma becoming a point, since
+ * half the world's number pads offer a comma.
  */
-let current: GrindFormat = 'numbers'
+let fallback: GrindFormat = 'numbers'
 const listeners = new Set<(format: GrindFormat) => void>()
 
 function publish(format: GrindFormat) {
-  current = format
+  fallback = format
   for (const listen of listeners) listen(format)
 }
 
-export function useGrindFormat() {
-  const [format, setFormat] = useState<GrindFormat>(current)
+/** The profile's old Numbers/Words choice, for someone with no grinder. */
+function useFallbackFormat(): GrindFormat {
+  const [format, setFormat] = useState<GrindFormat>(fallback)
 
   useEffect(() => {
     listeners.add(setFormat)
@@ -42,28 +49,36 @@ export function useGrindFormat() {
     }
   }, [])
 
-  const set = async (next: GrindFormat) => {
-    const previous = current
-    publish(next)
-    try {
-      await saveProfile({ grind_format: next })
-    } catch (e) {
-      publish(previous)
-      throw e
-    }
-  }
+  return format
+}
 
-  return { format, setFormat: set }
+export type GrindKeypad = 'decimal' | 'text'
+
+/** The keyboard for a grind on this grinder, or on none. See above. */
+export function keypadFor(grinder: Grinder | null, noGrinder: GrindFormat): GrindKeypad {
+  if (!grinder) return noGrinder === 'words' ? 'text' : 'decimal'
+  return grinder.scale && !grinder.scale.found ? 'text' : 'decimal'
+}
+
+/** `keypadFor`, with the no-grinder fallback read from the profile. */
+export function useGrindKeypad(grinder: Grinder | null): GrindKeypad {
+  return keypadFor(grinder, useFallbackFormat())
 }
 
 /**
- * What a numbers-only grind field lets through: digits and one decimal point.
- * A comma becomes a point, because half the world's keypads offer a comma.
+ * Whether any of these grinders — or, with none, the old setting — writes
+ * grinds as numbers. For the dial-in chart, which has nothing to draw for
+ * someone who writes words and should not ask them for a number.
  */
-export function cleanGrindNumber(text: string): string {
-  const unified = text.replace(',', '.').replace(/[^\d.]/g, '')
-  const [whole, ...rest] = unified.split('.')
-  return rest.length > 0 ? `${whole}.${rest.join('')}` : whole
+export function useWritesNumbers(grinders: Grinder[]): boolean {
+  const noGrinder = useFallbackFormat()
+  if (grinders.length === 0) return noGrinder !== 'words'
+  return grinders.some((grinder) => keypadFor(grinder, noGrinder) === 'decimal')
+}
+
+/** A typed grind as it is kept: as typed, but with a point for a comma on the number pad. */
+export function tidyGrind(text: string, keypad: GrindKeypad): string {
+  return keypad === 'decimal' ? text.replace(/,/g, '.') : text
 }
 
 /**

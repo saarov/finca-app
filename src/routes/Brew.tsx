@@ -26,6 +26,7 @@ import { StageTicker } from '../components/StageTicker'
 import { PourGraph } from '../components/PourGraph'
 import { useBrewSession } from '../lib/brewSession'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
+import type { Grinder } from '../lib/types'
 import { cacheOwner } from '../lib/readCache'
 import { useOnline } from '../lib/connection'
 import { adviceLabel } from '../lib/grindAdvice'
@@ -88,7 +89,8 @@ export function Brew() {
   // grinders to be known: asked before, it would answer for all of them and
   // then change its mind.
   const grinders = useGrinders()
-  const grinderId = grinderFor(setup.method, grinders, setup.grinderId)?.id ?? null
+  const grinder = grinderFor(setup.method, grinders, setup.grinderId)
+  const grinderId = grinder?.id ?? null
   const grindKey = `${cacheOwner()}:${setup.method}:${grinderId ?? '-'}`
   const { data: fetchedGrind } = useAsync(
     () =>
@@ -396,6 +398,7 @@ export function Brew() {
             totalWater={recipeWater}
             def={def}
             lastGrind={lastGrind}
+            grinder={grinder}
             locked={timer.started}
             onPatch={patchSetup}
           />
@@ -886,6 +889,7 @@ function Recipe({
   staged,
   def,
   lastGrind,
+  grinder,
   locked,
   onPatch,
 }: {
@@ -905,6 +909,8 @@ function Recipe({
   def: (typeof METHOD_LIST)[number]
   /** Grind from the most recent brew of this method, offered as a reminder. */
   lastGrind: LastGrind | null
+  /** The grinder this brew is on, which decides the grind field's keyboard. */
+  grinder: Grinder | null
   locked: boolean
   onPatch: (patch: {
     doseG?: number
@@ -1005,6 +1011,7 @@ function Recipe({
           </span>
           <GrindInput
             id={grindId}
+            grinder={grinder}
             value={grind}
             // Just the setting. The advice has its own note above the timer
             // now, and appending it here only truncated mid-phrase in a

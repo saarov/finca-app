@@ -336,6 +336,7 @@ export function BrewFinish({
               of them: with one, it could only be that one. */}
           <Field label="Grind setting" trailing={namedGrinder}>
             <GrindInput
+              grinder={grinder}
               value={grind}
               placeholder={lastGrind ? `Last grind: ${lastGrind.setting}` : def.grindHint}
               onValue={setGrind}

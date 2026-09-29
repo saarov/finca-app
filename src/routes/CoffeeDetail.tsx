@@ -15,7 +15,8 @@ import {
 } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
 import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
-import { useGrindFormat } from '../lib/grindFormat'
+import { grindNumber, useWritesNumbers } from '../lib/grindFormat'
+import { activeGrinders, useGrinders } from '../lib/grinders'
 import { IconPlus } from '../components/Icons'
 import { CoverArt } from '../components/CoverArt'
 import { createBag, deleteBag, deleteCoffee, getCoffee, listBrewsForCoffee, setBagFinished } from '../lib/db'
@@ -416,13 +417,14 @@ export function CoffeeDetail() {
  * no method has enough to plot.
  */
 function DialInSection({ brews }: { brews: BrewWithBag[] }) {
-  const { format } = useGrindFormat()
+  const writesNumbers = useWritesNumbers(activeGrinders(useGrinders()))
   const shortfall = useMemo(() => dialInShortfall(brews), [brews])
   // Grinds written as words have no position on an axis, so there is no
   // chart to draw — not a chart of whatever digits the words happened to hold.
   // Nor a placeholder: one that asks for "a number for the grind" of someone
-  // who has chosen words in Settings is asking for something they turned off.
-  if (format === 'words') return null
+  // whose grinders are set by feel is asking for something they do not have.
+  // Drawn, though, whenever there is a number to draw, whatever the grinders.
+  if (!writesNumbers && !brews.some((b) => grindNumber(b.grind_setting) !== null)) return null
   return (
     <section className="mt-9">
       <SectionHeading>Dial-in</SectionHeading>

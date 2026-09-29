@@ -34,6 +34,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.15',
+    date: '2026-09-29',
+    notes: [
+      'The Numbers / Words switch is gone from Settings: the grind field now brings up the right keyboard for the grinder you are brewing on, and a setting like 1.6.1 on a Chestnut stays exactly as you type it.',
+    ],
+  },
+  {
     version: 'v1.14',
     date: '2026-09-29',
     notes: [

@@ -1,39 +1,48 @@
 import type { InputHTMLAttributes } from 'react'
 import { TextInput } from './ui'
-import { cleanGrindNumber, useGrindFormat } from '../lib/grindFormat'
+import { tidyGrind, useGrindKeypad } from '../lib/grindFormat'
+import type { Grinder } from '../lib/types'
 
 /**
- * The grind field, in whichever form Settings asked for.
+ * The grind field, with the keyboard for the grinder the brew is on — see
+ * `keypadFor` in lib/grindFormat.ts for which that is.
  *
- * In numbers mode it raises the decimal keypad and lets through only a
- * number, so what gets saved is a point on the grinder's scale and nothing
- * else. A setting saved before there was a numbers mode ("25 clicks") is
- * shown as it was written and only tidied once it is edited — rewriting
- * somebody's old entry just because the field was drawn would be the app
- * quietly editing their history.
+ * What is typed is kept as typed. A setting saved before any of this
+ * ("25 clicks") is shown as it was written, and nothing is rewritten just
+ * because the field was drawn — that would be the app quietly editing
+ * somebody's history.
  *
  * The methods' word hints ("Medium-fine") make no sense over a number pad, so
- * a placeholder with no digit in it is swapped for an example of one.
+ * there a placeholder with no digit in it becomes an example of a setting —
+ * this grinder's own, when its lookup found one ("1.2.0" on a Chestnut).
  */
 export function GrindInput({
   value,
   onValue,
+  grinder,
   placeholder = '',
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
   value: string
   onValue: (value: string) => void
+  /** The grinder this grind is on, or null with none set up. */
+  grinder: Grinder | null
 }) {
-  const { format } = useGrindFormat()
-  const numbers = format === 'numbers'
+  const keypad = useGrindKeypad(grinder)
+  const numbers = keypad === 'decimal'
+  const example = grinder?.scale?.found ? grinder.scale.example : null
 
   return (
     <TextInput
       {...props}
       value={value}
-      inputMode={numbers ? 'decimal' : 'text'}
-      placeholder={numbers && !/\d/.test(placeholder) ? 'e.g. 22' : placeholder}
-      onChange={(e) => onValue(numbers ? cleanGrindNumber(e.target.value) : e.target.value)}
+      inputMode={keypad}
+      autoComplete="off"
+      autoCapitalize="off"
+      autoCorrect="off"
+      spellCheck={false}
+      placeholder={numbers && !/\d/.test(placeholder) ? `e.g. ${example ?? '22'}` : placeholder}
+      onChange={(e) => onValue(tidyGrind(e.target.value, keypad))}
     />
   )
 }

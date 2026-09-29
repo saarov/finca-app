@@ -189,6 +189,7 @@ export function BrewEdit() {
           </Field>
           <Field label="Grind setting">
             <GrindInput
+              grinder={grinders?.find((g) => g.id === grinderId) ?? null}
               value={grind}
               placeholder={def?.grindHint}
               onValue={setGrind}

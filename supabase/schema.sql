@@ -310,8 +310,11 @@ begin
 end $$;
 
 -- How grind settings are written: as a number on the grinder's scale, or as
--- words. One choice for every method, because it describes the grinder, not
--- the brew. Numbers is the default because the dial-in chart plots them, and
+-- words. No longer shown in the app: since grinders became rows the keyboard
+-- follows the brew's grinder (src/lib/grindFormat.ts), and this only still
+-- decides it for someone with no grinder, and for phones from before. Kept
+-- for them. What follows is why it was one choice for every method, once:
+-- because it describes the grinder, not the brew. Numbers is the default because the dial-in chart plots them, and
 -- a free-text field that happened to contain a digit ("2 turns + 5") would
 -- otherwise be plotted as whatever digit came first.
 alter table public.profiles add column if not exists grind_format text not null default 'numbers';

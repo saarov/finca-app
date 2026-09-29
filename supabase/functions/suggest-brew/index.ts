@@ -343,7 +343,11 @@ Deno.serve(async (req) => {
   // it did then. Either way the server's copy wins over the phone's.
   const [profile, row] = await Promise.all([callerProfile(req), callerGrinder(req, context.grinder_id)])
   const grinder = row ? row.name : context.grinder_id ? sentGrinder : profile ? profile.grinder : sentGrinder
-  const words = profile ? profile.words : context.grind_format === 'words'
+  // Words or a setting: for a grinder the app knows, its lookup decides (a
+  // grinder nothing was found about gets words, in settleGrind). The old
+  // profile-wide Numbers/Words choice only still counts where there is no
+  // grinder row to go by — a phone from before grinders, or none set up.
+  const words = row ? false : profile ? profile.words : context.grind_format === 'words'
 
   // In words there is no scale to hold a setting to, so nothing to look up.
   // Otherwise what is kept — on the grinder's row, or from an older phone,

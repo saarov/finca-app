@@ -7,9 +7,9 @@ import { IconShare } from '../components/Icons'
 import { coverHues } from '../components/CoverArt'
 import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
 import { deleteBrew, getBrew, listBrewsForCoffee } from '../lib/db'
-import { useGrindFormat } from '../lib/grindFormat'
+import { grindNumber, useWritesNumbers } from '../lib/grindFormat'
 import type { BrewWithBag, Grinder } from '../lib/types'
-import { useGrinders } from '../lib/grinders'
+import { activeGrinders, useGrinders } from '../lib/grinders'
 import { signedPhotoUrl } from '../lib/storage'
 import { adviceLabel } from '../lib/grindAdvice'
 import { NOTE_CHIP_CLASS, noteChipColours } from '../lib/tastingNotes'
@@ -385,7 +385,9 @@ export function BrewDetail() {
  * chart — or when grinds are words (see CoffeeDetail's section for why).
  */
 function BrewDialIn({ brew, coffeeId }: { brew: BrewWithBag; coffeeId: string }) {
-  const { format } = useGrindFormat()
+  const grinders = useGrinders()
+  const own = grinders?.find((g) => g.id === brew.grinder_id)
+  const writesNumbers = useWritesNumbers(own ? [own] : activeGrinders(grinders))
   const { data: brews } = useAsync(() => listBrewsForCoffee(coffeeId), [coffeeId])
   const same = useMemo(
     () => (brews ?? []).filter((b) => b.method === brew.method),
@@ -394,7 +396,10 @@ function BrewDialIn({ brew, coffeeId }: { brew: BrewWithBag; coffeeId: string })
 
   // Until the read lands there is nothing to say either way; a placeholder
   // flashing up and then turning into a chart would look like a change of mind.
-  if (format === 'words' || !brews) return null
+  if (!brews) return null
+  // No chart and no placeholder for grinds written by feel; see CoffeeDetail's
+  // DialInSection, which draws the same line.
+  if (!writesNumbers && !same.some((b) => grindNumber(b.grind_setting) !== null)) return null
   const shortfall = dialInShortfall(same)
   return (
     <section className="mt-8">

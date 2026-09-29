@@ -10,7 +10,7 @@ import { CoverArt } from './CoverArt'
 import { useBrewSession } from '../lib/brewSession'
 import { SuggestError, suggestBrew, willLookUpGrinder, type Suggestion } from '../lib/brewSuggest'
 import { setupFacts } from '../lib/recipes'
-import { createBag, getProfile, listCoffees, listGrinders } from '../lib/db'
+import { createBag, listCoffees, listGrinders } from '../lib/db'
 import { activeGrinders, grinderFor, grindersKnown, publishGrinders, useGrinders } from '../lib/grinders'
 import { Link } from 'react-router-dom'
 import { methodLabel } from '../lib/methods'
@@ -82,7 +82,6 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const photos = usePhotoUrls(offered.map((shelf) => shelf.photo_path))
   // Which grinder the recipe is for, and whether the wait will begin with
   // looking it up (and so says so).
-  const { data: profile } = useAsync(() => (open ? getProfile() : Promise.resolve(null)), [open])
   const grinders = useGrinders()
   const grinder = grinderFor(setup.method, grinders, setup.grinderId)
 
@@ -92,8 +91,8 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const suggest = async () => {
     if (!ready || busy) return
     // Decided before the wait begins, so its first line is already the
-    // right one, from the profile read when the sheet opened.
-    const lookup = willLookUpGrinder(grinder, profile?.grind_format)
+    // right one, from the grinders already read.
+    const lookup = willLookUpGrinder(grinder)
     setLookingUp(lookup)
     setBusy(true)
     setError(null)

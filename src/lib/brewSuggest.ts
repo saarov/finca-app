@@ -186,11 +186,11 @@ export function forgetGrinderScale() {
 /**
  * Whether this suggestion will start by looking the grinder up, so the wait
  * can say so. A guess from the grinder's row — the function decides — on the
- * same rules: a grinder, written as numbers, and nothing found for it yet (or
- * a "not found" more than a week old).
+ * same rules: a grinder, and nothing found for it yet (or a "not found" more
+ * than a week old).
  */
-export function willLookUpGrinder(grinder: Grinder | null, format: string | undefined): boolean {
-  if (!grinder || format === 'words') return false
+export function willLookUpGrinder(grinder: Grinder | null): boolean {
+  if (!grinder) return false
   const scale = grinder.scale
   if (!scale) return true
   if (scale.found) return false
