@@ -110,8 +110,20 @@ export async function callTool(
   }: { maxTokens: number; effort: 'low' | 'medium' | 'high'; searches?: number },
 ): Promise<{ input: Record<string, unknown> } | { failed: Response }> {
   const upstream = () => ({ failed: reply(502, { error: 'upstream' }) })
-  const tools: unknown[] = [{ ...tool, input_schema: closed(tool.input_schema), strict: true }]
-  if (searches > 0) tools.unshift({ type: 'web_search_20260209', name: 'web_search', max_uses: searches })
+  const tools: unknown[] = [{ ...tool, input_schema: strictSchema(tool.input_schema), strict: true }]
+  // Called directly rather than from inside code execution (the newer
+  // versions' default, "dynamic filtering"), because that route refuses
+  // `disable_parallel_tool_use` — and without it a search can be asked for
+  // in the same breath as the answer, and the answer arrives unsearched. A
+  // grinder lookup is a handful of results; there is little to filter.
+  if (searches > 0) {
+    tools.unshift({
+      type: 'web_search_20260209',
+      name: 'web_search',
+      max_uses: searches,
+      allowed_callers: ['direct'],
+    })
+  }
   const messages: { role: string; content: unknown }[] = [{ role: 'user', content }]
   let reminded = false
 
@@ -167,24 +179,44 @@ export async function callTool(
 }
 
 /**
- * The schema with `additionalProperties: false` on every object in it, which
- * strict tool use requires. Done here once rather than written into each
- * schema, where the next object added would be the one it was forgotten on.
+ * The schema in the form strict tool use accepts. Done here once rather than
+ * written into each schema, where the next field added would be the one it
+ * was forgotten on. Two rewrites:
+ *
+ * - `additionalProperties: false` on every object, which strict requires.
+ * - A nullable field written as `type: ['string', 'null']` becomes
+ *   `anyOf: [{ type: 'string', … }, { type: 'null' }]`. Strict checks an
+ *   `enum` against the declared type as a whole, so `enum: ['Washed', null]`
+ *   under a type list was refused outright ("Enum value 'Washed' does not
+ *   match declared type"), taking both functions down with it.
  */
-export function closed(schema: unknown): unknown {
-  if (Array.isArray(schema)) return schema.map(closed)
+export function strictSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(strictSchema)
   if (!schema || typeof schema !== 'object') return schema
-  const node = Object.fromEntries(
+  const node: Record<string, unknown> = Object.fromEntries(
     Object.entries(schema as Record<string, unknown>).map(([key, value]) => [
       key,
       key === 'properties'
-        ? Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, closed(v)]))
-        : key === 'items'
-          ? closed(value)
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, strictSchema(v)]),
+          )
+        : key === 'items' || key === 'anyOf'
+          ? strictSchema(value)
           : value,
     ]),
   )
+
   const type = node.type
-  if (type === 'object' || (Array.isArray(type) && type.includes('object'))) node.additionalProperties = false
+  if (Array.isArray(type) && type.includes('null') && type.length === 2) {
+    const { description, ...rest } = node
+    const inner: Record<string, unknown> = { ...rest, type: type.find((t) => t !== 'null') }
+    if (Array.isArray(inner.enum)) inner.enum = inner.enum.filter((v) => v !== null)
+    if (inner.type === 'object') inner.additionalProperties = false
+    return {
+      anyOf: [inner, { type: 'null' }],
+      ...(description === undefined ? {} : { description }),
+    }
+  }
+  if (type === 'object') node.additionalProperties = false
   return node
 }

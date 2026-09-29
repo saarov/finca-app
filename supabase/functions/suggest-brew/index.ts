@@ -255,7 +255,7 @@ function grindRule(
   if (!scale?.found) {
     return 'Nothing is known about how their grinder is adjusted, so leave "grind" null and do not invent a number; the general grind goes in grind_general and its feel in grind_texture.'
   }
-  return `Give "grind" as a setting on their grinder, in its own notation: ${MECHANISM_WORDS[scale.mechanism]}${scale.example ? `, written like "${scale.example}"` : ''}. Past settings written another way are from before; convert rather than copy them. ${hasGrinds ? GRIND_HISTORY : GRIND_NO_HISTORY}`
+  return `Give "grind" as a setting on their grinder, in its own notation: ${MECHANISM_WORDS[scale.mechanism]}${scale.example ? `, written like "${scale.example}"` : ''}. Only their past settings written in this same notation count as reference points on it. Settings written another way (a single number of clicks on a rotation dial, say) cannot be mapped onto this scale, so do not convert them or do arithmetic with them: start from the usual settings above instead, and use such a brew's finer/coarser note only as a direction. Check the direction: on this grinder a lower setting is finer. ${hasGrinds ? GRIND_HISTORY : GRIND_NO_HISTORY}`
 }
 
 const MAX_TEXT = 600
