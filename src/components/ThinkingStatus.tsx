@@ -25,8 +25,8 @@ import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from 'moti
  */
 const STEP_MS = 1700
 
-export function ThinkingStatus({ fromPhoto }: { fromPhoto: boolean }) {
-  const steps = fromPhoto ? PHOTO_STEPS : TEXT_STEPS
+export function ThinkingStatus({ source }: { source: 'photo' | 'coffee' | 'text' }) {
+  const steps = source === 'photo' ? PHOTO_STEPS : source === 'coffee' ? COFFEE_STEPS : TEXT_STEPS
   const [index, setIndex] = useState(0)
 
   useEffect(() => {
@@ -62,6 +62,16 @@ export function ThinkingStatus({ fromPhoto }: { fromPhoto: boolean }) {
 
 const PHOTO_STEPS = [
   'Reading the label',
+  'Looking over your recent brews',
+  'Working out the grind',
+  'Balancing dose and ratio',
+  'Writing it up',
+]
+
+// A coffee from Beans: its saved photo, when there is one, is read too, but
+// what is certain to be there is what was saved about it.
+const COFFEE_STEPS = [
+  'Reading what you saved about it',
   'Looking over your recent brews',
   'Working out the grind',
   'Balancing dose and ratio',

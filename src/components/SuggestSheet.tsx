@@ -1,21 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Facts } from './SetupCard'
-import { Button, ErrorNote, Field, Spinner } from './ui'
+import { Button, ErrorNote, Field, Photo, Spinner } from './ui'
 import { ThinkingStatus } from './ThinkingStatus'
-import { IconCamera, IconCheck, IconLibrary, IconSuggest } from './Icons'
+import { IconCamera, IconCheck, IconChevron, IconLibrary, IconSuggest } from './Icons'
 import { emptyCoffeeDraft, persistCoffeeDraft } from './CoffeeFields'
+import { CoffeeThumb } from './CoffeePicker'
+import { CoverArt } from './CoverArt'
 import { useBrewSession } from '../lib/brewSession'
 import { SuggestError, suggestBrew, type Suggestion } from '../lib/brewSuggest'
 import { setupFacts } from '../lib/recipes'
-import { createBag } from '../lib/db'
+import { createBag, listCoffees } from '../lib/db'
 import { methodLabel } from '../lib/methods'
-import { todayISODate } from '../lib/format'
+import { formatOffRoast, todayISODate } from '../lib/format'
 import { toast } from '../lib/toast'
+import { useAsync } from '../lib/useAsync'
+import { usePhotoUrls } from '../lib/usePhotoUrls'
+import { activeBags, newestBag, type CoffeeWithBags } from '../lib/types'
 
 /**
- * The recipe suggester: a photo of the bag, a few words, or both, and back
- * comes a recipe for the method already chosen on the tab.
+ * The recipe suggester: a photo of the bag, a coffee already in Beans, a few
+ * words, or words on top of either, and back comes a recipe for the method
+ * already chosen on the tab.
+ *
+ * A coffee from Beans stands in for the photo, not beside it: it is the same
+ * question — which coffee is this — answered from what was saved, and its
+ * own saved photo goes along to be read for whatever was never typed in.
  *
  * Two steps in one sheet. First what to go on; then what Claude made of it,
  * said in a sentence or two with the figures under it, and nothing set on
@@ -32,6 +42,9 @@ import { toast } from '../lib/toast'
 export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { setup, applyRecipe } = useBrewSession()
   const [file, setFile] = useState<File | null>(null)
+  const [coffee, setCoffee] = useState<CoffeeWithBags | null>(null)
+  // The list of coffees to choose from, shown in place of the form.
+  const [picking, setPicking] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,6 +62,8 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   useEffect(() => {
     if (!open) return
     setFile(null)
+    setCoffee(null)
+    setPicking(false)
     setText('')
     setError(null)
     setSuggestion(null)
@@ -56,15 +71,21 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
     setUnmatched(false)
   }, [open])
 
+  // Only coffees with a bag still open: the same rule as the finish sheet,
+  // since a recipe for a coffee that is all drunk would be saved to nothing.
+  const { data: coffees } = useAsync(() => (open ? listCoffees() : Promise.resolve(null)), [open])
+  const offered = (coffees ?? []).filter((shelf) => activeBags(shelf.bags ?? []).length > 0)
+  const photos = usePhotoUrls(offered.map((shelf) => shelf.photo_path))
+
   const method = methodLabel(setup.method)
-  const ready = Boolean(file || text.trim())
+  const ready = Boolean(file || coffee || text.trim())
 
   const suggest = async () => {
     if (!ready || busy) return
     setBusy(true)
     setError(null)
     try {
-      setSuggestion(await suggestBrew({ method: setup.method, file, text }))
+      setSuggestion(await suggestBrew({ method: setup.method, file, coffee, text }))
       setUnmatched(false)
     } catch (e: unknown) {
       setError(e instanceof SuggestError ? e.message : 'Could not reach Claude. Try again in a moment.')
@@ -84,11 +105,21 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <Sheet
       open={open}
-      title={suggestion ? 'Suggested recipe' : `Suggest a ${method.toLowerCase()} recipe`}
+      title={
+        suggestion
+          ? 'Suggested recipe'
+          : picking
+            ? 'Choose from your Beans'
+            : `Suggest a ${method.toLowerCase()} recipe`
+      }
       onClose={onClose}
       dismissible={!busy}
       footer={
-        suggestion ? (
+        picking ? (
+          <Button full onClick={() => setPicking(false)} className="py-3.5">
+            Back
+          </Button>
+        ) : suggestion ? (
           <div className="flex gap-2">
             <Button variant="quiet" onClick={() => setSuggestion(null)} disabled={adding}>
               Back
@@ -134,10 +165,26 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
           onAdded={setAdded}
           onAdding={setAdding}
         />
+      ) : picking ? (
+        <BeansList
+          coffees={offered}
+          photos={photos}
+          selected={coffee}
+          onChoose={(chosen) => {
+            setCoffee(chosen)
+            setFile(null)
+            setPicking(false)
+          }}
+        />
       ) : (
         <Compose
           file={file}
           onFile={setFile}
+          coffee={coffee}
+          coffees={offered}
+          photos={photos}
+          onPick={() => setPicking(true)}
+          onClearCoffee={() => setCoffee(null)}
           text={text}
           onText={setText}
           busy={busy}
@@ -151,9 +198,16 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
 
 /* -------------------------------------------------------------------------- */
 
+type PhotoUrls = ReturnType<typeof usePhotoUrls>
+
 function Compose({
   file,
   onFile,
+  coffee,
+  coffees,
+  photos,
+  onPick,
+  onClearCoffee,
   text,
   onText,
   busy,
@@ -162,6 +216,12 @@ function Compose({
 }: {
   file: File | null
   onFile: (file: File | null) => void
+  coffee: CoffeeWithBags | null
+  /** The coffees that can be chosen: those with a bag still open. */
+  coffees: CoffeeWithBags[]
+  photos: PhotoUrls
+  onPick: () => void
+  onClearCoffee: () => void
   text: string
   onText: (text: string) => void
   busy: boolean
@@ -173,22 +233,40 @@ function Compose({
     // scroller clips whatever hangs past its top edge, which cut the comet's
     // halo off flat under the title.
     <div className="space-y-4 pt-4">
-      <BagPhoto file={file} onFile={onFile} busy={busy} />
+      {/* Offered only before a photo is taken, since the two are different
+          answers to the same question; and only when there is something to
+          offer, so a shelf with nothing open never shows a row that leads to
+          an empty list. */}
+      {!file && !coffee && coffees.length > 0 && (
+        <FromBeans coffees={coffees} photos={photos} onPick={onPick} disabled={busy} />
+      )}
+      {coffee ? (
+        <ChosenCoffee
+          coffee={coffee}
+          photo={photos.urls.get(coffee.photo_path ?? '') ?? null}
+          settled={photos.settled}
+          onChange={onPick}
+          onClear={onClearCoffee}
+          busy={busy}
+        />
+      ) : (
+        <BagPhoto file={file} onFile={onFile} busy={busy} />
+      )}
 
       <div className="flex items-center gap-3 text-caption text-faint">
         <span className="h-px flex-1 bg-hairline" />
-        {file ? 'anything to add?' : 'or describe it'}
+        {file || coffee ? 'anything to add?' : 'or describe it'}
         <span className="h-px flex-1 bg-hairline" />
       </div>
 
-      <Field label={file ? 'Notes' : 'Describe it'}>
+      <Field label={file || coffee ? 'Notes' : 'Describe it'}>
         {/* The comet goes round whichever of the two it is working from: the
             photo when there is one, the words when there are only words.
             Round the box alone, not the label with it, and the box stays
             opaque while it waits — the comet is drawn behind what it rings,
             so a see-through box let the whole sweep show through as a brown
             wash across the field. */}
-        <div className={`rounded-sm ${busy && !file ? 'border-comet comet-thick' : ''}`}>
+        <div className={`rounded-sm ${busy && !file && !coffee ? 'border-comet comet-thick' : ''}`}>
           <textarea
             rows={3}
             value={text}
@@ -200,7 +278,7 @@ function Compose({
             }}
             className={`block w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 shadow-xs placeholder:text-faint ${busy ? 'text-muted' : 'text-ink'}`}
             placeholder={
-              file
+              file || coffee
                 ? 'Optional — “make it iced”, “for a big mug”.'
                 : 'A washed Ethiopian, light roast, floral. Or: something sweet and heavy.'
             }
@@ -220,7 +298,7 @@ function Compose({
         </p>
         {busy && (
           <div className="note-in [grid-area:1/1] self-center">
-            <ThinkingStatus fromPhoto={Boolean(file)} />
+            <ThinkingStatus source={coffee ? 'coffee' : file ? 'photo' : 'text'} />
           </div>
         )}
       </div>
@@ -350,6 +428,159 @@ function BagPhoto({
   )
 }
 
+/**
+ * The way into Beans: a row above the photo card, with the first few of the
+ * coffees it leads to fanned at its start so it reads as "your coffees" at a
+ * glance rather than as one more instruction.
+ */
+function FromBeans({
+  coffees,
+  photos,
+  onPick,
+  disabled,
+}: {
+  coffees: CoffeeWithBags[]
+  photos: PhotoUrls
+  onPick: () => void
+  disabled: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      disabled={disabled}
+      className="press flex w-full items-center gap-3 rounded-lg bg-surface px-4 py-3 text-left shadow-sm"
+    >
+      <span aria-hidden="true" className="flex shrink-0 -space-x-3">
+        {coffees.slice(0, 3).map((shelf) => (
+          <CoffeeThumb
+            key={shelf.id}
+            coffee={shelf}
+            photo={photos.urls.get(shelf.photo_path ?? '') ?? null}
+            settled={photos.settled}
+            className="h-9 w-9 ring-2 ring-surface"
+          />
+        ))}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body font-medium leading-snug text-ink">From your Beans</span>
+        <span className="block truncate text-caption leading-snug text-muted">
+          Pick a coffee you have saved
+        </span>
+      </span>
+      <IconChevron className="h-4 w-4 shrink-0 text-faint" strokeWidth={2} />
+    </button>
+  )
+}
+
+/**
+ * The coffee chosen from Beans, in the photo card's place and its shape — a
+ * tile, two lines, two buttons — so choosing one leaves the sheet the height
+ * it was.
+ */
+function ChosenCoffee({
+  coffee,
+  photo,
+  settled,
+  onChange,
+  onClear,
+  busy,
+}: {
+  coffee: CoffeeWithBags
+  photo: string | null
+  settled: boolean
+  onChange: () => void
+  onClear: () => void
+  busy: boolean
+}) {
+  const bag = newestBag(coffee.bags ?? [])
+  return (
+    <div className={`rounded-lg ${busy ? 'border-comet comet-thick' : ''}`}>
+      <div className="rounded-lg bg-surface p-4 shadow-sm">
+        <div className="flex items-center gap-3.5">
+          <span className="relative flex h-[72px] w-[58px] shrink-0 overflow-hidden rounded-sm bg-raised">
+            {photo ? (
+              <>
+                <Photo src={photo} path={coffee.photo_path} eager className="h-full w-full object-cover" />
+                {busy && (
+                  <span
+                    aria-hidden="true"
+                    className="reading-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2"
+                  />
+                )}
+              </>
+            ) : coffee.photo_path && !settled ? null : (
+              <CoverArt coffee={coffee} thumb />
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-lead font-medium leading-snug text-ink">{coffee.name}</div>
+            <p className="line-clamp-2 min-h-[2lh] text-caption leading-snug text-muted">
+              {[coffee.roaster, formatOffRoast(bag?.roast_date)].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Button type="button" disabled={busy} onClick={onChange} className="px-3 text-small">
+            Change
+          </Button>
+          <Button type="button" disabled={busy} onClick={onClear} className="px-3 text-small">
+            Clear
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Every coffee with a bag open, newest first, the way Beans lists them. */
+function BeansList({
+  coffees,
+  photos,
+  selected,
+  onChoose,
+}: {
+  coffees: CoffeeWithBags[]
+  photos: PhotoUrls
+  selected: CoffeeWithBags | null
+  onChoose: (coffee: CoffeeWithBags) => void
+}) {
+  return (
+    <div className="note-in space-y-2 pt-2">
+      {coffees.map((shelf) => {
+        const isSelected = shelf.id === selected?.id
+        return (
+          <button
+            key={shelf.id}
+            type="button"
+            onClick={() => onChoose(shelf)}
+            aria-pressed={isSelected}
+            className={`press flex w-full items-center gap-3 rounded-sm border p-2.5 text-left shadow-xs ${
+              isSelected ? 'border-accent bg-accent-soft' : 'border-hairline bg-surface'
+            }`}
+          >
+            <CoffeeThumb
+              coffee={shelf}
+              photo={photos.urls.get(shelf.photo_path ?? '') ?? null}
+              settled={photos.settled}
+            />
+            <span className="min-w-0 flex-1">
+              <span className={`block truncate text-body ${isSelected ? 'text-accent' : 'text-ink'}`}>
+                {shelf.name}
+              </span>
+              <span className="block truncate text-caption text-muted">
+                {[shelf.roaster, formatOffRoast(newestBag(shelf.bags ?? [])?.roast_date)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /* -------------------------------------------------------------------------- */
 
 function Result({
@@ -408,7 +639,15 @@ function Result({
         )}
       </div>
 
-      {suggestion.shelfCoffee ? (
+      {suggestion.shelfCoffee && suggestion.chosen ? (
+        <div className="flex items-start gap-2 text-caption leading-relaxed text-muted">
+          <IconCheck className="mt-[3px] h-3.5 w-3.5 shrink-0 text-good" strokeWidth={2.2} />
+          <p className="min-w-0 flex-1">
+            For <span className="text-ink">{suggestion.shelfCoffee.name}</span> from your Beans.
+            The brew will be saved to it.
+          </p>
+        </div>
+      ) : suggestion.shelfCoffee ? (
         <div className="flex items-start gap-2 text-caption leading-relaxed text-muted">
           <IconCheck className="mt-[3px] h-3.5 w-3.5 shrink-0 text-good" strokeWidth={2.2} />
           <p className="min-w-0 flex-1">

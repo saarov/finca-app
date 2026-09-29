@@ -34,6 +34,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.13',
+    date: '2026-09-29',
+    notes: [
+      '“Suggest a recipe” can start from a coffee already in your Beans: pick it, and Claude designs the recipe from what you saved about it — reading the bag’s photo too, if it has one.',
+    ],
+  },
+  {
     version: 'v1.12.3',
     date: '2026-09-29',
     notes: ['The app has been improved, and bugs have been fixed.'],

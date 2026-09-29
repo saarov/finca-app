@@ -16,11 +16,12 @@ import {
 } from './methods'
 import { clamp, daysOffRoast, round } from './format'
 import { LIMIT_MESSAGE, cleanLabel, errorBody, photoPayload, type LabelFields } from './labelScan'
-import type { CoffeeWithBags } from './types'
+import { newestBag, type CoffeeWithBags } from './types'
+import { signedPhotoUrl } from './storage'
 
 /**
- * A recipe for the Brew tab, designed by Claude from a bag photo, a few
- * words, or both.
+ * A recipe for the Brew tab, designed by Claude from a bag photo, a coffee
+ * already in Beans, a few words, or a photo or coffee with words added.
  *
  * The photo goes to the `suggest-brew` Edge Function with the method already
  * chosen on the tab and a small slice of the person's own record — see that
@@ -39,8 +40,10 @@ export interface Suggestion {
   setup: BrewSetup
   /** What the bag's label says, when a photo was read. */
   label: LabelFields | null
-  /** The coffee on the shelf this was recognised as, if any. */
+  /** The coffee on the shelf this was recognised as, or was chosen from. */
   shelfCoffee: CoffeeWithBags | null
+  /** True when `shelfCoffee` was picked in the sheet, not recognised by Claude. */
+  chosen: boolean
 }
 
 export class SuggestError extends Error {}
@@ -53,16 +56,20 @@ const SHELF = 60
 export async function suggestBrew({
   method,
   file,
+  coffee,
   text,
 }: {
   method: MethodId
+  /** A bag photographed for this. Ignored when `coffee` is given. */
   file: File | null
+  /** A coffee chosen from Beans. */
+  coffee: CoffeeWithBags | null
   text: string
 }): Promise<Suggestion> {
   // The context is a nicety, not a requirement: a history that will not load
   // still leaves a photo worth answering.
   const [image, brews, coffees, profile] = await Promise.all([
-    file ? photoPayload(file) : Promise.resolve(null),
+    coffee ? savedPhoto(coffee.photo_path) : file ? photoPayload(file) : Promise.resolve(null),
     listBrews().catch(() => []),
     listCoffees().catch(() => [] as CoffeeWithBags[]),
     getProfile().catch(() => null),
@@ -74,6 +81,7 @@ export async function suggestBrew({
       image,
       media_type: 'image/jpeg',
       text: text.trim(),
+      saved_coffee: coffee ? savedCoffee(coffee) : null,
       context: {
         grinder: profile?.default_grinder ?? null,
         grind_format: profile?.grind_format ?? 'numbers',
@@ -116,21 +124,77 @@ export async function suggestBrew({
     },
   })
 
-  if (error) throw new SuggestError(messageFor(await errorBody(error), Boolean(file)))
+  if (error) {
+    throw new SuggestError(messageFor(await errorBody(error), coffee ? 'coffee' : file ? 'photo' : 'text'))
+  }
 
   const raw = (data?.suggestion ?? {}) as Record<string, unknown>
   const text_ = (value: unknown, max: number) =>
     typeof value === 'string' ? value.trim().slice(0, max) : ''
 
-  const label = file && raw.label && typeof raw.label === 'object' ? labelOrNull(raw.label) : null
-  const claimed = coffees.find((coffee) => coffee.id === raw.shelf_coffee_id) ?? null
-  return {
+  const recipe = {
     name: text_(raw.name, 40) || `${METHODS[method].label} recipe`,
     summary: text_(raw.summary, 400),
     grindNote: text_(raw.grind_note, 200),
     setup: toSetup(method, raw),
+  }
+  // Chosen by hand, so there is nothing to recognise and nothing to offer to
+  // add: the brew goes to the coffee that was picked.
+  if (coffee) return { ...recipe, label: null, shelfCoffee: coffee, chosen: true }
+
+  const label = file && raw.label && typeof raw.label === 'object' ? labelOrNull(raw.label) : null
+  const claimed = coffees.find((shelf) => shelf.id === raw.shelf_coffee_id) ?? null
+  return {
+    ...recipe,
     label,
     shelfCoffee: claimed && namesTheCoffee(claimed, [text, label?.name, label?.roaster]) ? claimed : null,
+    chosen: false,
+  }
+}
+
+/**
+ * What was saved about a coffee chosen from Beans, as the function takes it.
+ *
+ * The freshest open bag's roast date goes as days off roast: it is the bag
+ * that will be on the counter, and a coffee a few days from roasting wants a
+ * different cup from one a month out. Empty fields are left out rather than
+ * sent as nulls, so the model reads what there is instead of a form.
+ */
+function savedCoffee(coffee: CoffeeWithBags) {
+  const bag = newestBag(coffee.bags ?? [])
+  return Object.fromEntries(
+    Object.entries({
+      name: coffee.name,
+      roaster: coffee.roaster,
+      region: coffee.region,
+      process: coffee.process,
+      variety: coffee.variety,
+      roast_level: coffee.roast_level,
+      notes: coffee.notes,
+      days_off_roast: daysOffRoast(bag?.roast_date),
+    }).filter(([, value]) => value !== null && value !== ''),
+  )
+}
+
+/**
+ * The photo saved with a coffee, shrunk and encoded the way a new one is, or
+ * null when there is none or it will not load.
+ *
+ * Sent so the label can fill in what was never typed — tasting notes, a
+ * process, an altitude — which is most of what a recipe is designed from.
+ * A photo that fails to arrive costs the suggestion nothing but that: the
+ * saved details still go, and they are enough on their own.
+ */
+async function savedPhoto(path: string | null): Promise<string | null> {
+  try {
+    const url = await signedPhotoUrl(path)
+    if (!url) return null
+    const response = await fetch(url)
+    if (!response.ok) return null
+    const blob = await response.blob()
+    return await photoPayload(new File([blob], 'bag.jpg', { type: blob.type || 'image/jpeg' }))
+  } catch {
+    return null
   }
 }
 
@@ -193,7 +257,10 @@ const GENERIC = new Set([
  * own line here, because "try again" is no help when trying again with the
  * same photo will get the same answer.
  */
-function messageFor({ error, reason }: { error?: string; reason?: string }, photo: boolean): string {
+function messageFor(
+  { error, reason }: { error?: string; reason?: string },
+  source: 'photo' | 'coffee' | 'text',
+): string {
   // `unreadable` with no reason is how the function said it before it gave
   // one; it means the same refusal.
   if (error === 'unusable' || error === 'unreadable') {
@@ -205,9 +272,11 @@ function messageFor({ error, reason }: { error?: string; reason?: string }, phot
       case 'unreadable':
         return 'Not enough of the label can be read to design a recipe. Get closer to the front of the bag, or describe the coffee instead.'
       default:
-        return photo
-          ? 'Not enough to go on from that photo. Add a few words about the coffee, or photograph the front of the bag.'
-          : 'Not enough to go on. Say what the coffee is — origin, roast, process or tasting notes — or the kind of cup you want.'
+        return source === 'coffee'
+          ? 'Not enough is saved about that coffee to design from. Add a few words about it — origin, roast or tasting notes.'
+          : source === 'photo'
+            ? 'Not enough to go on from that photo. Add a few words about the coffee, or photograph the front of the bag.'
+            : 'Not enough to go on. Say what the coffee is — origin, roast, process or tasting notes — or the kind of cup you want.'
     }
   }
   switch (error) {

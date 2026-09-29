@@ -119,17 +119,7 @@ export function CoffeePicker({
                   : 'border-hairline bg-surface shadow-xs'
               }`}
             >
-              <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs">
-                {/* A coffee with a photo waits on the plain tile until its URL
-                    is signed, rather than flashing its generated cover first —
-                    the same rule as the Beans grid. The cover is for coffees
-                    with no photo, or one that could not be signed. */}
-                {photo ? (
-                  <Photo src={photo} path={coffee.photo_path} className="h-full w-full object-cover" />
-                ) : coffee.photo_path && !photosSettled ? null : (
-                  <CoverArt coffee={coffee} thumb />
-                )}
-              </span>
+              <CoffeeThumb coffee={coffee} photo={photo} settled={photosSettled} />
               <span className="min-w-0 flex-1">
                 <span
                   className={`block truncate text-body ${
@@ -221,5 +211,37 @@ export function CoffeePicker({
         )
       })}
     </div>
+  )
+}
+
+/**
+ * A coffee's 48px square: its photo, or its generated cover.
+ *
+ * A coffee with a photo waits on the plain tile until its URL is signed,
+ * rather than flashing its generated cover first — the same rule as the
+ * Beans grid. The cover is for coffees with no photo, or one that could not
+ * be signed.
+ */
+export function CoffeeThumb({
+  coffee,
+  photo,
+  settled,
+  className = 'h-12 w-12',
+}: {
+  coffee: CoffeeWithBags
+  /** The signed URL of its photo, once there is one. */
+  photo: string | null
+  /** Whether signing has finished, so a missing URL means no photo to wait for. */
+  settled: boolean
+  className?: string
+}) {
+  return (
+    <span className={`shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs ${className}`}>
+      {photo ? (
+        <Photo src={photo} path={coffee.photo_path} className="h-full w-full object-cover" />
+      ) : coffee.photo_path && !settled ? null : (
+        <CoverArt coffee={coffee} thumb />
+      )}
+    </span>
   )
 }
