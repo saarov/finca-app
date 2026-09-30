@@ -1,5 +1,10 @@
 /**
- * forward-reply — passes mail sent to hello@fincacafe.casa on to the owner's inbox.
+ * forward-reply — passes mail sent to fincacafe.casa on to the owner's inbox.
+ *
+ * Any address on the domain, not just hello@: Resend's receiving is domain-wide
+ * and nothing here filters on the recipient. Two are in use — hello@, where
+ * replies to the announcement land, and dev@, which Settings gives as the place
+ * for bugs, questions and requests. The copy's header says which one it came to.
  *
  * The announcement goes out from hello@ with that same address as Reply-To, so a
  * reply lands on fincacafe.casa's MX, which is Resend's. Resend keeps what it

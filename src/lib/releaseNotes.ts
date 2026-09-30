@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.16.1',
+    date: '2026-09-30',
+    notes: [
+      'Found a bug, got a question, or wish Finca did something it doesn’t? Settings → About now has an address for exactly that: dev@fincacafe.casa. It comes straight to me.',
+    ],
+  },
+  {
     version: 'v1.16',
     date: '2026-09-30',
     notes: [

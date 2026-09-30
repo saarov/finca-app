@@ -190,10 +190,23 @@ export function Settings() {
         </p>
 
         {/* Named as a person rather than a support address, because it is one:
-            an invitation that promises a team nobody has is worse than none. */}
+            an invitation that promises a team nobody has is worse than none.
+            dev@ forwards to the owner's own inbox, the same way replies to
+            hello@ do (supabase/functions/forward-reply). The draft it opens
+            carries the version and build, which is the first thing a bug
+            report needs and the last thing anybody thinks to include. */}
         <p className="mt-3 text-caption leading-relaxed text-muted">
-          Found something broken, want it to do something it does not, or just have a thought about
-          it? Send me a message — it goes to me, and I read all of them.
+          Found something broken, want it to do something it does not, or have a question? Write
+          to{' '}
+          <a
+            href={`mailto:dev@fincacafe.casa?body=${encodeURIComponent(
+              `\n\n—\nFinca ${formatVersion(__APP_VERSION__)} · build ${__APP_BUILD__}`,
+            )}`}
+            className="-my-3 inline-block py-3 text-accent"
+          >
+            dev@fincacafe.casa
+          </a>{' '}
+          — it comes straight to me, and I read all of them.
         </p>
 
         <Link to="/privacy" className="mt-0.5 block py-2.5 text-caption text-accent">
