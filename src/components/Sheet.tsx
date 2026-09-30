@@ -52,6 +52,7 @@ export function Sheet({
   dismissible?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const keyboard = useKeyboardViewport(open, panelRef)
   const [scrolled, setScrolled] = useState(false)
   const [dragY, setDragY] = useState(0)
   const [dragging, setDragging] = useState(false)
@@ -177,7 +178,15 @@ export function Sheet({
       : `transform ${Math.round(240 + Math.min(returnFrom, 400) * 0.6)}ms var(--ease-sheet)`
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal="true">
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-end"
+      role="dialog"
+      aria-modal="true"
+      // With a keyboard up, the overlay is the part of the screen the
+      // keyboard has left, rather than the whole screen: see
+      // `useKeyboardViewport`.
+      style={keyboard ? { top: keyboard.top, height: keyboard.height, bottom: 'auto' } : undefined}
+    >
       <button
         type="button"
         aria-label="Close"
@@ -195,6 +204,9 @@ export function Sheet({
         ref={panelRef}
         className="relative flex max-h-[92dvh] flex-col rounded-t-xl bg-ground shadow-lg"
         style={{
+          // A few pixels short of the visible height, so the sheet's top
+          // corners still show and it still reads as a sheet.
+          maxHeight: keyboard ? keyboard.height - 12 : undefined,
           transform: `translateY(${Math.max(0, dragY)}px)`,
           transition,
           animation: entered ? undefined : `sheet-in ${ENTER_MS}ms var(--ease-sheet) both`,
@@ -242,4 +254,65 @@ export function Sheet({
       </div>
     </div>
   )
+}
+
+/**
+ * The part of the screen a keyboard has left, while one is up.
+ *
+ * iOS does not shrink the page for its keyboard: it slides the keyboard over
+ * the bottom of it and shrinks only the *visual* viewport. A sheet is pinned
+ * to the bottom of the page, so every field in its lower half — the brew
+ * note, the grind, a new coffee's name — went under the keyboard the moment
+ * it was tapped, and nothing scrolled, because as far as the page was
+ * concerned the field was on screen.
+ *
+ * So while a keyboard is up the sheet is laid out in the visual viewport
+ * instead: the overlay takes its top and height, the panel's cap follows, and
+ * the sheet's bottom edge — the Save bar — sits on the keyboard. Then the
+ * focused field is scrolled into the sheet's own view, once, as the keyboard
+ * arrives.
+ *
+ * "A keyboard is up" is inferred: the visual viewport more than 120px shorter
+ * than the layout one, at a scale of 1. Pinch zoom also shrinks the visual
+ * viewport, and following that would have the sheet chase the zoom around.
+ * Null the rest of the time, so a sheet with no keyboard is laid out exactly
+ * as it always was.
+ */
+function useKeyboardViewport(
+  active: boolean,
+  panelRef: { current: HTMLElement | null },
+): { top: number; height: number } | null {
+  const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null)
+
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!active || !vv) return
+    let wasUp = false
+
+    const read = () => {
+      const up = Math.abs(vv.scale - 1) < 0.01 && vv.height < window.innerHeight - 120
+      setViewport(up ? { top: vv.offsetTop, height: vv.height } : null)
+      if (up && !wasUp) {
+        // After the sheet has re-laid itself out at the new height.
+        requestAnimationFrame(() => {
+          const focused = document.activeElement
+          if (focused instanceof HTMLElement && panelRef.current?.contains(focused)) {
+            focused.scrollIntoView({ block: 'nearest' })
+          }
+        })
+      }
+      wasUp = up
+    }
+
+    read()
+    vv.addEventListener('resize', read)
+    vv.addEventListener('scroll', read)
+    return () => {
+      vv.removeEventListener('resize', read)
+      vv.removeEventListener('scroll', read)
+      setViewport(null)
+    }
+  }, [active, panelRef])
+
+  return viewport
 }
