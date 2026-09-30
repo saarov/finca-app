@@ -256,11 +256,11 @@ export function BrewShare() {
               // the app (the method, the theme); it was a white thumb on a
               // grey track here, a third way of saying "selected".
               className={`press flex-1 rounded-xs py-2 transition-colors ${
-                on ? 'bg-accent-fill text-white shadow-sm' : 'text-muted'
+                on ? 'bg-accent-fill text-on-accent shadow-sm' : 'text-muted'
               }`}
             >
               <span className="block text-small font-semibold">{label}</span>
-              <span className={`block text-micro ${on ? 'text-white' : 'text-muted'}`}>
+              <span className={`block text-micro ${on ? 'text-on-accent' : 'text-muted'}`}>
                 {hint}
               </span>
             </button>

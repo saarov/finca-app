@@ -524,7 +524,7 @@ function MethodPicker({
               onClick={() => onChange(method.id)}
               className={`press shrink-0 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-30 ${
                 selected
-                  ? 'border-accent-fill bg-accent-fill text-white shadow-sm'
+                  ? 'border-accent-fill bg-accent-fill text-on-accent shadow-sm'
                   : 'border-hairline bg-surface text-muted shadow-xs'
               }`}
             >

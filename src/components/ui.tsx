@@ -42,7 +42,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger'
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   // The fill, not the accent: in the dark theme the accent is lifted for
   // reading on the page and white on it falls short. See `--accent-fill`.
-  primary: 'bg-accent-fill text-white border-transparent shadow-sm',
+  primary: 'bg-accent-fill text-on-accent border-transparent shadow-sm',
   secondary: 'bg-surface text-ink border-hairline shadow-xs',
   quiet: 'bg-transparent text-muted border-transparent',
   danger: 'bg-danger-fill text-white border-transparent shadow-sm',
@@ -557,7 +557,7 @@ export function Chip({
           ? tinted
             ? ''
             : choice
-              ? 'border-transparent bg-accent-fill text-white shadow-sm'
+              ? 'border-transparent bg-accent-fill text-on-accent shadow-sm'
               : tone === 'good'
               ? 'border-good bg-good-soft text-good'
               : 'border-accent bg-accent-soft text-accent'

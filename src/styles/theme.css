@@ -40,6 +40,9 @@
      In the dark it cannot be; see below. Same split as ink and fill for
      `--danger`. */
   --accent-fill: #ac4d21;
+  /* The label on an accent fill. White here; in the dark theme the fill is
+     a bright copper and the label goes dark instead — see there. */
+  --on-accent: #ffffff;
   --accent-soft: #f4e7dc;
   /* Text on a full-strength tint — the first segment of the stage bar. White
      here; in the dark theme the tints are lifted too far for white to read
@@ -147,42 +150,70 @@
 }
 
 [data-theme='dark'] {
-  --ground: #151311;
-  --surface: #221e1a;
-  --raised: #2c2724;
-  --thumb: #423b35;
-  --ink: #ede7de;
-  --muted: #a29889;
-  /* Here faint can clear 4.5 on a card and still sit well apart from muted,
-     so it does. */
-  --faint: #8d847a;
-  /* #302b26 measured 1.18:1 against a card — the rows of a brew's stats were
-     one grey block in the dark. Still a hairline, just one that is there. */
-  --hairline: #3d3731;
-  --accent: #d17c42;
-  /* White on the dark accent measured 3.2:1 — Start, Stop, Save brew, the
-     selected method, all under the 4.5 a 15px label needs. The fill is the
-     same orange taken down until white clears it (4.6), while the accent as
-     text stays bright enough to read on the near-black page. */
-  --accent-fill: #b15f21;
-  --accent-soft: #38271c;
-  --on-strong: #151311;
-  --overrun: #d2913a;
-  /* The same move to hue 18°, and one thing fixed on the way past: the old
-     #c4574a measured 4.24:1 on this page, under the 4.5 that 13px account
-     button and the error notes need. This clears it at 5.1:1. */
-  --danger: #dd6b76;
-  /* Lifted for legibility as text on a near-black page, `--danger` is too
-     pale to be a ground: white on it measures 3.6:1, well under the 4.5 a
-     15px semibold label needs. This is the same red taken down until white
-     clears it (5.4:1) while the button still separates from both the page and
-     a card (3.4:1 and 3.1:1, past the 3.0 a control needs to have an edge at
-     all). */
-  --danger-fill: #b93f52;
-  --good: #6fae68;
-  --good-soft: #1f2b1e;
-  --water: #6fa6ce;
-  --water-soft: #1b2733;
+  /* Roasted. The dark theme was redrawn on 2026-09-30, after
+     the first one read as harsh and murky at once — which sounds like a
+     contradiction and was two separate faults.
+
+     Harsh: the ink was 15:1 on the page, near enough white on black, and
+     at arm's length in a dim kitchen that glares; the letters bloom. It is
+     now ~13.7 on the page and ~11.5 on a card — still far past anything a
+     guideline asks, and it reads as cream rather than as a lamp.
+
+     Murky: the page, the cards and the raised controls were three browns
+     within 0.05 of each other in lightness, so a card did not sit on the
+     page, it dissolved into it, and the eye had nothing to hold but the
+     text. The steps are wider now (OKLCH L .165 → .245 → .30), the page is
+     deeper and a touch redder — espresso rather than bark — and each card
+     carries a faint lit top edge (see the elevation set below), which is
+     how a dark surface shows it is nearer without a shadow anybody can see.
+
+     Every value here was derived in OKLCH on one roast hue (~55°) for the
+     neutrals, so they share a cast instead of each being a separately
+     picked brown. */
+  --ground: #120d0a;
+  --surface: #271f19;
+  --raised: #352c25;
+  --thumb: #51453e;
+  --ink: #e1d8cb;
+  --muted: #b6a696;
+  /* 4.5 on a card, and still clearly below muted (6.9). */
+  --faint: #948578;
+  /* 1.42:1 on a card: there, but a hairline. */
+  --hairline: #423832;
+  /* One copper for everything, text and fill alike.
+
+     The old theme needed two oranges: a bright one to read on the page and
+     a dull rust one (#b15f21) that white could sit on. White on a colour
+     and that colour on near-black cannot both clear 4.5 — the arithmetic
+     leaves no gap between them — so one of the two had to give, and it was
+     the fill, which is why Start and Save looked rusted rather than lit.
+
+     Here the fill keeps the bright copper and the label goes dark instead:
+     `--on-accent`, espresso on copper at 7.0:1. The copper itself is 7.4 on
+     the page and 6.2 on a card. A lit button with a dark label is also
+     simply what a lamp looks like in a dark room, which is the whole idea. */
+  --accent: #e9884d;
+  --accent-fill: #e9884d;
+  --on-accent: #231107;
+  /* Copper at low lightness. The accent reads on it at 5.5. */
+  --accent-soft: #3b2519;
+  --on-strong: #120d0a;
+  /* Gold, at hue 80° against the copper's 50°: the "0:12 over" line has to
+     be told apart from the accent at a glance, and a darker orange would be
+     the same colour said louder. */
+  --overrun: #e9b452;
+  /* 6.1:1 on a card, for the 13px account button and the error notes. */
+  --danger: #ea808a;
+  /* The fill stays a deep red under a white label (5.25:1), unlike the
+     copper. The two filled buttons that can share a screen — "Brew this
+     again" and "Delete brew" — mean opposite things, and a light fill with a
+     dark label beside a dark fill with a light one keeps them apart by more
+     than hue. It still has an edge against the page (3.7) and a card (3.1). */
+  --danger-fill: #b9444f;
+  --good: #81bd74;
+  --good-soft: #1d2b1a;
+  --water: #78afd5;
+  --water-soft: #192834;
 
 
   /* The same sixteen, lifted and desaturated. In the dark the constraint runs
@@ -198,18 +229,25 @@
   --note-violet: #a99ae0;
   --note-cream: #ddcfa8;
   --note-caramel: #d8a05e;
-  --note-cocoa: #b08258;
+  --note-cocoa: #bc8d62;
   --note-nut: #c4a077;
   --note-ember: #e08a63;
   --note-moss: #a3b283;
-  --note-wine: #d2778f;
+  --note-wine: #dc8299;
   --note-slate: #a8a099;
 
-  /* Depth in the dark comes from black, not from the warm cast. */
-  --elev-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --elev-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 3px 8px rgba(0, 0, 0, 0.3);
-  --elev-md: 0 2px 4px rgba(0, 0, 0, 0.25), 0 10px 24px rgba(0, 0, 0, 0.38);
-  --elev-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 20px 44px rgba(0, 0, 0, 0.45);
+  /* Depth in the dark comes from black, not from the warm cast — and from
+     light. A shadow on a near-black page is barely there, so each step also
+     carries a 1px inset highlight along its top edge, warm like the ink.
+     That edge is what makes a card read as lifted toward you rather than as
+     a slightly different patch of floor. */
+  --elev-xs: inset 0 1px 0 rgba(255, 232, 208, 0.04), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --elev-sm: inset 0 1px 0 rgba(255, 232, 208, 0.05), 0 1px 2px rgba(0, 0, 0, 0.3),
+    0 3px 8px rgba(0, 0, 0, 0.35);
+  --elev-md: inset 0 1px 0 rgba(255, 232, 208, 0.06), 0 2px 4px rgba(0, 0, 0, 0.3),
+    0 10px 24px rgba(0, 0, 0, 0.45);
+  --elev-lg: inset 0 1px 0 rgba(255, 232, 208, 0.07), 0 4px 8px rgba(0, 0, 0, 0.35),
+    0 20px 44px rgba(0, 0, 0, 0.55);
 
   --rating-1: #c4574a;
   --rating-2: #ce7a3e;
@@ -244,6 +282,7 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-fill: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
   --color-overrun: var(--overrun);
   --color-danger: var(--danger);
   --color-danger-fill: var(--danger-fill);

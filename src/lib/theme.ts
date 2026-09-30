@@ -21,7 +21,7 @@ function resolve(preference: ThemePreference): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-const THEME_COLORS = { light: '#f7f4ef', dark: '#151311' } as const
+const THEME_COLORS = { light: '#f7f4ef', dark: '#120d0a' } as const
 
 function apply(preference: ThemePreference): void {
   const resolved = resolve(preference)

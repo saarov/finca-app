@@ -59,7 +59,7 @@ export function Beans() {
         <Link
           to="/beans/new"
           aria-label="Add a coffee"
-          className="press flex h-11 w-11 items-center justify-center rounded-full bg-accent-fill text-white shadow-sm"
+          className="press flex h-11 w-11 items-center justify-center rounded-full bg-accent-fill text-on-accent shadow-sm"
         >
           <IconPlus className="h-5 w-5" strokeWidth={2} />
         </Link>

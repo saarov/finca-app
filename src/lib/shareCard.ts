@@ -54,7 +54,7 @@ const PAPER = {
  * Ink for a picture whose ground is a photograph or an unknown story.
  *
  * Not the dark theme. The dark theme is a palette for a *page*, tuned to sit on
- * `#151311` with a known contrast; here the ground is a photograph nobody has
+ * `#120d0a` with a known contrast; here the ground is a photograph nobody has
  * seen yet, or whatever somebody's story happens to be. Bone at full strength
  * with the accent lifted is the only thing that holds across all of it.
  */
@@ -78,8 +78,8 @@ const HUE_LIGHT: Record<string, string> = {
 const HUE_DARK: Record<string, string> = {
   plum: '#b088c4', crimson: '#e0788c', rose: '#e08fa6', amber: '#e0954a',
   gold: '#d8bc5a', lime: '#b6cc63', leaf: '#74bb85', violet: '#a99ae0',
-  cream: '#ddcfa8', caramel: '#d8a05e', cocoa: '#b08258', nut: '#c4a077',
-  ember: '#e08a63', moss: '#a3b283', wine: '#d2778f', slate: '#a8a099',
+  cream: '#ddcfa8', caramel: '#d8a05e', cocoa: '#bc8d62', nut: '#c4a077',
+  ember: '#e08a63', moss: '#a3b283', wine: '#dc8299', slate: '#a8a099',
 }
 const RAMP_LIGHT = ['#a8412c', '#b5652b', '#b08a2c', '#7e8f3a', '#4e8a4a']
 const RAMP_DARK = ['#c4574a', '#ce7a3e', '#c9a046', '#97a94f', '#6fae68']

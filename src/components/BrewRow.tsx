@@ -106,7 +106,7 @@ export function BrewRow({
           <span
             aria-hidden="true"
             className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border transition-colors ${
-              selected ? 'border-accent-fill bg-accent-fill text-white' : 'border-hairline'
+              selected ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-hairline'
             }`}
           >
             {selected && <IconCheck className="h-3.5 w-3.5" strokeWidth={3} />}
