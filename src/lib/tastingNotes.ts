@@ -309,9 +309,10 @@ export function noteChipColours(note: string, chosen: boolean) {
   return chosen
     ? { backgroundColor: tint, borderColor: tint, color: 'var(--surface)' }
     : {
-        backgroundColor: `color-mix(in oklab, ${tint} 22%, var(--surface))`,
-        borderColor: `color-mix(in oklab, ${tint} 34%, var(--surface))`,
-        color: `color-mix(in oklab, ${tint} 75%, var(--ink))`,
+        // Proportions per theme, from theme.css (`--chip-*`).
+        backgroundColor: `color-mix(in oklab, ${tint} var(--chip-wash), var(--surface))`,
+        borderColor: `color-mix(in oklab, ${tint} var(--chip-edge), var(--surface))`,
+        color: `color-mix(in oklab, ${tint} var(--chip-ink), var(--ink))`,
       }
 }
 

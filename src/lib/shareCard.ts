@@ -76,10 +76,10 @@ const HUE_LIGHT: Record<string, string> = {
   ember: '#a84f2a', moss: '#5d6b45', wine: '#8a3a55', slate: '#6b6259',
 }
 const HUE_DARK: Record<string, string> = {
-  plum: '#b088c4', crimson: '#e0788c', rose: '#e08fa6', amber: '#e0954a',
-  gold: '#d8bc5a', lime: '#b6cc63', leaf: '#74bb85', violet: '#a99ae0',
-  cream: '#ddcfa8', caramel: '#d8a05e', cocoa: '#bc8d62', nut: '#c4a077',
-  ember: '#e08a63', moss: '#a3b283', wine: '#dc8299', slate: '#a8a099',
+  plum: '#c58fdf', crimson: '#ff7795', rose: '#fe93b3', amber: '#ff9b26',
+  gold: '#efc937', lime: '#c2de47', leaf: '#6dcf87', violet: '#b8a3ff',
+  cream: '#f0dda9', caramel: '#f3a94b', cocoa: '#d5975c', nut: '#dbab74',
+  ember: '#ff8e59', moss: '#afc283', wine: '#fb84a4', slate: '#b8aea4',
 }
 const RAMP_LIGHT = ['#a8412c', '#b5652b', '#b08a2c', '#7e8f3a', '#4e8a4a']
 const RAMP_DARK = ['#c4574a', '#ce7a3e', '#c9a046', '#97a94f', '#6fae68']

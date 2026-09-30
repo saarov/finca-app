@@ -146,6 +146,14 @@
   --rating-ink-4: #63731a;
   --rating-ink-5: #3e793a;
 
+  /* A tasting-note chip: its hue mixed into the card for the wash, a little
+     more for the edge, and into the ink for the label. Tokens rather than
+     constants in \`noteChipColours\`, because the two themes want different
+     proportions — the dark one says why. */
+  --chip-wash: 22%;
+  --chip-edge: 34%;
+  --chip-ink: 75%;
+
   color-scheme: light;
 }
 
@@ -216,25 +224,30 @@
   --water-soft: #192834;
 
 
-  /* The same sixteen, lifted and desaturated. In the dark the constraint runs
-     the other way — these have to stay off white, or every chip reads as the
-     same pale outline and the point of colouring them is lost. */
-  --note-plum: #b088c4;
-  --note-crimson: #e0788c;
-  --note-rose: #e08fa6;
-  --note-amber: #e0954a;
-  --note-gold: #d8bc5a;
-  --note-lime: #b6cc63;
-  --note-leaf: #74bb85;
-  --note-violet: #a99ae0;
-  --note-cream: #ddcfa8;
-  --note-caramel: #d8a05e;
-  --note-cocoa: #bc8d62;
-  --note-nut: #c4a077;
-  --note-ember: #e08a63;
-  --note-moss: #a3b283;
-  --note-wine: #dc8299;
-  --note-slate: #a8a099;
+  /* The same sixteen, lifted — and, since the Roasted pass, saturated rather
+     than desaturated. In the dark the constraint runs the other way: these
+     have to stay off white, or every chip reads as the same pale outline and
+     the point of colouring them is lost. The first set was greyed enough
+     that on a History row the chips blurred into one warm smudge, so each
+     was taken up about 0.045 in OKLCH lightness and a third in chroma, from
+     its own starting point — lifting them all to one lightness was tried
+     and collapsed crimson, rose and wine into a single pink. */
+  --note-plum: #c58fdf;
+  --note-crimson: #ff7795;
+  --note-rose: #fe93b3;
+  --note-amber: #ff9b26;
+  --note-gold: #efc937;
+  --note-lime: #c2de47;
+  --note-leaf: #6dcf87;
+  --note-violet: #b8a3ff;
+  --note-cream: #f0dda9;
+  --note-caramel: #f3a94b;
+  --note-cocoa: #d5975c;
+  --note-nut: #dbab74;
+  --note-ember: #ff8e59;
+  --note-moss: #afc283;
+  --note-wine: #fb84a4;
+  --note-slate: #b8aea4;
 
   /* Depth in the dark comes from black, not from the warm cast — and from
      light. A shadow on a near-black page is barely there, so each step also
@@ -261,6 +274,16 @@
   --rating-ink-3: #c9a046;
   --rating-ink-4: #97a94f;
   --rating-ink-5: #6fae68;
+
+  /* How a tasting-note chip mixes its colour; see :root. In the dark the
+     label is the hue itself, very nearly — mixing it a quarter of the way
+     to the cream ink kept it legible and turned every note the same beige.
+     The lifted note colours carry the contrast instead (every label 4.6:1
+     or better on its wash), the wash is a shade stronger, and the edge
+     clears 3:1 against the page so the chip has a shape at all. */
+  --chip-wash: 24%;
+  --chip-edge: 55%;
+  --chip-ink: 90%;
 
   color-scheme: dark;
 }
