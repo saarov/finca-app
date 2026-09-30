@@ -8,7 +8,7 @@
  *   - the coffee line opens "Which coffee?", a coffee picked there is named on
  *     the receipt after Done;
  *   - "Fix time" corrects the saved time;
- *   - "Add a note" opens the note;
+ *   - the note is a text box from the start, with nothing to open;
  *   - Save writes a brew that History shows with its score, and the brew's
  *     page shows the corrected time, the grind, the note and the grind advice.
  *
@@ -120,7 +120,7 @@ try {
   check((await slider.getAttribute('aria-valuetext')) === '9 of 10, Excellent', 'rated 9')
   await page.getByRole('button', { name: 'Grind finer' }).click()
   await page.getByRole('button', { name: 'Cherry', exact: true }).click()
-  await page.getByRole('button', { name: 'Add a note' }).click()
+  check(await page.getByLabel('Anything else').count() === 1, 'the note is there without opening anything')
   await page.getByLabel('Anything else').fill('Save-sheet check note')
 
   await page.getByRole('button', { name: 'Save brew' }).click()

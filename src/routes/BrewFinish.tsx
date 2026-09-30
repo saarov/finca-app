@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
 import { Sheet } from '../components/Sheet'
 import { GrindInput } from '../components/GrindInput'
 import {
@@ -19,7 +18,6 @@ import {
   IconBeans,
   IconCamera,
   IconChevron,
-  IconEdit,
   IconHistory,
   IconPlus,
 } from '../components/Icons'
@@ -797,20 +795,19 @@ function RecipeRow({
 }
 
 /**
- * The two optional things, as two small doors rather than two open sections.
- * A textarea and a photo card waiting at the bottom of every save made the
- * form look longer and more demanding than it is; most brews want neither.
- * Once used, each stays open showing what it holds.
+ * The two optional things: a note, always there to type into, and a photo
+ * behind a small door.
  *
- * The note opens where its door was, above the photo's, and it opens at once
- * rather than unfolding. The first version unfolded it under the photo door
- * with a Collapse and focused it on mount: the door you tapped vanished, the
- * other one jumped sideways into its place, and the box being typed into
- * slid in behind the Save bar while the browser was already trying to scroll
- * to it. Focusing inside the tap is also the only way iOS will raise the
- * keyboard at all — a focus from a timer or an effect is ignored — and a
- * Collapse does not mount its contents until a frame later, so it could not
- * be focused in time. flushSync mounts it within the tap instead.
+ * The note used to be a door too, and opening it was the most fiddly thing on
+ * the sheet: the door vanished under the thumb, the box mounted and took
+ * focus, the sheet scrolled to it, and then the keyboard arrived and scrolled
+ * again — two scrolls fighting over one tap. A box that is simply there has
+ * none of that: tapping it is tapping a text field, and the only scroll is
+ * the one the keyboard makes. It costs two lines of height, which is less
+ * than the door it replaces plus the jump.
+ *
+ * The photo stays a door. An empty photo card is the height of a thumbnail
+ * and says nothing a button does not.
  */
 function Extras({
   note,
@@ -823,33 +820,10 @@ function Extras({
   photo: File | null
   onPhoto: (file: File | null) => void
 }) {
-  const [writing, setWriting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
-  const noteRef = useRef<HTMLTextAreaElement>(null)
-  const sectionRef = useRef<HTMLElement>(null)
-  const noteShown = writing || note.length > 0
-
-  const openNote = () => {
-    flushSync(() => setWriting(true))
-    // Not preventScroll: letting the browser bring the focused field into
-    // view is exactly what is wanted, and on a phone it also lifts it clear
-    // of the keyboard, which a hand-rolled scroll would not know about.
-    noteRef.current?.focus()
-    // Focus only scrolls a field that is out of sight, and one half under
-    // the Save bar counts as in sight — so the note opened with its lower
-    // half and the photo door beneath it hidden. Bring the whole section up
-    // instead, the note and what follows it, on the next frame so it
-    // measures the note it has just mounted.
-    requestAnimationFrame(() => {
-      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      sectionRef.current?.scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' })
-    })
-  }
 
   return (
-    // Scroll margin so "end" leaves a little of the sheet's own padding
-    // below the last door rather than parking it on the Save bar's edge.
-    <section ref={sectionRef} className="scroll-mb-6">
+    <section>
       <QuestionHeading>Anything else?</QuestionHeading>
 
       {/* One file input with no `capture`: iOS then offers the camera and
@@ -868,37 +842,25 @@ function Extras({
       />
 
       <div className="space-y-3">
-        {noteShown && (
-          <textarea
-            ref={noteRef}
-            rows={3}
-            aria-label="Anything else"
-            value={note}
-            onChange={(e) => onNote(e.target.value)}
-            placeholder="Channelled a little; grind one finer next time."
-            className="rise block w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint"
-          />
-        )}
+        <textarea
+          rows={2}
+          aria-label="Anything else"
+          value={note}
+          onChange={(e) => onNote(e.target.value)}
+          placeholder="Channelled a little; grind one finer next time."
+          className="block w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint"
+        />
 
-        {(!noteShown || !photo) && (
-          <div className="flex gap-2">
-            {!noteShown && (
-              <ExtraDoor icon={<IconEdit className="h-4 w-4" />} onClick={openNote}>
-                Add a note
-              </ExtraDoor>
-            )}
-            {!photo && (
-              <ExtraDoor
-                icon={<IconCamera className="h-4 w-4" />}
-                onClick={() => fileRef.current?.click()}
-              >
-                Add a photo
-              </ExtraDoor>
-            )}
-          </div>
+        {photo ? (
+          <PhotoInput file={photo} onPick={onPhoto} onClear={() => onPhoto(null)} />
+        ) : (
+          <ExtraDoor
+            icon={<IconCamera className="h-4 w-4" />}
+            onClick={() => fileRef.current?.click()}
+          >
+            Add a photo
+          </ExtraDoor>
         )}
-
-        {photo && <PhotoInput file={photo} onPick={onPhoto} onClear={() => onPhoto(null)} />}
       </div>
     </section>
   )
@@ -917,7 +879,7 @@ function ExtraDoor({
     <button
       type="button"
       onClick={onClick}
-      className="press flex min-h-12 flex-1 items-center justify-center gap-2 rounded-sm border border-dashed border-hairline text-small font-medium text-muted"
+      className="press flex min-h-12 w-full items-center justify-center gap-2 rounded-sm border border-dashed border-hairline text-small font-medium text-muted"
     >
       {icon}
       {children}

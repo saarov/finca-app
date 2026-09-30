@@ -52,7 +52,8 @@ export function Sheet({
   dismissible?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
-  const keyboard = useKeyboardViewport(open, panelRef)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const keyboard = useKeyboardViewport(open, bodyRef)
   const [scrolled, setScrolled] = useState(false)
   const [dragY, setDragY] = useState(0)
   const [dragging, setDragging] = useState(false)
@@ -240,6 +241,7 @@ export function Sheet({
         </div>
 
         <div
+          ref={bodyRef}
           onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6"
         >
@@ -280,7 +282,7 @@ export function Sheet({
  */
 function useKeyboardViewport(
   active: boolean,
-  panelRef: { current: HTMLElement | null },
+  bodyRef: { current: HTMLElement | null },
 ): { top: number; height: number } | null {
   const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null)
 
@@ -293,12 +295,20 @@ function useKeyboardViewport(
       const up = Math.abs(vv.scale - 1) < 0.01 && vv.height < window.innerHeight - 120
       setViewport(up ? { top: vv.offsetTop, height: vv.height } : null)
       if (up && !wasUp) {
-        // After the sheet has re-laid itself out at the new height.
+        // After the sheet has re-laid itself out at the new height. By hand,
+        // on the sheet's own scroller, rather than scrollIntoView: that
+        // scrolls every ancestor that can move, and on iOS the page behind
+        // a fixed sheet can — so it dragged the whole sheet up the screen
+        // along with the field.
         requestAnimationFrame(() => {
+          const body = bodyRef.current
           const focused = document.activeElement
-          if (focused instanceof HTMLElement && panelRef.current?.contains(focused)) {
-            focused.scrollIntoView({ block: 'nearest' })
-          }
+          if (!body || !(focused instanceof HTMLElement) || !body.contains(focused)) return
+          const box = body.getBoundingClientRect()
+          const field = focused.getBoundingClientRect()
+          const margin = 16
+          if (field.bottom > box.bottom - margin) body.scrollTop += field.bottom - box.bottom + margin
+          else if (field.top < box.top + margin) body.scrollTop -= box.top + margin - field.top
         })
       }
       wasUp = up
@@ -312,7 +322,7 @@ function useKeyboardViewport(
       vv.removeEventListener('scroll', read)
       setViewport(null)
     }
-  }, [active, panelRef])
+  }, [active, bodyRef])
 
   return viewport
 }
