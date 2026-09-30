@@ -6,8 +6,9 @@
  *     score again clears it, a finger slid along the row sets where it ends,
  *     and the arrow keys still step it;
  *   - the score and its word sit in the heading row;
- *   - the coffee picker shows five coffees, and "Show N more" adds five at a
- *     time until none are left.
+ *   - the coffee picker (in its own sheet, since the taste-first save sheet)
+ *     shows five coffees, and "Show N more" adds five at a time until none
+ *     are left.
  *
  * On the e2e account. Seven throwaway coffees are added through the REST API
  * as that user so there is a shelf long enough to page, and removed again at
@@ -112,7 +113,13 @@ try {
   check((await valueText()) === 'Not rated', 'Backspace clears')
 
   console.log('coffee picker')
-  const coffeeRows = page.locator('button:has(span.truncate.text-body)')
+  // Since the taste-first save sheet, the shelf is a sheet of its own, opened
+  // from the coffee line of the receipt.
+  await page.getByRole('button', { name: /Choose the coffee$/ }).click()
+  await page.waitForSelector('text=From your beans')
+  // Scoped to the coffee sheet, the last dialog open: the receipt's own
+  // coffee line has the same shape.
+  const coffeeRows = page.getByRole('dialog').last().locator('button:has(span.truncate.text-body)')
   const more = page.getByRole('button', { name: /^Show \d+ more$/ })
   check((await coffeeRows.count()) === Math.min(5, shelf.length), `shows ${Math.min(5, shelf.length)} of ${shelf.length} coffees`)
   let presses = 0

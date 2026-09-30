@@ -72,6 +72,22 @@ export function Label({ children, className = '' }: { children: ReactNode; class
   return <span className={`label ${className}`}>{children}</span>
 }
 
+/**
+ * A section put as a question — "How was it?" — for a form that is a short
+ * conversation rather than a record to fill in. The save sheet is the one
+ * place in the app that asks for an opinion, and a ruled uppercase label
+ * over every part of it read like a customs declaration. No hairline: the
+ * question is the divider.
+ */
+export function QuestionHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-3">
+      <h3 className="font-display text-lead font-semibold tracking-tight text-ink">{children}</h3>
+      {action}
+    </div>
+  )
+}
+
 /** Section heading: a small label sitting above a hairline. */
 export function SectionHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (

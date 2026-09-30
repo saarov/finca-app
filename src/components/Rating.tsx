@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Label } from './ui'
+import { Label, QuestionHeading } from './ui'
 
 /**
  * The overall rating, on a ten point scale, drawn as ten cells.
@@ -148,9 +148,12 @@ export function RatingScore({ value }: { value: number }) {
 export function RatingField({
   value,
   onChange,
+  question,
 }: {
   value: number | null
   onChange: (value: number | null) => void
+  /** Ask it — "How was it?" — instead of labelling it "Overall". */
+  question?: string
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
   /**
@@ -177,8 +180,7 @@ export function RatingField({
       {/* The score sits in the heading, on the line that names it. Unrated,
           that place says how to rate instead, so the row never jumps between
           one line and two. */}
-      <div className="mb-4 flex items-baseline justify-between border-b border-hairline pb-2">
-        <Label>Overall</Label>
+      <Heading question={question}>
         <span aria-hidden="true" className="flex items-baseline gap-1.5">
           {value === null ? (
             <span className="text-caption text-faint">Tap to rate</span>
@@ -201,7 +203,7 @@ export function RatingField({
             </>
           )}
         </span>
-      </div>
+      </Heading>
 
       <div
         ref={rowRef}
@@ -263,6 +265,17 @@ export function RatingField({
         <span>Poor</span>
         <span>Excellent</span>
       </div>
+    </div>
+  )
+}
+
+/** "Overall" over a hairline, or the same row put as a question. */
+function Heading({ question, children }: { question?: string; children: React.ReactNode }) {
+  if (question) return <QuestionHeading action={children}>{question}</QuestionHeading>
+  return (
+    <div className="mb-4 flex items-baseline justify-between border-b border-hairline pb-2">
+      <Label>Overall</Label>
+      {children}
     </div>
   )
 }

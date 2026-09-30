@@ -7,7 +7,7 @@ import {
   noteChipColours,
 } from '../lib/tastingNotes'
 import { IconCheck, IconClose } from './Icons'
-import { Label, SmoothHeight } from './ui'
+import { Label, QuestionHeading, SmoothHeight } from './ui'
 
 /**
  * Choosing what a brew tasted of.
@@ -42,9 +42,12 @@ import { Label, SmoothHeight } from './ui'
 export function NotePicker({
   selected,
   onChange,
+  question,
 }: {
   selected: string[]
   onChange: (notes: string[]) => void
+  /** Ask it — "What did you taste?" — instead of labelling it. */
+  question?: string
 }) {
   const [family, setFamily] = useState(NOTE_GROUPS[0].id)
   const [typed, setTyped] = useState('')
@@ -114,9 +117,8 @@ export function NotePicker({
 
   return (
     <div>
-      <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
-        <Label>Tasting notes</Label>
-        {selected.length > 0 && (
+      {(() => {
+        const clear = selected.length > 0 && (
           <button
             type="button"
             onClick={() => onChange([])}
@@ -124,8 +126,16 @@ export function NotePicker({
           >
             Clear {selected.length}
           </button>
-        )}
-      </div>
+        )
+        return question ? (
+          <QuestionHeading action={clear}>{question}</QuestionHeading>
+        ) : (
+          <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
+            <Label>Tasting notes</Label>
+            {clear}
+          </div>
+        )
+      })()}
 
       {/* The row makes room rather than being given it. Choosing a first note,
           or a fourth that wraps onto a second line, moves everything below by
