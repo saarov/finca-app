@@ -110,7 +110,7 @@ export function CoffeeForm() {
             disabled={saving || !draft.name.trim()}
             className="py-3.5"
           >
-            {saving ? <Spinner className="border-white/40 border-t-white" /> : 'Save coffee'}
+            {saving ? <Spinner className="border-on-accent/40 border-t-on-accent" /> : 'Save coffee'}
           </Button>
         </form>
       )}

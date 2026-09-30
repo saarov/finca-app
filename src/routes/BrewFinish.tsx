@@ -8,8 +8,8 @@ import {
   DurationStepper,
   ErrorNote,
   Field,
-  Label,
   OptionalStepper,
+  SectionHeading,
   Spinner,
   Stepper,
   TextInput,
@@ -259,11 +259,16 @@ export function BrewFinish({
       dismissible={!saving}
       footer={
         <Button variant="primary" full disabled={!canSave} onClick={save} className="py-3.5">
-          {saving ? <Spinner className="border-white/40 border-t-white" /> : 'Save brew'}
+          {saving ? <Spinner className="border-on-accent/40 border-t-on-accent" /> : 'Save brew'}
         </Button>
       }
     >
-      <div className="space-y-7">
+      {/* Sections sit 40px apart and the fields inside one sit close. The
+          sheet used to space everything 28px from everything else, so the
+          temperature was as far from the water beside it as the coffee was
+          from the grind — a long list with nothing grouped, where the eye had
+          to read every label to find out where one question ended. */}
+      <div className="space-y-10">
         <div>
           <Summary
             method={def.label}
@@ -280,134 +285,142 @@ export function BrewFinish({
           />
         </div>
 
-        <div>
-          {/* Grouped with the fields it qualifies rather than floated above
-              them on a negative margin, which crowded the labels. */}
-          {iced && (
-            <p className="mb-3 rounded-lg bg-raised px-4 py-3 text-caption leading-relaxed text-muted">
-              Iced at {Math.round(setup.icePct)}% — the figure below is the water poured over the
-              grounds, not counting the ice.
-            </p>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={def.yieldLabel}>
-              <Stepper
-                value={yieldG}
-                onChange={setYieldG}
-                step={def.yieldMode === 'weight' ? 0.5 : 5}
-                min={0}
-                max={2000}
-                decimals={1}
-                suffix="g"
-              />
-            </Field>
-            <Field label="Water temp">
-              <OptionalStepper
-                value={tempC}
-                onChange={setTempC}
-                seed={def.suggestedTempC}
-                step={1}
-                min={60}
-                max={100}
-                suffix="°C"
-              />
-            </Field>
-          </div>
-        </div>
-
-        <div>
-          {/* Sits with the field it is about. At the top of the sheet it was
-              a note about grind hovering over the water figures, which read
-              as belonging to them. */}
-          {lastGrind?.advice && (
-            <p
-              className={`mb-3 rounded-lg px-4 py-3 text-caption leading-relaxed ${
-                lastGrind.advice === 'perfect'
-                  ? 'bg-good-soft text-good'
-                  : 'bg-accent-soft text-accent'
-              }`}
-            >
-              Last time: {adviceShort(lastGrind.advice)} from {lastGrind.setting}.
-            </p>
-          )}
-
-          {/* The grinder named beside the field only when there is a choice
-              of them: with one, it could only be that one. */}
-          <Field label="Grind setting" trailing={namedGrinder}>
-            <GrindInput
-              grinder={grinder}
-              value={grind}
-              placeholder={lastGrind ? `Last grind: ${lastGrind.setting}` : def.grindHint}
-              onValue={setGrind}
-            />
-          </Field>
-
-          {/* Optional, and left blank by default: most brews have nothing to
-              say here, and a forced choice would make the note meaningless. */}
-          <div className="mt-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="label">Next time</span>
-              {/* The chips ask which way to move the grinder, which is a
-                  question you can only answer if you already know the rule.
-                  This is the way in for anyone who does not: it asks what the
-                  cup tasted like instead, and picks the chip from the answer. */}
-              <button
-                type="button"
-                onClick={() => setDialIn(true)}
-                className="press -my-1 py-1 text-micro font-medium text-accent"
-              >
-                Dial-in assistant
-              </button>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {GRIND_ADVICE.map((option) => (
-                <Chip
-                  key={option.id}
-                  size="sm"
-                  tone={option.id === 'perfect' ? 'good' : 'accent'}
-                  selected={advice === option.id}
-                  onClick={() => setAdvice(advice === option.id ? null : option.id)}
-                >
-                  {option.label}
-                </Chip>
-              ))}
-            </div>
-
-            <DialInAsk
-              open={dialIn}
-              method={setup.method}
-              onClose={() => setDialIn(false)}
-              onPick={setAdvice}
-            />
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-3 flex items-baseline justify-between border-b border-hairline pb-2">
-            <Label>Coffee</Label>
-            {newCoffee ? (
-              <button
-                type="button"
-                className="text-caption text-muted"
-                onClick={() => setNewCoffee(null)}
-              >
-                Cancel
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="text-caption text-accent"
-                onClick={() => {
-                  setNewCoffee(emptyCoffeeDraft())
-                  setNewBag(null)
-                  setBagId(null)
-                }}
-              >
-                New coffee
-              </button>
+        {/* What went into the cup: the water, and the grind. One group, so
+            the fields in it are fields rather than sections, and carry field
+            labels rather than the ruled headings below. */}
+        <div className="space-y-5">
+          <div>
+            {/* Grouped with the fields it qualifies rather than floated above
+                them on a negative margin, which crowded the labels. */}
+            {iced && (
+              <p className="mb-3 rounded-lg bg-raised px-4 py-3 text-caption leading-relaxed text-muted">
+                Iced at {Math.round(setup.icePct)}% — the figure below is the water poured over the
+                grounds, not counting the ice.
+              </p>
             )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={def.yieldLabel}>
+                <Stepper
+                  value={yieldG}
+                  onChange={setYieldG}
+                  step={def.yieldMode === 'weight' ? 0.5 : 5}
+                  min={0}
+                  max={2000}
+                  decimals={1}
+                  suffix="g"
+                />
+              </Field>
+              <Field label="Water temp">
+                <OptionalStepper
+                  value={tempC}
+                  onChange={setTempC}
+                  seed={def.suggestedTempC}
+                  step={1}
+                  min={60}
+                  max={100}
+                  suffix="°C"
+                />
+              </Field>
+            </div>
           </div>
+
+          <div>
+            {/* Sits with the field it is about. At the top of the sheet it was
+                a note about grind hovering over the water figures, which read
+                as belonging to them. */}
+            {lastGrind?.advice && (
+              <p
+                className={`mb-3 rounded-lg px-4 py-3 text-caption leading-relaxed ${
+                  lastGrind.advice === 'perfect'
+                    ? 'bg-good-soft text-good'
+                    : 'bg-accent-soft text-accent'
+                }`}
+              >
+                Last time: {adviceShort(lastGrind.advice)} from {lastGrind.setting}.
+              </p>
+            )}
+
+            {/* The grinder named beside the field only when there is a choice
+                of them: with one, it could only be that one. */}
+            <Field label="Grind setting" trailing={namedGrinder}>
+              <GrindInput
+                grinder={grinder}
+                value={grind}
+                placeholder={lastGrind ? `Last grind: ${lastGrind.setting}` : def.grindHint}
+                onValue={setGrind}
+              />
+            </Field>
+
+            {/* Optional, and left blank by default: most brews have nothing to
+                say here, and a forced choice would make the note meaningless. */}
+            <div className="mt-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="label">Next time</span>
+                {/* The chips ask which way to move the grinder, which is a
+                    question you can only answer if you already know the rule.
+                    This is the way in for anyone who does not: it asks what the
+                    cup tasted like instead, and picks the chip from the answer. */}
+                <button
+                  type="button"
+                  onClick={() => setDialIn(true)}
+                  className="press -my-1 py-1 text-micro font-medium text-accent"
+                >
+                  Dial-in assistant
+                </button>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {GRIND_ADVICE.map((option) => (
+                  <Chip
+                    key={option.id}
+                    size="sm"
+                    tone={option.id === 'perfect' ? 'good' : 'accent'}
+                    selected={advice === option.id}
+                    onClick={() => setAdvice(advice === option.id ? null : option.id)}
+                  >
+                    {option.label}
+                  </Chip>
+                ))}
+              </div>
+
+              <DialInAsk
+                open={dialIn}
+                method={setup.method}
+                onClose={() => setDialIn(false)}
+                onPick={setAdvice}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <SectionHeading
+            action={
+              newCoffee ? (
+                <button
+                  type="button"
+                  className="press -my-1 py-1 text-caption font-medium text-muted"
+                  onClick={() => setNewCoffee(null)}
+                >
+                  Cancel
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="press -my-1 py-1 text-caption font-medium text-accent"
+                  onClick={() => {
+                    setNewCoffee(emptyCoffeeDraft())
+                    setNewBag(null)
+                    setBagId(null)
+                  }}
+                >
+                  New coffee
+                </button>
+              )
+            }
+          >
+            Coffee
+          </SectionHeading>
 
           {newCoffee ? (
             <div className="space-y-4">
@@ -448,26 +461,27 @@ export function BrewFinish({
 
         <NotePicker selected={notes} onChange={setNotes} />
 
-        <Field label="Anything else">
+        {/* Straight after the notes: how it tasted, then how good it was, the
+            order the brief asked for. The free note used to sit between the
+            two, splitting a judgement from the words it was a judgement of. */}
+        <RatingField value={rating} onChange={setRating} />
+
+        <div>
+          <SectionHeading>Anything else</SectionHeading>
           <textarea
             rows={2}
+            aria-label="Anything else"
             value={freeNotes}
             onChange={(e) => setFreeNotes(e.target.value)}
             placeholder="Channelled a little; grind one finer next time."
             className="w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint"
           />
-        </Field>
-
-        <RatingField value={rating} onChange={setRating} />
+        </div>
 
         {/* Kept last and kept small: a nice thing to have, not the point. */}
         <div>
-          <div className="mb-3 border-b border-hairline pb-2">
-            <Label>Photo</Label>
-          </div>
-          <div>
-            <PhotoInput file={photo} onPick={setPhoto} onClear={() => setPhoto(null)} />
-          </div>
+          <SectionHeading>Photo</SectionHeading>
+          <PhotoInput file={photo} onPick={setPhoto} onClear={() => setPhoto(null)} />
         </div>
 
         {error && <ErrorNote>{error}</ErrorNote>}

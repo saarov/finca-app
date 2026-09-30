@@ -173,7 +173,7 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
           >
             {busy ? (
               <>
-                <Spinner className="border-white/40 border-t-white" />
+                <Spinner className="border-on-accent/40 border-t-on-accent" />
                 Suggesting
               </>
             ) : (

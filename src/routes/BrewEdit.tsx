@@ -278,7 +278,7 @@ export function BrewEdit() {
         {error && <ErrorNote>{error}</ErrorNote>}
 
         <Button type="submit" variant="primary" full disabled={saving} className="py-3.5">
-          {saving ? <Spinner className="border-white/40 border-t-white" /> : 'Save changes'}
+          {saving ? <Spinner className="border-on-accent/40 border-t-on-accent" /> : 'Save changes'}
         </Button>
       </form>
     </Screen>

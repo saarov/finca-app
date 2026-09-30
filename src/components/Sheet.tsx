@@ -52,6 +52,7 @@ export function Sheet({
   dismissible?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const [scrolled, setScrolled] = useState(false)
   const [dragY, setDragY] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -212,12 +213,26 @@ export function Sheet({
               <span className="h-1 w-9 rounded-full bg-hairline" />
             </div>
           )}
-          <header className="flex items-center justify-between gap-3 px-6 pb-4 pt-2">
+          {/* A hairline once the body has scrolled under the title, and none
+              at rest — the same rule as the screen header. Without it a field
+              scrolling up was sliced off mid-letter by nothing visible, which
+              reads as a rendering fault rather than as content passing under
+              an edge. */}
+          <header
+            className={`flex items-center justify-between gap-3 border-b px-6 pb-4 pt-2 transition-colors duration-(--duration-quick) ${
+              scrolled ? 'border-hairline' : 'border-transparent'
+            }`}
+          >
             <h2 className="font-display text-title tracking-tight text-ink">{title}</h2>
           </header>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6">{children}</div>
+        <div
+          onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6"
+        >
+          {children}
+        </div>
 
         {footer && (
           <div className="safe-b shrink-0 border-t border-hairline bg-ground px-6 pb-3 pt-3">

@@ -167,8 +167,12 @@ export function NotePicker({
           // The fade is the affordance. Only on a side that has something
           // beyond it, so a row that happens to fit is not left looking like
           // its ends have been rubbed out.
-          maskImage: `linear-gradient(to right, ${more.left ? 'transparent 0, black 28px' : 'black 0'}, ${
-            more.right ? 'black calc(100% - 28px), transparent 100%' : 'black 100%'
+          // 44px, not the 28 it was: the rail runs out to the sheet's edge,
+          // so most of a narrower fade fell on the 24px of padding and the
+          // cut-off tab arrived at full strength, reading as clipped rather
+          // than as more to come.
+          maskImage: `linear-gradient(to right, ${more.left ? 'transparent 0, black 44px' : 'black 0'}, ${
+            more.right ? 'black calc(100% - 44px), transparent 100%' : 'black 100%'
           })`,
         }}
         className="-mx-6 mb-3 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
