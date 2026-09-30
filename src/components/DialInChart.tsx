@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { band as ratingBand, ratingWord } from './RatingSlider'
+import { band as ratingBand, ratingWord } from './Rating'
 import { formatBrewTime, methodLabel } from '../lib/methods'
 import { grindNumber } from '../lib/grindFormat'
 import type { BrewWithBag } from '../lib/types'

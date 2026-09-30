@@ -373,7 +373,7 @@ function facts(brew: BrewWithBag): Facts {
   }
 }
 
-/** Ten points onto the five-step ramp, exactly as `RatingSlider` bands them. */
+/** Ten points onto the five-step ramp, exactly as `band` in `components/Rating` does. */
 function ratingColour(value: number, ramp: string[]): string {
   return ramp[Math.min(5, Math.max(1, Math.ceil(value / 2))) - 1]
 }

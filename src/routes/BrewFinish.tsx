@@ -16,7 +16,7 @@ import {
 } from '../components/ui'
 import { IconChevron, IconHistory } from '../components/Icons'
 import { NotePicker } from '../components/NotePicker'
-import { RatingField } from '../components/RatingSlider'
+import { RatingField } from '../components/Rating'
 import { PhotoInput } from '../components/PhotoInput'
 import { uploadBrewPhoto } from '../lib/storage'
 import {

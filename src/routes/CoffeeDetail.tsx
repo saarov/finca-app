@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { RatingScore } from '../components/RatingSlider'
+import { RatingScore } from '../components/Rating'
 import {
   Button,
   EmptyState,

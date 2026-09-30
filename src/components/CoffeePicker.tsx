@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Collapse, Field, Label, Photo, TextInput } from './ui'
 import { IconPlus } from './Icons'
 import { CoverArt } from './CoverArt'
@@ -14,6 +14,9 @@ import { activeBags, newestBag, type CoffeeWithBags } from '../lib/types'
  * underneath, with a way to change it — a second explicit step every time
  * would be a tax on the common case for the sake of the rare one.
  */
+/** Coffees shown at once, and how many more each "Show more" adds. */
+const PAGE = 5
+
 export function CoffeePicker({
   coffees,
   bagId,
@@ -46,7 +49,14 @@ export function CoffeePicker({
    */
   hideFinished?: boolean
 }) {
-  const { urls: photos, settled: photosSettled } = usePhotoUrls((coffees ?? []).map((coffee) => coffee.photo_path))
+  /**
+   * How many coffees are on show. A shelf of twenty turned the save sheet into
+   * a scroll through every bag ever bought to reach the notes field, so the
+   * list opens at five and grows five at a time — the order is the shelf's
+   * own, so the five are the ones most likely to be on the counter.
+   */
+  const [shown, setShown] = useState(PAGE)
+
 
   /**
    * Which coffee the chosen bag belongs to — or, while a bag is being opened,
@@ -59,6 +69,21 @@ export function CoffeePicker({
         newBag ? coffee.id === newBag.coffeeId : coffee.bags?.some((bag) => bag.id === bagId),
       ) ?? null,
     [coffees, bagId, newBag],
+  )
+
+  // The first `shown`, plus the chosen coffee wherever it is in the list. A
+  // brew being repeated, or one being edited, can belong to a coffee far down
+  // the shelf, and a picker that hid its own answer would look as if nothing
+  // were chosen.
+  const visible = useMemo(
+    () => (coffees ?? []).filter((coffee, i) => i < shown || coffee.id === selected?.id),
+    [coffees, shown, selected],
+  )
+
+  // Signed for the coffees on show only, so a long shelf does not sign twenty
+  // photo URLs to draw five thumbnails.
+  const { urls: photos, settled: photosSettled } = usePhotoUrls(
+    visible.map((coffee) => coffee.photo_path),
   )
 
   if (coffees === null) return <div className="py-3 text-sm text-faint">Loading coffees…</div>
@@ -76,9 +101,11 @@ export function CoffeePicker({
   // the edit screen even after it has been emptied.
   const bags = hideFinished ? activeBags(selected?.bags ?? []) : (selected?.bags ?? [])
 
+  const remaining = coffees.length - visible.length
+
   return (
     <div className="space-y-2">
-      {coffees.map((coffee) => {
+      {visible.map((coffee) => {
         const isSelected = coffee.id === selected?.id
         const offered = hideFinished ? activeBags(coffee.bags ?? []) : (coffee.bags ?? [])
         const fresh = newestBag(offered)
@@ -210,6 +237,16 @@ export function CoffeePicker({
           </div>
         )
       })}
+
+      {remaining > 0 && (
+        <button
+          type="button"
+          onClick={() => setShown((n) => n + PAGE)}
+          className="press flex min-h-11 w-full items-center justify-center rounded-sm border border-dashed border-hairline text-small font-medium text-accent"
+        >
+          Show {Math.min(PAGE, remaining)} more
+        </button>
+      )}
     </div>
   )
 }

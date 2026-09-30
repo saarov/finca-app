@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { RatingScore } from './RatingSlider'
+import { RatingScore } from './Rating'
 
 import { IconCheck, IconChevron } from './Icons'
 import { methodLabel } from '../lib/methods'

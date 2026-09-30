@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
-import { RatingSlider } from '../components/RatingSlider'
+import { RatingMeter } from '../components/Rating'
 import { Button, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '../components/ui'
 import { IconShare } from '../components/Icons'
 import { coverHues } from '../components/CoverArt'
@@ -161,11 +161,11 @@ export function BrewDetail() {
           )}
         </div>
         {/* The hero card has no horizontal padding of its own — everything else
-            in it is centred text. The slider needs real width, so it brings its
+            in it is centred text. The rating strip needs real width, so it brings its
             own gutter and a cap that keeps it off the edges. */}
         {brew.rating !== null && (
           <div className="mx-auto mt-4 max-w-[260px] px-5">
-            <RatingSlider value={brew.rating} />
+            <RatingMeter value={brew.rating} />
           </div>
         )}
 

@@ -4,11 +4,16 @@
  * Add an entry here whenever something goes to production, newest first, and
  * name the release the same way `npm run release` does.
  *
- * Three rules about what to write:
+ * Four rules about what to write:
  *
  * - Say it the way someone who brews coffee would say it, not the way the
  *   commit does. "The timer keeps counting past the target" — not "fix
  *   overrun state in useTimer".
+ * - Keep it light. These are read by whoever is holding the phone, not by
+ *   whoever built the thing, so they sound like a friend pointing something
+ *   out: warm, plain, now and then a little playful, and still professional —
+ *   no emoji, no pile of exclamation marks, no joke that needs explaining.
+ *   (From v1.16 on; the older entries predate this and are left alone.)
  * - Keep it short. A note is a sentence or two: what is there now, and what
  *   you can do with it. Whoever opens this page is deciding whether anything
  *   here matters to them, and a paragraph explaining how a thing was built is
@@ -33,6 +38,15 @@ export interface Release {
 export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and safe.'
 
 export const RELEASES: Release[] = [
+  {
+    version: 'v1.16',
+    date: '2026-09-30',
+    notes: [
+      'Ink, the dark theme, has had a fresh roast: softer on the eyes, easier to read, with buttons that glow copper and tasting notes that finally show their colours.',
+      'Rating a brew is now a tap. Pick a cell from 1 to 10, or slide your finger along the row, and tap your score again to clear it.',
+      'Long shelf? When you save a brew, your coffees show five at a time, with “Show more” for the rest.',
+    ],
+  },
   {
     version: 'v1.15',
     date: '2026-09-29',

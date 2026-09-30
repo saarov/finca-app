@@ -15,7 +15,7 @@ import {
 } from '../components/ui'
 import { PhotoInput } from '../components/PhotoInput'
 import { NotePicker } from '../components/NotePicker'
-import { RatingField } from '../components/RatingSlider'
+import { RatingField } from '../components/Rating'
 import { CoffeePicker } from '../components/CoffeePicker'
 import { GRIND_ADVICE, type GrindAdvice } from '../lib/grindAdvice'
 import { getBrew, listCoffees, updateBrew } from '../lib/db'
