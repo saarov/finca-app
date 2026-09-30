@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Sheet } from '../components/Sheet'
 import { GrindInput } from '../components/GrindInput'
 import {
@@ -799,7 +800,17 @@ function RecipeRow({
  * The two optional things, as two small doors rather than two open sections.
  * A textarea and a photo card waiting at the bottom of every save made the
  * form look longer and more demanding than it is; most brews want neither.
- * Each door opens in place, and once used stays open showing what it holds.
+ * Once used, each stays open showing what it holds.
+ *
+ * The note opens where its door was, above the photo's, and it opens at once
+ * rather than unfolding. The first version unfolded it under the photo door
+ * with a Collapse and focused it on mount: the door you tapped vanished, the
+ * other one jumped sideways into its place, and the box being typed into
+ * slid in behind the Save bar while the browser was already trying to scroll
+ * to it. Focusing inside the tap is also the only way iOS will raise the
+ * keyboard at all — a focus from a timer or an effect is ignored — and a
+ * Collapse does not mount its contents until a frame later, so it could not
+ * be focused in time. flushSync mounts it within the tap instead.
  */
 function Extras({
   note,
@@ -814,10 +825,31 @@ function Extras({
 }) {
   const [writing, setWriting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
   const noteShown = writing || note.length > 0
 
+  const openNote = () => {
+    flushSync(() => setWriting(true))
+    // Not preventScroll: letting the browser bring the focused field into
+    // view is exactly what is wanted, and on a phone it also lifts it clear
+    // of the keyboard, which a hand-rolled scroll would not know about.
+    noteRef.current?.focus()
+    // Focus only scrolls a field that is out of sight, and one half under
+    // the Save bar counts as in sight — so the note opened with its lower
+    // half and the photo door beneath it hidden. Bring the whole section up
+    // instead, the note and what follows it, on the next frame so it
+    // measures the note it has just mounted.
+    requestAnimationFrame(() => {
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      sectionRef.current?.scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' })
+    })
+  }
+
   return (
-    <section>
+    // Scroll margin so "end" leaves a little of the sheet's own padding
+    // below the last door rather than parking it on the Save bar's edge.
+    <section ref={sectionRef} className="scroll-mb-6">
       <QuestionHeading>Anything else?</QuestionHeading>
 
       {/* One file input with no `capture`: iOS then offers the camera and
@@ -835,41 +867,39 @@ function Extras({
         }}
       />
 
-      {(!noteShown || !photo) && (
-        <div className="flex gap-2">
-          {!noteShown && (
-            <ExtraDoor icon={<IconEdit className="h-4 w-4" />} onClick={() => setWriting(true)}>
-              Add a note
-            </ExtraDoor>
-          )}
-          {!photo && (
-            <ExtraDoor icon={<IconCamera className="h-4 w-4" />} onClick={() => fileRef.current?.click()}>
-              Add a photo
-            </ExtraDoor>
-          )}
-        </div>
-      )}
-
-      <Collapse open={noteShown} animateOnMount={false}>
-        <div className={!noteShown || !photo ? 'pt-3' : ''}>
+      <div className="space-y-3">
+        {noteShown && (
           <textarea
+            ref={noteRef}
             rows={3}
             aria-label="Anything else"
-            autoFocus={writing && note.length === 0}
             value={note}
             onChange={(e) => onNote(e.target.value)}
-            onBlur={() => note.trim() === '' && setWriting(false)}
             placeholder="Channelled a little; grind one finer next time."
-            className="w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint"
+            className="rise block w-full resize-none rounded-sm border border-hairline bg-surface px-4 py-3 text-ink shadow-xs placeholder:text-faint"
           />
-        </div>
-      </Collapse>
+        )}
 
-      {photo && (
-        <div className="pt-3">
-          <PhotoInput file={photo} onPick={onPhoto} onClear={() => onPhoto(null)} />
-        </div>
-      )}
+        {(!noteShown || !photo) && (
+          <div className="flex gap-2">
+            {!noteShown && (
+              <ExtraDoor icon={<IconEdit className="h-4 w-4" />} onClick={openNote}>
+                Add a note
+              </ExtraDoor>
+            )}
+            {!photo && (
+              <ExtraDoor
+                icon={<IconCamera className="h-4 w-4" />}
+                onClick={() => fileRef.current?.click()}
+              >
+                Add a photo
+              </ExtraDoor>
+            )}
+          </div>
+        )}
+
+        {photo && <PhotoInput file={photo} onPick={onPhoto} onClear={() => onPhoto(null)} />}
+      </div>
     </section>
   )
 }
