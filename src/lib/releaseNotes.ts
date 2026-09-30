@@ -45,6 +45,7 @@ export const RELEASES: Release[] = [
       'Ink, the dark theme, has had a fresh roast: softer on the eyes, easier to read, with buttons that glow copper and tasting notes that finally show their colours.',
       'Rating a brew is now a tap. Pick a cell from 1 to 10, or slide your finger along the row, and tap your score again to clear it.',
       'Long shelf? When you save a brew, your coffees show five at a time, with “Show more” for the rest.',
+      'Took a photo with a brew? It now shows beside that brew in History and on the coffee’s page, so you can spot it at a glance.',
       'Saving a brew now starts with the good part. Your time, coffee and recipe sit in one small card at the top, each a tap from changing, and underneath it just asks how it was.',
     ],
   },

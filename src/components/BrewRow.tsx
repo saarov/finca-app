@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { RatingScore } from './Rating'
 
 import { IconCheck, IconChevron } from './Icons'
+import { Photo } from './ui'
 import { methodLabel } from '../lib/methods'
 import { NOTE_CHIP_CLASS_SM, noteChipColours } from '../lib/tastingNotes'
 import { formatDate, formatTimeOfDay } from '../lib/format'
@@ -19,6 +20,7 @@ export function BrewRow({
   selecting = false,
   selected = false,
   fresh = false,
+  photo = null,
   onToggle,
 }: {
   brew: BrewWithBag
@@ -32,6 +34,11 @@ export function BrewRow({
   selected?: boolean
   /** The brew just saved: greeted once with a fading wash. See `fresh-row`. */
   fresh?: boolean
+  /**
+   * The signed URL of the brew's photo, once the list has one. Signed by the
+   * list for all its rows in one request, not by each row for itself.
+   */
+  photo?: string | null
   onToggle?: () => void
 }) {
   const subtitle = [
@@ -100,8 +107,36 @@ export function BrewRow({
         )}
       </div>
 
+      {/* The brew's own photo, where it has one: the cup, the bed, the view
+          it was drunk with, which says more about which brew this was than
+          the ratio beside it.
+
+          On the right, before the score, rather than leading the row. Only
+          some brews have a photo, and a thumbnail at the start of those rows
+          alone would stagger where each row's text begins; here the text
+          keeps one left edge and the scores keep their one column.
+
+          The tile is drawn as soon as the row knows there is a photo, before
+          its URL is signed, so the row does not widen under the reader when
+          the picture arrives. */}
+      {brew.photo_path && (
+        <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xs bg-raised shadow-xs">
+          {photo && <Photo src={photo} path={brew.photo_path} className="h-full w-full object-cover" />}
+        </span>
+      )}
+
       <div className="flex shrink-0 items-center gap-2.5 pt-px">
-        {brew.rating !== null && <RatingScore value={brew.rating} />}
+        {/* A row with a photo keeps the score's width even when unrated, so
+            its thumbnail lines up with the ones on rated rows instead of
+            sliding right into the empty space. 55px is the score exactly: a
+            32px bar, a 6px gap and a 1.3em numeral at 13px. */}
+        {brew.photo_path ? (
+          <span className="flex w-[55px] justify-end">
+            {brew.rating !== null && <RatingScore value={brew.rating} />}
+          </span>
+        ) : (
+          brew.rating !== null && <RatingScore value={brew.rating} />
+        )}
         {selecting ? (
           <span
             aria-hidden="true"

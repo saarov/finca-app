@@ -5,6 +5,7 @@ import { Screen } from '../components/Screen'
 import { Button, Chip, EmptyState, ErrorNote, Label, ListSkeleton } from '../components/ui'
 import { useFirstPaint } from '../lib/firstPaint'
 import { BrewRow } from '../components/BrewRow'
+import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { IconBrew, IconFilter } from '../components/Icons'
 import { deleteBrews, listBrews, listCoffees } from '../lib/db'
 import { useAsync } from '../lib/useAsync'
@@ -38,6 +39,11 @@ export function History() {
         (!icedOnly || brew.is_iced),
     )
   }, [brews, method, coffeeId, icedOnly])
+
+  // Every photo the list is showing, signed in one round trip — and answered
+  // from the phone's own cache first, so a list seen before shows its
+  // pictures on the first frame. Brews without one are skipped.
+  const { urls: photos } = usePhotoUrls(filtered.map((brew) => brew.photo_path))
 
   // Unrated brews sink to the bottom rather than sorting as zero: not having
   // judged a cup is not the same as having thought it poor. Ties break on
@@ -264,6 +270,7 @@ export function History() {
                   brew={brew}
                   showDate
                   fresh={brew.id === freshId}
+                  photo={photos.get(brew.photo_path ?? '') ?? null}
                   enterDelayMs={enterDelay(i)}
                   selecting={selecting}
                   selected={picked.has(brew.id)}
@@ -291,6 +298,7 @@ export function History() {
                     key={brew.id}
                     brew={brew}
                     fresh={brew.id === freshId}
+                    photo={photos.get(brew.photo_path ?? '') ?? null}
                     enterDelayMs={enterDelay(rowsBefore[group] + i)}
                     selecting={selecting}
                     selected={picked.has(brew.id)}

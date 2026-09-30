@@ -14,6 +14,7 @@ import {
   TextInput,
 } from '../components/ui'
 import { BrewRow } from '../components/BrewRow'
+import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
 import { grindNumber, useWritesNumbers } from '../lib/grindFormat'
 import { activeGrinders, useGrinders } from '../lib/grinders'
@@ -368,11 +369,7 @@ export function CoffeeDetail() {
         {brews.length === 0 ? (
           <EmptyState title="No brews from this coffee yet" />
         ) : (
-          <div className="rounded-lg bg-surface px-5 shadow-sm">
-            {brews.map((brew) => (
-              <BrewRow key={brew.id} brew={brew} showCoffee={false} showDate />
-            ))}
-          </div>
+          <CoffeeBrews brews={brews} />
         )}
       </section>
 
@@ -430,5 +427,27 @@ function DialInSection({ brews }: { brews: BrewWithBag[] }) {
       <SectionHeading>Dial-in</SectionHeading>
       {shortfall === 0 ? <DialInChart brews={brews} /> : <DialInPlaceholder shortfall={shortfall} />}
     </section>
+  )
+}
+
+/**
+ * This coffee's brews, with their photos. Its own component so the photos can
+ * be signed with a hook, which the screen above cannot call this far down,
+ * past its early returns.
+ */
+function CoffeeBrews({ brews }: { brews: BrewWithBag[] }) {
+  const { urls: photos } = usePhotoUrls(brews.map((brew) => brew.photo_path))
+  return (
+    <div className="rounded-lg bg-surface px-5 shadow-sm">
+      {brews.map((brew) => (
+        <BrewRow
+          key={brew.id}
+          brew={brew}
+          showCoffee={false}
+          showDate
+          photo={photos.get(brew.photo_path ?? '') ?? null}
+        />
+      ))}
+    </div>
   )
 }
