@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, ErrorNote, Field, TextInput } from './ui'
 import { IconCamera, IconCheck, IconLibrary, IconScan } from './Icons'
 import { PhotoInput, type PhotoCopy } from './PhotoInput'
+import { WorkingOrb, prefetchOrb } from './WorkingOrb'
 import { PROCESSES, ROAST_LEVELS } from '../lib/tastingNotes'
 import { createCoffee, updateCoffee } from '../lib/db'
 import { deleteBagPhoto, uploadBagPhoto } from '../lib/storage'
@@ -365,6 +366,10 @@ function useLabelReader({
    */
   const readWhenPicked = useRef(false)
 
+  // The orb is fetched on demand (see WorkingOrb); asking now means it is
+  // here before the photo is.
+  useEffect(prefetchOrb, [])
+
   // A different photo is a fresh chance to read, or, from the invitation, a
   // read already asked for; either way an abandoned fill stops.
   useEffect(() => {
@@ -483,7 +488,7 @@ function LabelReaderControl({
         aria-live="polite"
         className="press flex min-h-12 w-full items-center justify-center gap-2.5 rounded-lg bg-accent-soft px-4 text-small font-semibold text-accent"
       >
-        <IconScan className="h-[18px] w-[18px]" strokeWidth={1.8} />
+        {reading ? <WorkingOrb /> : <IconScan className="h-[18px] w-[18px]" strokeWidth={1.8} />}
         {reading ? <span className="reading-text">Reading the label</span> : 'Read the label'}
       </button>
       {state.kind === 'error' && <ErrorNote>{state.message}</ErrorNote>}
@@ -552,7 +557,12 @@ function ScanCard({
     title = 'Scan the label'
     line = 'Photograph the bag and Finca fills in the details for you to check.'
   } else if (reading) {
-    title = <span className="reading-text">Reading the label</span>
+    title = (
+      <span className="flex items-center gap-2">
+        <WorkingOrb />
+        <span className="reading-text">Reading the label</span>
+      </span>
+    )
     line = 'Looking for the name, origin, process and tasting notes.'
   } else if (state.kind === 'done') {
     title = (

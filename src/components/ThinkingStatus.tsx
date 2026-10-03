@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from 'motion/react'
+import { WorkingOrb } from './WorkingOrb'
 
 /**
  * What the recipe suggester is doing while it waits for Claude: one short
  * line at a time, each settling in out of a soft blur as the last one lifts
- * away, beside three dots breathing in turn.
+ * away, beside the working orb (WorkingOrb.tsx). It took the place of three
+ * dots breathing in turn, which said "busy" but nothing about what kind.
  *
  * It replaced a shimmer run through the words themselves, which was painted
  * in the accent — and on the accent-filled button that is where it sat, so
@@ -51,7 +53,7 @@ export function ThinkingStatus({
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user">
         <div role="status" aria-live="polite" className="flex items-center gap-3">
-          <Dots />
+          <WorkingOrb />
           <div className="relative h-[1.5em] min-w-0 flex-1 overflow-hidden text-body leading-[1.5em]">
             <AnimatePresence mode="popLayout" initial={false}>
               <m.span
@@ -99,19 +101,3 @@ const TEXT_STEPS = [
   'Balancing dose and ratio',
   'Writing it up',
 ]
-
-/** Three dots in the accent, breathing one after another. */
-function Dots() {
-  return (
-    <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
-      {[0, 1, 2].map((i) => (
-        <m.span
-          key={i}
-          className="h-1.5 w-1.5 rounded-full bg-accent"
-          animate={{ opacity: [0.25, 1, 0.25], scale: [0.8, 1, 0.8] }}
-          transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.18, ease: 'easeInOut' }}
-        />
-      ))}
-    </span>
-  )
-}

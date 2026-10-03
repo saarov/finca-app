@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.17.2',
+    date: '2026-10-04',
+    notes: [
+      'While Claude reads a bag’s label or works out a recipe, a little copper orb turns beside it, so you can see it thinking.',
+    ],
+  },
+  {
     version: 'v1.17.1',
     date: '2026-10-04',
     notes: [
