@@ -49,7 +49,7 @@ import {
   targetWaterG,
   type Stage,
 } from '../lib/methods'
-import { cueStage, cueTarget, primeAudio } from '../lib/cue'
+import { cueCount, cueStage, cueTarget, primeAudio } from '../lib/cue'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
 
@@ -1208,7 +1208,7 @@ function useLeadIn(delayS: number, onElapsed: () => void) {
       }
       const seconds = Math.ceil(left / 1000)
       setRemaining((prev) => {
-        if (prev !== seconds) cueStage()
+        if (prev !== seconds) cueCount()
         return seconds
       })
       frame = requestAnimationFrame(tick)

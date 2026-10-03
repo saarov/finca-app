@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { AuthProvider, useAuth } from './lib/auth'
 import { BrewSessionProvider } from './lib/brewSession'
 import { ScaleSessionProvider } from './lib/scaleSession'
+import { BrewActivity } from './lib/brewActivity'
 import { isConfigured } from './lib/supabase'
 import { BottomNav } from './components/BottomNav'
 import { StatusBanner } from './components/StatusBanner'
@@ -88,6 +89,8 @@ function Gate() {
   return (
     <BrewSessionProvider>
       <ScaleSessionProvider>
+        {/* The brew on the iOS Lock Screen. Draws nothing here. */}
+        <BrewActivity />
         {/* Keyed on the path so each screen plays its entrance. The chrome —
             tab bar, toaster and status banner — sits outside and stays put, so
             what moves is the content and only the content. */}

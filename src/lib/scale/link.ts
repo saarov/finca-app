@@ -256,12 +256,32 @@ async function startAcaia(deviceId: string, services: Services, handlers: ScaleH
       : BleClient.writeWithoutResponse(deviceId, uuids.service, uuids.command, view(bytes))
 
   let heardWeight = false
+  let stopped = false
+  let lastBeat = Date.now()
+  const beat = () => {
+    if (stopped) return
+    lastBeat = Date.now()
+    void (async () => {
+      if (!heardWeight) await send(Acaia.IDENTIFY)
+      for (const bytes of Acaia.HEARTBEAT) await send(bytes)
+    })().catch(() => {})
+  }
+
   const parser = new Acaia.AcaiaParser(generation)
   const deliver = (value: DataView) => {
     for (const reading of parser.push(bytesOf(value))) {
       if (reading.kind === 'weight') heardWeight = true
       handlers.onReading(reading)
     }
+    // The keep-alive rides on the readings as well as on its own interval.
+    // With the phone locked, the iOS app is kept running by Bluetooth
+    // (`bluetooth-central` in Info.plist) and the page is woken for each
+    // notification, but a page in the background cannot count on its timers
+    // firing on time — and a heartbeat that slips past the Lunar's patience
+    // is a scale that stops talking until the phone is picked up again. A
+    // reading arriving is proof the page is awake, so it is the moment to
+    // send one that is due.
+    if (Date.now() - lastBeat >= Acaia.HEARTBEAT_MS) beat()
   }
 
   await BleClient.startNotifications(deviceId, uuids.service, uuids.notify, deliver, { timeout: 30_000 })
@@ -279,14 +299,11 @@ async function startAcaia(deviceId: string, services: Services, handlers: ScaleH
   // like a reading. Until the first weight arrives the identification goes
   // out again with each beat, in case the first one landed before the scale
   // was listening.
-  let stopped = false
-  const beat = window.setInterval(() => {
-    if (stopped) return
-    void (async () => {
-      if (!heardWeight) await send(Acaia.IDENTIFY)
-      for (const bytes of Acaia.HEARTBEAT) await send(bytes)
-    })().catch(() => {})
-  }, Acaia.HEARTBEAT_MS)
+  // Checked four times a beat rather than set to the beat, so the reading
+  // path above and this one share a single clock and never send two at once.
+  const interval = window.setInterval(() => {
+    if (Date.now() - lastBeat >= Acaia.HEARTBEAT_MS * 0.75) beat()
+  }, Acaia.HEARTBEAT_MS / 4)
 
   return {
     service: uuids.service,
@@ -294,7 +311,7 @@ async function startAcaia(deviceId: string, services: Services, handlers: ScaleH
     tare: () => send(Acaia.TARE),
     stop: () => {
       stopped = true
-      window.clearInterval(beat)
+      window.clearInterval(interval)
     },
   }
 }

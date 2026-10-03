@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.17.1',
+    date: '2026-10-04',
+    notes: [
+      'When the scale starts the clock, your phone gives a little buzz to say so, so your eyes can stay on the kettle. The count-in taps are gentler too.',
+    ],
+  },
+  {
     version: 'v1.17',
     date: '2026-10-03',
     notes: [

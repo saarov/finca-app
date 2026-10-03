@@ -1,6 +1,19 @@
+import { callNative, hasNative } from './native'
+
 /**
- * Stage cues. Synthesised with WebAudio rather than shipped as an audio file —
- * one less asset, and it works offline with no cache warm-up.
+ * Stage cues: a tone and a tap on the wrist, or rather the hand holding the
+ * phone. The tone is synthesised with WebAudio rather than shipped as an
+ * audio file — one less asset, and it works offline with no cache warm-up.
+ *
+ * The tap is two different things on the two platforms. Android's browsers
+ * have `navigator.vibrate`, which runs the motor for a number of
+ * milliseconds. iOS has never implemented it, in Safari or in a web view, so
+ * on an iPhone the cues used to be sound only; the iOS app now has the
+ * Taptic Engine through `ios/App/App/HapticsPlugin.swift`, and each cue names
+ * the haptic it wants there alongside the vibration it wants elsewhere. The
+ * system's haptics are crisper than any motor pattern, so the two are matched
+ * by meaning rather than by duration: a stage is a firm tap, the target is
+ * the system's warning pattern, which is what it is.
  */
 
 let ctx: AudioContext | null = null
@@ -44,20 +57,47 @@ function tone(frequency: number, durationS: number, gainPeak = 0.09): void {
 /** A stage boundary has been crossed. */
 export function cueStage(): void {
   tone(660, 0.18)
-  vibrate(18)
+  haptic({ impact: 'medium' }, 18)
+}
+
+/** One second of the count-in going by: the same tone, a lighter tap. */
+export function cueCount(): void {
+  tone(660, 0.18)
+  haptic({ impact: 'light' }, 12)
+}
+
+/**
+ * The scale has seen the first pour and started the clock. The kettle is in
+ * one hand and the eyes are on the bed, so this is the one moment the clock
+ * starts without anybody touching the phone — worth saying out loud that it
+ * did.
+ */
+export function cueStart(): void {
+  tone(660, 0.18)
+  haptic({ impact: 'heavy' }, 30)
 }
 
 /** The target time has just been reached; the counter is now running over. */
 export function cueTarget(): void {
   tone(880, 0.16)
   window.setTimeout(() => tone(880, 0.22), 190)
-  vibrate([20, 70, 20])
+  haptic({ notification: 'warning' }, [20, 70, 20])
 }
 
-function vibrate(pattern: number | number[]): void {
+type Haptic =
+  | { impact: 'light' | 'medium' | 'heavy' | 'soft' | 'rigid' }
+  | { notification: 'success' | 'warning' | 'error' }
+
+function haptic(native: Haptic, fallback: number | number[]): void {
+  const [method, options] =
+    'impact' in native ? ['impact', { style: native.impact }] : ['notification', { type: native.notification }]
+  if (hasNative('FincaHaptics', method)) {
+    void callNative('FincaHaptics', method, options).catch(() => {})
+    return
+  }
   if ('vibrate' in navigator) {
     try {
-      navigator.vibrate(pattern)
+      navigator.vibrate(fallback)
     } catch {
       // Android throws if the page is not visible. Harmless.
     }

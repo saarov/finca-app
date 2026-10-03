@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react'
 import { useBrewSession } from './brewSession'
+import { nativeApp } from './native'
+import { cueStart } from './cue'
 import { elapsedMsOf, type TimerState } from './useTimer'
 import { CurveRecorder, type WeightCurve } from './scale/curve'
 import type { ScaleReading } from './scale/reading'
@@ -89,11 +91,6 @@ const POUR_CONFIRMATIONS = 2
 const ZEROED_G = 0.5
 /** The window flow is measured over. */
 const FLOW_WINDOW_MS = 1200
-
-function nativeApp(): boolean {
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
-  return Boolean(cap?.isNativePlatform?.())
-}
 
 /**
  * Whether there is any Bluetooth to reach for. The iOS app always has it;
@@ -233,6 +230,7 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
           arming.current = null
           setWaiting(false)
           startTimer.current(at)
+          cueStart()
           // The timer state ref is not updated until the next render, and
           // this reading belongs to the brew; record it against the new run.
           timerState.current = { status: 'running', startedAt: at, pausedTotal: 0 }
