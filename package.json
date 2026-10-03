@@ -11,6 +11,7 @@
     "deploy": "vercel --prod --build-env FINCA_BUILD=$(node scripts/build-id.mjs)",
     "ios": "node scripts/ios.mjs --open",
     "ios:dev": "node scripts/ios.mjs --dev --open",
+    "scale:sim": "swift scripts/scale-sim.swift",
     "typecheck": "tsc --noEmit",
     "shots": "node scripts/shots.mjs",
     "seed": "node scripts/seed.mjs",
