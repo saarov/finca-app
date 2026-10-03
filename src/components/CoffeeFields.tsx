@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, ErrorNote, Field, TextInput } from './ui'
 import { IconCamera, IconCheck, IconLibrary, IconScan } from './Icons'
 import { PhotoInput, type PhotoCopy } from './PhotoInput'
-import { ReadingOverlay, prefetchOrb } from './WorkingOrb'
+import { WorkingOrb, prefetchOrb } from './WorkingOrb'
 import { ThinkingBeam, prefetchBeam } from './ThinkingBeam'
 import { PROCESSES, ROAST_LEVELS } from '../lib/tastingNotes'
 import { createCoffee, updateCoffee } from '../lib/db'
@@ -492,7 +492,7 @@ function LabelReaderControl({
         aria-live="polite"
         className="press flex min-h-12 w-full items-center justify-center gap-2.5 rounded-lg bg-accent-soft px-4 text-small font-semibold text-accent"
       >
-        <IconScan className="h-[18px] w-[18px]" strokeWidth={1.8} />
+        {reading ? <WorkingOrb /> : <IconScan className="h-[18px] w-[18px]" strokeWidth={1.8} />}
         {reading ? <span className="reading-text">Reading the label</span> : 'Read the label'}
       </button>
       {state.kind === 'error' && <ErrorNote>{state.message}</ErrorNote>}
@@ -504,7 +504,7 @@ function LabelReaderControl({
  * The photo and the label reader, as one card that never changes size.
  *
  * Empty, it is the way into a new coffee: "Scan the label", a button that
- * goes straight to the camera, and a comet of light circling its edge to
+ * goes straight to the camera, and a warm glow breathing round its edge to
  * catch the eye. It used to be an optional photo slot with a line about
  * reading underneath, and the line was easy to scroll past.
  *
@@ -618,13 +618,13 @@ function ScanCard({
             { label: 'Remove', onClick: onClear },
           ]
 
-  // The comet circles to invite a scan; while reading, the beam takes over
-  // (ThinkingBeam), and once there is an answer there is nothing left to ask
-  // for, and both stop.
-  const ring = reading || settled ? '' : 'border-comet'
-
+  // The glow breathes softly to invite a scan and at full strength while the
+  // label is read; once there is an answer there is nothing left to ask for,
+  // and it stops. Until round 42 the invitation was a copper comet of the
+  // app's own, and reading thickened it; one effect at two strengths reads as
+  // one card going from waiting to working.
   return (
-    <ThinkingBeam active={reading} radius={20} className={`rounded-lg ${ring}`}>
+    <ThinkingBeam active={!settled} strength={reading ? 1 : 0.55} radius={20} className="rounded-lg">
       {/* Two inputs for the same reason as PhotoInput's: `capture` opens the
           camera but hides the library. */}
       <input
@@ -643,7 +643,12 @@ function ScanCard({
             {preview ? (
               <>
                 <img src={preview} alt="The bag" className="h-full w-full object-cover" />
-                {reading && <ReadingOverlay />}
+                {reading && (
+                  <span
+                    aria-hidden="true"
+                    className="reading-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2"
+                  />
+                )}
               </>
             ) : (
               <IconScan className="h-6 w-6" strokeWidth={1.7} />
@@ -655,6 +660,11 @@ function ScanCard({
                 message never changes the card's height. */}
             <p className="line-clamp-2 min-h-[2lh] text-caption leading-snug text-muted">{line}</p>
           </div>
+          {/* At the card's far edge, level with the words about the reading.
+              Not on the photo: laid over the bag it covered the very thing
+              being read and looked stuck on. Shorter than the photo tile, so
+              the card keeps its height. */}
+          {reading && <WorkingOrb />}
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           {buttons.map((button) => (

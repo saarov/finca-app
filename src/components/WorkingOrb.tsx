@@ -7,10 +7,11 @@ import { Suspense, lazy, useMemo } from 'react'
  * `working`, the particles on tilted orbits the round asked for first, which
  * on the cream ground read as loose specks; this one is a sphere at a glance,
  * and a recipe being worked out is what it looks like. It stands where a
- * spinner would: in a pill with the recipe suggester's status line, and in a
- * round chip over the photo the label reader is reading. Round 42 first had it
- * bare at 20px, which was too easy to miss, then bare at 64px, which looked
- * dropped onto the page; held in something, at 32px, it is neither.
+ * spinner would: in a pill with the recipe suggester's status line, at the
+ * edge of the label reader's card, and in its "Read the label" button. Round
+ * 42 first had it bare at 20px, which was too easy to miss, then at 64px,
+ * which looked dropped onto the page, and then over the bag photo, which
+ * covered what was being read; at 32px, in something, it is none of those.
  *
  * Loaded on demand, like `motion` is for the suggester. The label reader is
  * on the coffee form, which is in the main bundle, and an animation nobody
@@ -62,27 +63,5 @@ export function WorkingOrb() {
         className="block shrink-0"
       />
     </Suspense>
-  )
-}
-
-/**
- * The photo being read, dimmed, with the orb turning over it in a small round
- * chip of the card's own surface. Laid inside a photo tile (which is
- * `relative` and clips), in place of the sheen that used to pass across it:
- * the sheen said "something is happening to this photo" so softly that it
- * read as a reflection. The chip is the same idea as the status pill in the
- * suggester — the orb sits in something rather than straight on the picture,
- * where it looked dropped there.
- */
-export function ReadingOverlay() {
-  return (
-    <span
-      aria-hidden="true"
-      className="note-in pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25"
-    >
-      <span className="flex items-center justify-center rounded-full bg-surface p-1 shadow-sm">
-        <WorkingOrb />
-      </span>
-    </span>
   )
 }

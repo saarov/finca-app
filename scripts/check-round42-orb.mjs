@@ -1,7 +1,8 @@
 /**
  * Round 42: what Claude working looks like — the orb from thinking-orbs, in a
- * pill with the suggester's status line and in a chip over the photo the label
- * reader is reading, and the glow from border-beam round whatever is read.
+ * pill with the suggester's status line and at the edge of the label reader's
+ * card, and the glow from border-beam round whatever is read (and, softer,
+ * round the new-bag card to invite a scan).
  *
  * Neither request is allowed to reach Claude. Both Edge Function calls are
  * held open for as long as the test needs the working state on screen, then
@@ -123,6 +124,10 @@ for (const theme of ['light', 'dark']) {
   const scanPage = await page.context().newPage()
   await scanPage.route('**/functions/v1/scan-bag', () => void held.scan++)
   await scanPage.goto(`${base}/beans/new`, { waitUntil: 'networkidle' })
+  const invite = scanPage.locator('[data-beam][data-active]')
+  await invite.first().waitFor({ timeout: 5000 })
+  const inviteStrength = await invite.first().evaluate((el) => getComputedStyle(el).getPropertyValue('--beam-strength').trim())
+  check(Number(inviteStrength) > 0 && Number(inviteStrength) < 1, `the empty new-bag card glows softly to invite a scan (strength ${inviteStrength})`)
   await scanPage.locator('input[type="file"]:not([capture])').first().setInputFiles('public/icon-512.png')
   const title = scanPage.getByText('Reading the label').first()
   await title.waitFor({ timeout: 5000 })
@@ -131,19 +136,18 @@ for (const theme of ['light', 'dark']) {
   check(held.scan >= 1, 'the label reader is working on a new bag')
   const cardBox = await cardOrb.boundingBox()
   const photoBox = await scanPage.getByAltText('The bag').boundingBox()
+  const titleBox = await title.boundingBox()
   check(
-    cardBox && photoBox && Math.round(cardBox.width) === 32 &&
-      Math.abs(cardBox.x + cardBox.width / 2 - (photoBox.x + photoBox.width / 2)) < 2 &&
-      Math.abs(cardBox.y + cardBox.height / 2 - (photoBox.y + photoBox.height / 2)) < 2,
-    `the orb turns over the middle of the photo, 32 px (${cardBox?.width})`,
+    cardBox && photoBox && titleBox && Math.round(cardBox.width) === 32 &&
+      cardBox.x > titleBox.x + titleBox.width - 1 && cardBox.x > photoBox.x + photoBox.width,
+    `the orb turns at the card's edge, clear of the photo and the words (32 px at x ${cardBox?.x | 0})`,
   )
+  check(cardBox && cardBox.height <= photoBox.height, 'and the card keeps its height')
   const cardBeam = scanPage.locator('[data-beam][data-active]')
   await cardBeam.first().waitFor({ timeout: 5000 })
-  check((await cardBeam.count()) === 1, 'and the beam runs round the card')
-  check(
-    !(await scanPage.locator('.border-comet').count()),
-    'in place of the comet, not on top of it',
-  )
+  await scanPage.waitForTimeout(400)
+  const readingStrength = await cardBeam.first().evaluate((el) => getComputedStyle(el).getPropertyValue('--beam-strength').trim())
+  check((await cardBeam.count()) === 1 && Number(readingStrength) === 1, `and the glow goes to full strength while it reads (${readingStrength})`)
   if (shots) {
     await scanPage.waitForTimeout(900)
     const card = await cardBeam.first().boundingBox()

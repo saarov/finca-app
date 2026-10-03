@@ -6,12 +6,11 @@ import type { BorderBeam as BorderBeamType } from 'border-beam'
  * the coffee from the shelf, the words typed in — for as long as it is
  * reading it. From border-beam (libraries.dev, MIT), round 42.
  *
- * It took over from a heavier version of the app's own copper comet
- * (`border-comet` in theme.css, still the invitation on an empty scan card).
- * That one was quiet enough to miss, and the point of the moment is that
- * nobody wonders whether anything is happening. The calm comet that invites
- * a scan on an empty card is still the app's own; this is only the working
- * state.
+ * It took over from a copper comet the app drew itself (`border-comet`, gone
+ * from theme.css), which was quiet enough to miss — and the point of the
+ * moment is that nobody wonders whether anything is happening. The new-bag
+ * card also uses it at a lower `strength` to invite a scan, where the comet
+ * used to circle.
  *
  * The `pulse-inner` style, which breathes, rather than the library's default
  * beam, which travels. Both were tried side by side on the app's grounds: the
@@ -45,11 +44,14 @@ export function prefetchBeam(): void {
 
 export function ThinkingBeam({
   active,
+  strength = 1,
   radius,
   className = '',
   children,
 }: {
   active: boolean
+  /** How strong, 0–1: softer to invite, full while working. */
+  strength?: number
   /** The card's corner radius in px, which the beam follows. */
   radius: number
   className?: string
@@ -80,6 +82,7 @@ export function ThinkingBeam({
         <Beam
           aria-hidden="true"
           active={active}
+          strength={strength}
           size="pulse-inner"
           colorVariant="sunset"
           staticColors

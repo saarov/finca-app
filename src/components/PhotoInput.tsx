@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconCamera, IconLibrary } from './Icons'
 import { ThinkingBeam } from './ThinkingBeam'
-import { ReadingOverlay } from './WorkingOrb'
 
 /**
  * Photo picker, offering the camera and the photo library as separate choices.
@@ -109,7 +108,12 @@ export function PhotoInput({
           <div className="flex gap-4 rounded-lg bg-surface p-3 shadow-xs">
             <div className="relative aspect-[4/5] w-24 shrink-0 overflow-hidden rounded-sm bg-raised">
               <img src={shown} alt="Selected photo" className="h-full w-full object-cover" />
-              {scanning && <ReadingOverlay />}
+              {scanning && (
+                <div
+                  aria-hidden="true"
+                  className="reading-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2"
+                />
+              )}
             </div>
             <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
               <div>
