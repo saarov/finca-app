@@ -29,6 +29,16 @@
 // pairing, but goes quiet five seconds after the phone's last heartbeat, as
 // the real one does.
 //
+// `--verbose` prints every write the phone makes, in hex.
+//
+// It does not work with a phone signed in to the same iCloud account as this
+// Mac. Tried on 2026-10-03 with the owner's iPhone: the phone recognises the
+// Mac's rotating private addresses as the Mac itself, so its list mostly shows
+// the Mac's own name instead of the scale's, and the one time the scale did
+// appear, connecting timed out — this Mac's Bluetooth log shows no incoming
+// connection at all, though the service was registered and advertising. Use
+// a phone or a Chrome laptop on a different Apple account, or none.
+//
 // The first run asks for Bluetooth permission for the terminal app. If the
 // phone's list does not show the scale under its name, iOS may be using this
 // Mac's own name instead: rename the Mac (System Settings → General → About)
@@ -40,6 +50,8 @@ import Foundation
 let args = CommandLine.arguments
 let lunar = args.contains("--lunar")
 let pairing = !lunar && !args.contains("--no-pairing")
+/// Every write from the phone, in hex — for finding where a connection stalls.
+let verbose = args.contains("--verbose")
 
 func uuid(_ s: String) -> CBUUID { CBUUID(string: s) }
 
@@ -188,8 +200,17 @@ final class Scale: NSObject, CBPeripheralManagerDelegate {
         say("Phone disconnected.")
     }
 
+    func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
+        say("Phone read \(request.characteristic.uuid).")
+        request.value = Data()
+        manager.respond(to: request, withResult: .success)
+    }
+
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         for request in requests {
+            if verbose, let value = request.value {
+                say("Phone wrote \(value.map { String(format: "%02X", $0) }.joined(separator: " "))")
+            }
             guard let value = request.value else { continue }
             received(Array(value))
         }
