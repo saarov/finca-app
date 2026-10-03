@@ -5,7 +5,7 @@ import { WorkingOrb } from './WorkingOrb'
 /**
  * What the recipe suggester is doing while it waits for Claude: one short
  * line at a time, each settling in out of a soft blur as the last one lifts
- * away, beside the working orb (WorkingOrb.tsx). It took the place of three
+ * away, in a pill with the working orb (WorkingOrb.tsx). It took the place of three
  * dots breathing in turn, which said "busy" but nothing about what kind.
  *
  * It replaced a shimmer run through the words themselves, which was painted
@@ -52,8 +52,16 @@ export function ThinkingStatus({
   return (
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user">
-        <div role="status" aria-live="polite" className="flex items-center gap-3">
-          <WorkingOrb size={64} />
+        {/* A pill, so the orb sits in something rather than floating on the
+            sheet: on the bare ground, at 64px, it looked dropped there. 32px
+            inside it, which keeps the pill within the height of the paragraph
+            it takes the place of, so the sheet does not grow when it appears. */}
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-3 rounded-full bg-surface py-1.5 pr-5 pl-1.5 shadow-sm"
+        >
+          <WorkingOrb />
           <div className="relative h-[1.5em] min-w-0 flex-1 overflow-hidden text-body leading-[1.5em]">
             <AnimatePresence mode="popLayout" initial={false}>
               <m.span

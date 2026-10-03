@@ -1,7 +1,7 @@
 /**
- * Round 42: what Claude working looks like — the orb from thinking-orbs (64px
- * beside the suggester's status line, 32px over the photo the label reader is
- * reading) and the beam from border-beam round whatever is being read.
+ * Round 42: what Claude working looks like — the orb from thinking-orbs, in a
+ * pill with the suggester's status line and in a chip over the photo the label
+ * reader is reading, and the glow from border-beam round whatever is read.
  *
  * Neither request is allowed to reach Claude. Both Edge Function calls are
  * held open for as long as the test needs the working state on screen, then
@@ -68,7 +68,12 @@ for (const theme of ['light', 'dark']) {
   await orb.waitFor({ timeout: 5000 })
   const box = await orb.boundingBox()
   check(held.suggest === 1, 'the suggester is working (its request is held open)')
-  check(box && Math.round(box.width) === 64 && Math.round(box.height) === 64, `the orb turns beside the status line, 64 px (${box?.width}×${box?.height})`)
+  check(box && Math.round(box.width) === 32 && Math.round(box.height) === 32, `the orb turns in the status pill, 32 px (${box?.width}×${box?.height})`)
+  const pill = await status.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { radius: parseFloat(cs.borderTopLeftRadius), height: el.getBoundingClientRect().height, bg: cs.backgroundColor }
+  })
+  check(pill.radius >= pill.height / 2 - 1 && pill.bg !== 'rgba(0, 0, 0, 0)', `held in a pill of its own (${Math.round(pill.height)} px tall, ${pill.bg})`)
   check((await orb.getAttribute('aria-hidden')) === 'true', 'out of the way of a screen reader, which hears the words instead')
   const painted = await orb.evaluate((c) => {
     const ctx = c.getContext('2d')

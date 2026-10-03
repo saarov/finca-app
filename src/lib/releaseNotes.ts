@@ -42,7 +42,7 @@ export const RELEASES: Release[] = [
     version: 'v1.17.2',
     date: '2026-10-04',
     notes: [
-      'While Claude reads a bag’s label or works out a recipe, a copper globe turns and a warm glow breathes around what it’s reading. No more wondering if anything’s happening.',
+      'A round of visual improvements here and there. Things should feel a little more polished.',
     ],
   },
   {

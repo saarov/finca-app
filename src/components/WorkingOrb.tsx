@@ -7,11 +7,10 @@ import { Suspense, lazy, useMemo } from 'react'
  * `working`, the particles on tilted orbits the round asked for first, which
  * on the cream ground read as loose specks; this one is a sphere at a glance,
  * and a recipe being worked out is what it looks like. It stands where a
- * spinner would:
- * at 64px beside the recipe suggester's status line, and at 32px over the
- * photo the label reader is reading. Round 42 first had it at 20px, the size
- * the library tunes for sitting inside a line of text, and it was too easy to
- * miss — the whole point is that nobody wonders whether anything is happening.
+ * spinner would: in a pill with the recipe suggester's status line, and in a
+ * round chip over the photo the label reader is reading. Round 42 first had it
+ * bare at 20px, which was too easy to miss, then bare at 64px, which looked
+ * dropped onto the page; held in something, at 32px, it is neither.
  *
  * Loaded on demand, like `motion` is for the suggester. The label reader is
  * on the coffee form, which is in the main bundle, and an animation nobody
@@ -38,48 +37,25 @@ export function prefetchOrb(): void {
   void loadOrbs()
 }
 
-/**
- * `--accent`, as the canvas needs it: a colour string, not a variable. For a
- * dark ground in a light theme it is read off a probe carrying
- * `data-theme="dark"`, which the theme's dark block applies to like any other
- * element, so the colour stays the token rather than a copy of it.
- */
-function accentToken(dark: boolean): string | undefined {
-  if (!dark || document.documentElement.dataset.theme === 'dark') {
-    return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || undefined
-  }
-  const probe = document.createElement('span')
-  probe.dataset.theme = 'dark'
-  probe.hidden = true
-  document.body.appendChild(probe)
-  const value = getComputedStyle(probe).getPropertyValue('--accent').trim()
-  probe.remove()
-  return value || undefined
-}
-
-const BOX = { 20: 'h-5 w-5', 32: 'h-8 w-8', 64: 'h-16 w-16' } as const
-
-export function WorkingOrb({
-  size = 20,
-  onDark = false,
-}: {
-  /** The library's two tuned sizes, and 32 between them. */
-  size?: 20 | 32 | 64
-  /** Over a darkened photo, whatever the app's theme: light dots, not dark. */
-  onDark?: boolean
-}) {
-  // Read once per appearance. The orb is on screen for the few seconds a
-  // request takes, and nobody changes the theme in the middle of one.
-  const accent = useMemo(() => accentToken(onDark), [onDark])
+export function WorkingOrb() {
+  // `--accent` as the canvas needs it, a colour string rather than a
+  // variable. Read once per appearance: the orb is on screen for the few
+  // seconds a request takes, and nobody changes the theme in the middle of one.
+  const accent = useMemo(
+    () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || undefined,
+    [],
+  )
   return (
-    <Suspense fallback={<span aria-hidden="true" className={`block shrink-0 ${BOX[size]}`} />}>
+    <Suspense fallback={<span aria-hidden="true" className="block h-8 w-8 shrink-0" />}>
       <ThinkingOrb
         state="solving"
-        size={size}
+        // 32 sits between the library's two tuned sizes, 20 and 64, and is
+        // interpolated from them. Inside a pill or a chip it is the size that
+        // reads as a globe without swelling what holds it.
+        size={32}
         color={accent}
-        theme={onDark ? 'dark' : 'auto'}
         // Denser and a little bolder than the library's tuning, so the globe
-        // holds together at 32px over a photo as well as at 64.
+        // holds together at this size instead of reading as loose specks.
         dots={1.6}
         dotSize={1.4}
         aria-hidden="true"
@@ -90,21 +66,23 @@ export function WorkingOrb({
 }
 
 /**
- * The photo being read, darkened, with the orb turning over it. Laid inside
- * a photo tile (which is `relative` and clips), in place of the sheen that
- * used to pass across it: the sheen said "something is happening to this
- * photo" so softly that it read as a reflection.
- *
- * Over a dark scrim the orb takes the dark theme's copper whatever the app's
- * theme is, because that is the copper made to be read on dark.
+ * The photo being read, dimmed, with the orb turning over it in a small round
+ * chip of the card's own surface. Laid inside a photo tile (which is
+ * `relative` and clips), in place of the sheen that used to pass across it:
+ * the sheen said "something is happening to this photo" so softly that it
+ * read as a reflection. The chip is the same idea as the status pill in the
+ * suggester — the orb sits in something rather than straight on the picture,
+ * where it looked dropped there.
  */
-export function ReadingOverlay({ size = 32 }: { size?: 32 | 64 }) {
+export function ReadingOverlay() {
   return (
     <span
       aria-hidden="true"
-      className="note-in pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45"
+      className="note-in pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25"
     >
-      <WorkingOrb size={size} onDark />
+      <span className="flex items-center justify-center rounded-full bg-surface p-1 shadow-sm">
+        <WorkingOrb />
+      </span>
     </span>
   )
 }

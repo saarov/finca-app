@@ -109,7 +109,7 @@ export function PhotoInput({
           <div className="flex gap-4 rounded-lg bg-surface p-3 shadow-xs">
             <div className="relative aspect-[4/5] w-24 shrink-0 overflow-hidden rounded-sm bg-raised">
               <img src={shown} alt="Selected photo" className="h-full w-full object-cover" />
-              {scanning && <ReadingOverlay size={64} />}
+              {scanning && <ReadingOverlay />}
             </div>
             <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
               <div>
