@@ -1,5 +1,6 @@
 import { Button, Row, Switch } from './ui'
 import { prefetchScale, useScale } from '../lib/scaleSession'
+import { SCALE_MODELS } from '../lib/scale/models'
 
 /**
  * The scale, in Settings: where one is connected for the first time, and
@@ -16,8 +17,8 @@ export function ScaleSettings() {
   if (scale.status === 'unavailable') {
     return (
       <p className="text-caption leading-relaxed text-muted">
-        Finca can read a Timemore Black Mirror Dot over Bluetooth, but this browser doesn’t offer
-        Bluetooth. On Android, open Finca in Chrome.
+        Finca can read a Timemore Black Mirror Dot or an Acaia Lunar over Bluetooth, but this
+        browser doesn’t offer Bluetooth. On Android, open Finca in Chrome.
       </p>
     )
   }
@@ -25,16 +26,31 @@ export function ScaleSettings() {
   const connecting = scale.status === 'connecting'
   const on = scale.status === 'on'
 
+  // One button per model rather than one "Connect a scale". The phone's list
+  // of nearby devices can only be filtered on one name, and the two makers
+  // name their scales differently — so the model is asked first, and the
+  // list that follows shows only scales of that kind.
   if (!scale.device) {
     return (
       <>
         <p className="mb-3 text-caption leading-relaxed text-muted">
-          Connect a Timemore Black Mirror Dot and its weight shows under the timer, the clock
-          starts when you pour, and every brew keeps its pour.
+          Connect a scale and its weight shows under the timer, the clock starts when you pour,
+          and every brew keeps its pour.
         </p>
-        <Button full onPointerDown={prefetchScale} onClick={scale.choose} disabled={connecting}>
-          {connecting ? 'Connecting…' : 'Connect a scale'}
-        </Button>
+        <div className="space-y-2.5">
+          {SCALE_MODELS.map((model) => (
+            <Button
+              key={model.id}
+              full
+              onPointerDown={prefetchScale}
+              onClick={() => scale.choose(model.id)}
+              disabled={connecting}
+            >
+              {model.label}
+            </Button>
+          ))}
+        </div>
+        {connecting && <p className="mt-2 text-caption text-muted">Connecting…</p>}
         {scale.error && <p className="mt-2 text-caption text-muted">{scale.error}</p>}
       </>
     )

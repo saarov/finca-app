@@ -11,8 +11,9 @@ import {
 import { useBrewSession } from './brewSession'
 import { elapsedMsOf, type TimerState } from './useTimer'
 import { CurveRecorder, type WeightCurve } from './scale/curve'
-import type { DotReading } from './scale/dot'
+import type { ScaleReading } from './scale/reading'
 import type { ScaleDevice, ScaleLink } from './scale/link'
+import type { ScaleModel } from './scale/models'
 
 /**
  * The scale, for the whole app.
@@ -49,8 +50,8 @@ interface ScaleValue {
   error: string | null
   /** Connects: to the remembered scale in the app, through the picker otherwise. */
   connect: () => void
-  /** Always the picker — for a second scale, or after a remembered one moved on. */
-  choose: () => void
+  /** Always the picker, for the model named — a first scale, or a different one. */
+  choose: (model: ScaleModel) => void
   /** Disconnects and stays disconnected until asked again. */
   disconnect: () => void
   /** Disconnects and forgets the scale, so nothing reconnects to it. */
@@ -208,7 +209,7 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   /* Readings                                                                */
   /* ---------------------------------------------------------------------- */
 
-  const onReading = useCallback((reading: DotReading) => {
+  const onReading = useCallback((reading: ScaleReading) => {
     if (reading.kind === 'battery') {
       setBattery(reading.percent)
       return
@@ -288,7 +289,7 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const open = useCallback(
-    async (mode: 'choose' | 'remembered', quiet = false) => {
+    async (mode: 'remembered' | ScaleModel, quiet = false) => {
       if (busy.current || link.current) return
       busy.current = true
       stayOff.current = false
@@ -298,8 +299,8 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
         // opens it inside the tap that asked. The module is usually loaded by
         // the time the finger lifts (see `prefetch`).
         const mod = await loadLink()
-        const target =
-          mode === 'remembered' && device ? device : await mod.chooseScale()
+        const target = mode === 'remembered' ? device : await mod.chooseScale(mode)
+        if (!target) return
         setStatus('connecting')
         const opened = await mod.openScale(target, { onReading, onDrop: dropped }, {
           remembered: mode === 'remembered',
@@ -315,8 +316,8 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
         console.warn('scale:', e)
         if (quiet) return
         setError(
-          mod && e instanceof mod.NotADot
-            ? 'That scale isn’t one Finca can read yet. It knows the Timemore Black Mirror Dot.'
+          mod && e instanceof mod.UnknownScale
+            ? 'That scale isn’t one Finca can read yet. It knows the Timemore Black Mirror Dot and the Acaia Lunar.'
             : 'Couldn’t reach the scale. Check it’s on and close by, then try again.',
         )
       } finally {
@@ -329,10 +330,11 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   const connect = useCallback(() => {
     // Only the app can find a scale again by its id; a browser has to be
     // shown the chooser each time.
-    void open(nativeApp() && device ? 'remembered' : 'choose')
+    // A scale remembered from before there was a second model is a Dot.
+    void open(nativeApp() && device ? 'remembered' : (device?.model ?? 'dot'))
   }, [open, device])
 
-  const choose = useCallback(() => void open('choose'), [open])
+  const choose = useCallback((model: ScaleModel) => void open(model), [open])
 
   const disconnect = useCallback(() => {
     stayOff.current = true

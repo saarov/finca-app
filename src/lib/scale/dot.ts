@@ -1,3 +1,5 @@
+import type { ScaleReading } from './reading'
+
 /**
  * The Timemore Black Mirror Dot, as bytes.
  *
@@ -65,9 +67,6 @@ export const TARE = Uint8Array.of(0xa5, 0x5a, 0x02, 0x04, 0x00, 0x00, 0x9a, 0x00
  */
 export const POLL = Uint8Array.of(0xa5, 0x5a, 0x03, 0x0d, 0x00, 0x00, 0x64, 0xd1)
 
-export type DotReading =
-  | { kind: 'weight'; grams: number }
-  | { kind: 'battery'; percent: number }
 
 /**
  * Turns the notification stream into readings.
@@ -80,9 +79,9 @@ export type DotReading =
 export class DotParser {
   private buffer: number[] = []
 
-  push(chunk: Uint8Array): DotReading[] {
+  push(chunk: Uint8Array): ScaleReading[] {
     for (const byte of chunk) this.buffer.push(byte)
-    const out: DotReading[] = []
+    const out: ScaleReading[] = []
 
     for (;;) {
       const start = this.buffer.indexOf(MAGIC_0)
@@ -114,7 +113,7 @@ export class DotParser {
   }
 }
 
-function decode(cls: number, type: number, len: number, frame: number[]): DotReading | null {
+function decode(cls: number, type: number, len: number, frame: number[]): ScaleReading | null {
   if (cls === 0x01 && type === 0x01 && len === 9) {
     // Signed, big-endian, tenths of a gram. Signed matters: lift the cup
     // after taring and the scale reads below zero, and an unsigned read of

@@ -42,7 +42,7 @@ export const RELEASES: Release[] = [
     version: 'v1.17',
     date: '2026-10-03',
     notes: [
-      'Got a Timemore Black Mirror Dot? Connect it in Settings and its weight sits right under the timer. Press Start, pour, and the clock starts with the water.',
+      'Brewing on a Timemore Black Mirror Dot or an Acaia Lunar? Connect it in Settings and its weight sits right under the timer. Press Start, pour, and the clock starts with the water.',
       'Weighing your beans on it? Tap “Use” beside the dose and the number’s in.',
       'Brews made on the scale keep their pour. Open one in History to see the curve, what ended up on the scale and your fastest pour.',
       'Scales connect from Chrome on Android, and on a computer in Chrome.',

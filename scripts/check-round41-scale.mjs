@@ -1,13 +1,14 @@
 /**
- * Round 41: the Timemore Black Mirror Dot.
+ * Round 41: the Timemore Black Mirror Dot, and the Acaia Lunar (`--lunar`).
  *
  * There is no scale in a test browser, so this one brings its own. A fake
  * `navigator.bluetooth` stands in for Chrome's, offering one device that
- * answers exactly as `lib/scale/dot.ts` says the Dot does: weight frames as
- * signed big-endian tenths of a gram, a battery frame now and then, and a tare
- * that only takes once the poll after it arrives. Some frames are delivered
- * split across two notifications and some two to a notification, because the
- * parser has to cope with both and a real radio does both.
+ * answers the way `lib/scale/dot.ts` or `lib/scale/acaia.ts` says the real
+ * one does — down to the Lunar going quiet without its heartbeat, and
+ * sending the occasional message with a bad checksum that must be thrown
+ * away. Some messages are delivered split across two notifications and some
+ * two to a notification, because the parsers have to cope with both and a
+ * real radio does both.
  *
  * Everything above the fake is the real thing — the Capacitor plugin's web
  * implementation, the provider, the screens — so this walks the path someone
@@ -25,6 +26,12 @@ import { removeNewestBrews } from './support.mjs'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
 const save = process.argv.includes('--save')
+const model = process.argv.includes('--lunar') ? 'lunar' : 'dot'
+const MODEL = {
+  dot: { label: 'Timemore Black Mirror Dot', name: 'TIMEMORE_Dot_TEST', prefix: 'TIMEMORE', service: '0000fff0-0000-1000-8000-00805f9b34fb' },
+  lunar: { label: 'Acaia Lunar', name: 'LUNAR-TEST01', prefix: 'LUNAR', service: '49535343-fe7d-4ae5-8fa9-9fafd205e455' },
+}[model]
+console.log(`Scale: ${MODEL.label}`)
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
 
@@ -39,76 +46,140 @@ const page = await browser.newPage({ ...devices['Pixel 7'] })
 page.on('console', (m) => m.type() === 'error' && console.log('  console: ' + m.text()))
 page.on('pageerror', (e) => console.log('  pageerror: ' + e.message))
 
-await page.addInitScript(() => {
+await page.addInitScript((model) => {
   localStorage.setItem('finca:installHintSeen', '1')
   localStorage.setItem('finca:grinderHintSeen', '1')
 
-  const uuid = (s) => `0000${s}-0000-1000-8000-00805f9b34fb`
-  const TARE = [0xa5, 0x5a, 0x02, 0x04, 0x00, 0x00, 0x9a, 0x00].join()
-  const POLL = [0xa5, 0x5a, 0x03, 0x0d, 0x00, 0x00, 0x64, 0xd1].join()
-
-  const frame = (cls, type, payload) => [
-    0xa5, 0x5a, cls, type, payload.length >> 8, payload.length & 0xff, ...payload, 0x00, 0x00,
-  ]
-  const weightFrame = (grams) => {
-    const raw = Math.round(grams * 10) | 0
-    return frame(0x01, 0x01, [(raw >>> 24) & 255, (raw >>> 16) & 255, (raw >>> 8) & 255, raw & 255, 0, 0, 0, 0, 0])
-  }
-
-  const state = { grams: 0, offset: 0, tarePending: false, writes: [], emitting: null, tick: 0 }
-  window.__dot = state
+  const state = { grams: 0, offset: 0, writes: [], emitting: null, tick: 0, beats: 0 }
+  window.__scale = state
 
   const device = new EventTarget()
-  const service = { uuid: uuid('fff0'), device }
-  const characteristic = (short, extra) => {
+  const service = { device }
+  const characteristic = (uuid, properties, extra = {}) => {
     const c = new EventTarget()
-    Object.assign(c, {
-      uuid: uuid(short),
-      service,
-      value: null,
-      properties: { notify: short === 'fff1', write: short === 'fff2', writeWithoutResponse: short === 'fff2' },
-      getDescriptors: async () => [],
-      ...extra,
-    })
+    Object.assign(c, { uuid, service, value: null, properties, getDescriptors: async () => [], ...extra })
     return c
   }
-  const notify = characteristic('fff1', {
-    startNotifications: async () => {
-      const send = (bytes) => {
-        notify.value = new DataView(Uint8Array.from(bytes).buffer)
-        notify.dispatchEvent(new Event('characteristicvaluechanged'))
-      }
-      state.emitting = setInterval(() => {
-        state.tick += 1
-        const w = weightFrame(state.grams - state.offset)
-        if (state.tick % 7 === 0) {
-          // Split across two notifications.
-          send(w.slice(0, 5))
-          send(w.slice(5))
-        } else if (state.tick % 11 === 0) {
-          // Two to one, the second a battery frame.
-          send([...w, ...frame(0x01, 0x05, [0x02, 82])])
-        } else {
-          send(w)
-        }
-      }, 100)
-      return notify
-    },
-    stopNotifications: async () => clearInterval(state.emitting),
-  })
-  const write = async (dv) => {
-    const bytes = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)).join()
-    state.writes.push(bytes)
-    if (bytes === TARE) state.tarePending = true
-    if (bytes === POLL && state.tarePending) {
-      state.tarePending = false
-      state.offset = state.grams
+  let notify
+  const send = (bytes) => {
+    notify.value = new DataView(Uint8Array.from(bytes).buffer)
+    notify.dispatchEvent(new Event('characteristicvaluechanged'))
+  }
+  // Every so often a reading arrives in two halves, or two arrive together:
+  // a real radio does both, and the parsers have to put them back together.
+  const deliver = (message, extra) => {
+    state.tick += 1
+    if (state.tick % 7 === 0) {
+      send(message.slice(0, 5))
+      send(message.slice(5))
+    } else if (state.tick % 11 === 0) {
+      send([...message, ...extra()])
+    } else {
+      send(message)
     }
   }
-  const command = characteristic('fff2', {
-    writeValueWithResponse: write,
-    writeValueWithoutResponse: write,
-  })
+  const startEmitting = (emit) => {
+    clearInterval(state.emitting)
+    state.emitting = setInterval(emit, 100)
+  }
+
+  let name, commandCharacteristic
+
+  if (model === 'lunar') {
+    /*
+     * The Lunar: silent until it has been identified and asked for events,
+     * and silent again five seconds after the last heartbeat. Every message
+     * carries a checksum, and every ninth weight goes out with a wrong one
+     * and a weight of 999.9 g, which must never reach the screen.
+     */
+    name = 'LUNAR-TEST01'
+    service.uuid = '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+    const sum = (payload) => {
+      let even = 0, odd = 0
+      payload.forEach((b, i) => (i % 2 === 0 ? (even = (even + b) & 255) : (odd = (odd + b) & 255)))
+      return [even, odd]
+    }
+    const msg = (type, payload) => [0xef, 0xdd, type, ...payload, ...sum(payload)]
+    const weightMsg = (grams) => {
+      const raw = Math.round(Math.abs(grams) * 10)
+      return msg(0x0c, [8, 0x05, raw & 255, (raw >> 8) & 255, 0, 0, 1, grams < 0 ? 0x02 : 0])
+    }
+    const statusMsg = () => msg(0x08, [7, 82, 2, 0, 0, 0, 1])
+    let identified = false
+    let lastBeat = 0
+    notify = characteristic('49535343-1e4d-4bd9-ba61-23c647249616', { notify: true })
+    Object.assign(notify, { startNotifications: async () => notify, stopNotifications: async () => {} })
+    const write = async (dv) => {
+      const bytes = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength))
+      state.writes.push(bytes.join())
+      const type = bytes[2]
+      if (type === 0x0b) identified = true
+      if (type === 0x0c && identified) {
+        lastBeat = Date.now()
+        startEmitting(() => {
+          if (Date.now() - lastBeat > 5000) return
+          if (state.tick % 9 === 4) {
+            const bad = weightMsg(999.9)
+            bad[bad.length - 1] ^= 0xff
+            state.tick += 1
+            send(bad)
+            return
+          }
+          deliver(weightMsg(state.grams - state.offset), statusMsg)
+        })
+      }
+      if (type === 0x00) {
+        state.beats += 1
+        lastBeat = Date.now()
+      }
+      if (type === 0x04) state.offset = state.grams
+    }
+    commandCharacteristic = characteristic(
+      '49535343-8841-43f4-a8d4-ecbe34729bb3',
+      { write: true, writeWithoutResponse: true, notify: false },
+      { writeValueWithResponse: write, writeValueWithoutResponse: write },
+    )
+  } else {
+    /*
+     * The Dot: weight frames as signed big-endian tenths of a gram as soon as
+     * notifications start, a battery frame now and then, and a tare that only
+     * takes once the poll after it arrives.
+     */
+    name = 'TIMEMORE_Dot_TEST'
+    service.uuid = '0000fff0-0000-1000-8000-00805f9b34fb'
+    const TARE = [0xa5, 0x5a, 0x02, 0x04, 0x00, 0x00, 0x9a, 0x00].join()
+    const POLL = [0xa5, 0x5a, 0x03, 0x0d, 0x00, 0x00, 0x64, 0xd1].join()
+    const frame = (cls, type, payload) => [
+      0xa5, 0x5a, cls, type, payload.length >> 8, payload.length & 0xff, ...payload, 0x00, 0x00,
+    ]
+    const weightFrame = (grams) => {
+      const raw = Math.round(grams * 10) | 0
+      return frame(0x01, 0x01, [(raw >>> 24) & 255, (raw >>> 16) & 255, (raw >>> 8) & 255, raw & 255, 0, 0, 0, 0, 0])
+    }
+    let tarePending = false
+    notify = characteristic('0000fff1-0000-1000-8000-00805f9b34fb', { notify: true })
+    Object.assign(notify, {
+      startNotifications: async () => {
+        startEmitting(() => deliver(weightFrame(state.grams - state.offset), () => frame(0x01, 0x05, [0x02, 82])))
+        return notify
+      },
+      stopNotifications: async () => clearInterval(state.emitting),
+    })
+    const write = async (dv) => {
+      const bytes = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)).join()
+      state.writes.push(bytes)
+      if (bytes === TARE) tarePending = true
+      if (bytes === POLL && tarePending) {
+        tarePending = false
+        state.offset = state.grams
+      }
+    }
+    commandCharacteristic = characteristic(
+      '0000fff2-0000-1000-8000-00805f9b34fb',
+      { write: true, writeWithoutResponse: true },
+      { writeValueWithResponse: write, writeValueWithoutResponse: write },
+    )
+  }
 
   const gatt = {
     connected: false,
@@ -122,13 +193,15 @@ await page.addInitScript(() => {
       clearInterval(state.emitting)
       device.dispatchEvent(new Event('gattserverdisconnected'))
     },
-    getPrimaryServices: async () => [Object.assign(service, { getCharacteristics: async () => [notify, command] })],
+    getPrimaryServices: async () => [
+      Object.assign(service, { getCharacteristics: async () => [notify, commandCharacteristic] }),
+    ],
     getPrimaryService: async () =>
       Object.assign(service, {
-        getCharacteristic: async (u) => (u === uuid('fff1') ? notify : command),
+        getCharacteristic: async (u) => (u === notify.uuid ? notify : commandCharacteristic),
       }),
   }
-  Object.assign(device, { id: 'dot-test', name: 'TIMEMORE_Dot_TEST', gatt })
+  Object.assign(device, { id: `${model}-test`, name, gatt })
 
   Object.defineProperty(navigator, 'bluetooth', {
     configurable: true,
@@ -143,9 +216,9 @@ await page.addInitScript(() => {
       removeEventListener() {},
     },
   })
-})
+}, model)
 
-const setGrams = (g) => page.evaluate((v) => (window.__dot.grams = v), g)
+const setGrams = (g) => page.evaluate((v) => (window.__scale.grams = v), g)
 const shown = async () =>
   Number(
     (await page.locator('section[aria-label="Scale"] .font-display').first().innerText()).replace(/[^\d.-]/g, ''),
@@ -167,19 +240,24 @@ check(
 
 console.log('\nConnecting, in Settings')
 await page.goto(`${base}/settings`, { waitUntil: 'networkidle' })
-await page.getByRole('button', { name: 'Connect a scale' }).click()
+await page.getByRole('button', { name: MODEL.label }).click()
 await page.getByRole('button', { name: 'Disconnect' }).waitFor({ timeout: 15000 })
 const requested = await page.evaluate(() => window.__requested)
-check(requested?.filters?.[0]?.namePrefix === 'TIMEMORE', `the chooser filters on the brand (${JSON.stringify(requested?.filters)})`)
+check(requested?.filters?.[0]?.namePrefix === MODEL.prefix, `the chooser filters on the model's name (${JSON.stringify(requested?.filters)})`)
 check(
-  requested?.optionalServices?.includes('0000fff0-0000-1000-8000-00805f9b34fb'),
-  'and asks for the Dot service, which Chrome requires before it can be read',
+  requested?.optionalServices?.includes(MODEL.service),
+  'and asks for its service, which Chrome requires before it can be read',
 )
-check(await page.getByText('TIMEMORE_Dot_TEST').isVisible(), 'Settings names the scale')
+check(await page.getByText(MODEL.name).isVisible(), 'Settings names the scale')
 await page.waitForTimeout(1500)
 check(await page.getByText('82% battery').isVisible(), 'and reads the battery out of a frame that shared a notification')
-const writes = await page.evaluate(() => window.__dot.writes)
-check(writes.length >= 1, 'the poll goes out on connect')
+const writes = await page.evaluate(() => window.__scale.writes)
+check(
+  model === 'lunar'
+    ? writes.some((w) => w.split(',')[2] === '11') && writes.some((w) => w.split(',')[2] === '12')
+    : writes.length >= 1,
+  model === 'lunar' ? 'it identifies itself and asks for weights' : 'the poll goes out on connect',
+)
 
 console.log('\nThe dose, off the scale')
 // Through the tab bar, not page.goto: a reload ends a Web Bluetooth link, and
@@ -190,6 +268,14 @@ check(true, 'the scale panel is on the Brew tab, connection kept across the navi
 await setGrams(18.4)
 await page.waitForTimeout(600)
 check((await shown()) === 18.4, `the panel shows the weight (${await shown()})`)
+// Sampled for two seconds. On the Lunar a corrupted 999.9 g goes out every
+// ninth message; one slipping past the checksum would show up here.
+const samples = []
+for (let i = 0; i < 20; i++) {
+  samples.push(await shown())
+  await page.waitForTimeout(100)
+}
+check(samples.every((v) => v === 18.4), `and only that, read after read (${[...new Set(samples)].join(', ')})`)
 await page.getByRole('button', { name: 'Use 18.4 g' }).click()
 check(
   (await page.getByLabel('Dose').inputValue()) === '18.4',
@@ -228,6 +314,10 @@ check(await page.getByText(/\d+\.\d g\/s/).isVisible(), 'and the flow shows whil
 await page.waitForTimeout(2000)
 await pourTo(45, 250, 6000)
 await page.waitForTimeout(1500)
+if (model === 'lunar') {
+  const beats = await page.evaluate(() => window.__scale.beats)
+  check(beats >= 5, `the heartbeat keeps the Lunar talking (${beats} beats)`)
+}
 const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('scale:curve') ?? 'null'))
 check(kept && kept.g.length > 10, `the curve is kept in storage as it records (${kept?.g.length ?? 0} steps)`)
 

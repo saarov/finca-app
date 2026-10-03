@@ -1,11 +1,16 @@
 import { BleClient } from '@capacitor-community/bluetooth-le'
-import { DOT_COMMAND, DOT_NOTIFY, DOT_SERVICE, DotParser, NAME_PREFIX, POLL, TARE, type DotReading } from './dot'
+import * as Dot from './dot'
+import * as Acaia from './acaia'
+import type { ScaleReading } from './reading'
+import type { ScaleModel } from './models'
+
+export type { ScaleModel }
 
 /**
  * The Bluetooth half of the scale: finding it, connecting, and moving the
- * bytes `dot.ts` describes.
+ * bytes the model files (`dot.ts`, `acaia.ts`) describe.
  *
- * Loaded only when somebody actually reaches for a scale — `lib/scale.tsx`
+ * Loaded only when somebody actually reaches for a scale — `lib/scaleSession.tsx`
  * imports it dynamically — because it brings the Capacitor plugin with it,
  * and nobody without a scale should download that to open the Brew tab.
  *
@@ -17,20 +22,23 @@ import { DOT_COMMAND, DOT_NOTIFY, DOT_SERVICE, DotParser, NAME_PREFIX, POLL, TAR
  *   exists.
  * - Anywhere else it falls through to its web implementation, which is Web
  *   Bluetooth — Chrome on Android, and Chrome on a Mac, which is the easiest
- *   place to try a change against the real scale (localhost is a secure
+ *   place to try a change against a real scale (localhost is a secure
  *   context; the LAN address the phone uses is not, so Web Bluetooth is
  *   missing there).
  *
- * So nothing below asks which phone it is on.
+ * So nothing below asks which phone it is on — only which scale.
  */
+
 
 export interface ScaleDevice {
   id: string
   name: string
+  /** Absent on a scale remembered before there was a second model: a Dot. */
+  model?: ScaleModel
 }
 
 export interface ScaleHandlers {
-  onReading: (reading: DotReading) => void
+  onReading: (reading: ScaleReading) => void
   /** The link went down without being asked to: out of range, switched off. */
   onDrop: () => void
 }
@@ -45,7 +53,21 @@ export interface ScaleLink {
 export class ScaleCancelled extends Error {}
 
 /** Thrown when what was picked is not a scale this file can read. */
-export class NotADot extends Error {}
+export class UnknownScale extends Error {}
+
+/**
+ * What the picker looks for, per model. One name prefix each — the plugin's
+ * picker takes one — and every service the model might turn out to have,
+ * because Chrome refuses to touch a service that was not named up front.
+ */
+const PICKER: Record<ScaleModel, { namePrefix: string; services: string[]; fallbackName: string }> = {
+  dot: { namePrefix: Dot.NAME_PREFIX, services: [Dot.DOT_SERVICE], fallbackName: 'Timemore scale' },
+  lunar: {
+    namePrefix: Acaia.LUNAR_PREFIX,
+    services: Object.values(Acaia.ACAIA_SERVICES).map((s) => s.service),
+    fallbackName: 'Acaia Lunar',
+  },
+}
 
 let initialised: Promise<void> | null = null
 
@@ -60,13 +82,14 @@ function initialise(): Promise<void> {
 }
 
 /**
- * Shows the system's list of nearby scales and returns the one picked.
+ * Shows the system's list of nearby scales of one model, and returns the one
+ * picked.
  *
  * On the web this has to run inside the tap that asked for it — Chrome will
  * not open the chooser otherwise — so the caller does nothing slow before
  * calling it, and this does nothing slow before `requestDevice`.
  */
-export async function chooseScale(): Promise<ScaleDevice> {
+export async function chooseScale(model: ScaleModel): Promise<ScaleDevice> {
   await initialise()
   await BleClient.setDisplayStrings({
     scanning: 'Looking for your scale…',
@@ -74,12 +97,13 @@ export async function chooseScale(): Promise<ScaleDevice> {
     availableDevices: 'Scales nearby',
     noDeviceFound: 'No scale found. Is it switched on?',
   }).catch(() => {})
+  const picker = PICKER[model]
   try {
     const device = await BleClient.requestDevice({
-      namePrefix: NAME_PREFIX,
-      optionalServices: [DOT_SERVICE],
+      namePrefix: picker.namePrefix,
+      optionalServices: picker.services,
     })
-    return { id: device.deviceId, name: device.name ?? 'Timemore scale' }
+    return { id: device.deviceId, name: device.name ?? picker.fallbackName, model }
   } catch (e: unknown) {
     // Chrome says NotFoundError for a dismissed chooser; the native picker
     // says it was cancelled. Either way the person changed their mind.
@@ -109,13 +133,16 @@ export async function openScale(
   }
 
   let closing = false
+  let stop: (() => void) | null = null
   const onDisconnect = () => {
+    stop?.()
     if (!closing) handlers.onDrop()
   }
 
   // The Dot can hold its end of the last connection open for a moment after
-  // it ends, and the first attempt after that fails. The driver this is based
-  // on retries three times, half a second apart, and so does this.
+  // it ends, and the first attempt after that fails. GaggiMate's driver
+  // retries three times, half a second apart, and so does this — for every
+  // model, since a retry costs a scale that connects first time nothing.
   let lastError: unknown = null
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -131,46 +158,151 @@ export async function openScale(
   if (lastError) throw lastError
 
   const services = await BleClient.getServices(device.id).catch(() => [])
-  if (!services.some((s) => s.uuid.toLowerCase() === DOT_SERVICE)) {
+  const session = await (device.model === 'lunar'
+    ? startAcaia(device.id, services, handlers)
+    : startDot(device.id, services, handlers)
+  ).catch(async (e: unknown) => {
     closing = true
     await BleClient.disconnect(device.id).catch(() => {})
-    throw new NotADot()
-  }
+    throw e
+  })
+  stop = session.stop
 
-  const parser = new DotParser()
+  return {
+    device,
+    tare: session.tare,
+    close: async () => {
+      closing = true
+      session.stop()
+      await BleClient.stopNotifications(device.id, session.service, session.notify).catch(() => {})
+      await BleClient.disconnect(device.id).catch(() => {})
+    },
+  }
+}
+
+type Services = Awaited<ReturnType<typeof BleClient.getServices>>
+
+/** What each model's setup hands back to `openScale`. */
+interface Session {
+  service: string
+  notify: string
+  tare: () => Promise<void>
+  /** Stops anything the model runs on a timer. Safe to call twice. */
+  stop: () => void
+}
+
+const hasService = (services: Services, uuid: string) =>
+  services.some((s) => s.uuid.toLowerCase() === uuid)
+
+/* -------------------------------------------------------------------------- */
+/* Timemore Black Mirror Dot                                                   */
+/* -------------------------------------------------------------------------- */
+
+async function startDot(deviceId: string, services: Services, handlers: ScaleHandlers): Promise<Session> {
+  if (!hasService(services, Dot.DOT_SERVICE)) throw new UnknownScale()
+
+  const parser = new Dot.DotParser()
   // The Dot sends nothing until the link is encrypted. Subscribing is what
   // asks for that: the characteristic refuses an unpaired reader, and the
   // phone answers the refusal by pairing — on iOS with a system prompt the
   // first time. That prompt can sit there for as long as it takes somebody
   // to read it, hence the long timeout.
   await BleClient.startNotifications(
-    device.id,
-    DOT_SERVICE,
-    DOT_NOTIFY,
+    deviceId,
+    Dot.DOT_SERVICE,
+    Dot.DOT_NOTIFY,
     (value) => {
-      const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
-      for (const reading of parser.push(bytes)) handlers.onReading(reading)
+      for (const reading of parser.push(bytesOf(value))) handlers.onReading(reading)
     },
     { timeout: 30_000 },
   )
-  await BleClient.writeWithoutResponse(device.id, DOT_SERVICE, DOT_COMMAND, view(POLL)).catch(() => {})
+  await BleClient.writeWithoutResponse(deviceId, Dot.DOT_SERVICE, Dot.DOT_COMMAND, view(Dot.POLL)).catch(() => {})
 
   return {
-    device,
+    service: Dot.DOT_SERVICE,
+    notify: Dot.DOT_NOTIFY,
     tare: async () => {
       // With a response, both of them, so a write that never landed is an
       // error here rather than a scale that quietly did not zero. The poll is
       // not optional: the Dot acknowledges a tare and does nothing until it
       // arrives.
-      await BleClient.write(device.id, DOT_SERVICE, DOT_COMMAND, view(TARE))
-      await BleClient.write(device.id, DOT_SERVICE, DOT_COMMAND, view(POLL))
+      await BleClient.write(deviceId, Dot.DOT_SERVICE, Dot.DOT_COMMAND, view(Dot.TARE))
+      await BleClient.write(deviceId, Dot.DOT_SERVICE, Dot.DOT_COMMAND, view(Dot.POLL))
     },
-    close: async () => {
-      closing = true
-      await BleClient.stopNotifications(device.id, DOT_SERVICE, DOT_NOTIFY).catch(() => {})
-      await BleClient.disconnect(device.id).catch(() => {})
+    stop: () => {},
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Acaia Lunar                                                                 */
+/* -------------------------------------------------------------------------- */
+
+async function startAcaia(deviceId: string, services: Services, handlers: ScaleHandlers): Promise<Session> {
+  const generation = (Object.keys(Acaia.ACAIA_SERVICES) as Acaia.AcaiaGeneration[]).find((g) =>
+    hasService(services, Acaia.ACAIA_SERVICES[g].service),
+  )
+  if (!generation) throw new UnknownScale()
+  const uuids = Acaia.ACAIA_SERVICES[generation]
+
+  // Write without a response where the characteristic allows it, which is
+  // how the driver writes; with one where it does not, rather than have the
+  // write refused outright.
+  const command = services
+    .find((s) => s.uuid.toLowerCase() === uuids.service)
+    ?.characteristics.find((c) => c.uuid.toLowerCase() === uuids.command)
+  const send = (bytes: Uint8Array) =>
+    command?.properties.writeWithoutResponse === false
+      ? BleClient.write(deviceId, uuids.service, uuids.command, view(bytes))
+      : BleClient.writeWithoutResponse(deviceId, uuids.service, uuids.command, view(bytes))
+
+  let heardWeight = false
+  const parser = new Acaia.AcaiaParser(generation)
+  const deliver = (value: DataView) => {
+    for (const reading of parser.push(bytesOf(value))) {
+      if (reading.kind === 'weight') heardWeight = true
+      handlers.onReading(reading)
+    }
+  }
+
+  await BleClient.startNotifications(deviceId, uuids.service, uuids.notify, deliver, { timeout: 30_000 })
+  // On the current generation the command characteristic can notify too, and
+  // the driver listens on both; a scale that answers there should be heard.
+  if (uuids.command !== uuids.notify && command?.properties.notify) {
+    await BleClient.startNotifications(deviceId, uuids.service, uuids.command, deliver).catch(() => {})
+  }
+
+  await send(Acaia.IDENTIFY)
+  await send(Acaia.REQUEST_EVENTS)
+
+  // The keep-alive. Without it a Lunar goes quiet after a few seconds and
+  // the weight on screen freezes, which is worse than no weight: it looks
+  // like a reading. Until the first weight arrives the identification goes
+  // out again with each beat, in case the first one landed before the scale
+  // was listening.
+  let stopped = false
+  const beat = window.setInterval(() => {
+    if (stopped) return
+    void (async () => {
+      if (!heardWeight) await send(Acaia.IDENTIFY)
+      for (const bytes of Acaia.HEARTBEAT) await send(bytes)
+    })().catch(() => {})
+  }, Acaia.HEARTBEAT_MS)
+
+  return {
+    service: uuids.service,
+    notify: uuids.notify,
+    tare: () => send(Acaia.TARE),
+    stop: () => {
+      stopped = true
+      window.clearInterval(beat)
     },
   }
+}
+
+/* -------------------------------------------------------------------------- */
+
+function bytesOf(value: DataView): Uint8Array {
+  return new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
 }
 
 function view(bytes: Uint8Array): DataView {
