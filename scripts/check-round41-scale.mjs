@@ -246,7 +246,14 @@ if (save) {
   await page.locator('a[href^="/history/"]').first().click()
   await page.waitForTimeout(1500)
   check(await page.getByText('On the scale').isVisible(), 'the brew page draws the pour')
+  if (process.env.SHOT) {
+    await page.getByText('On the scale').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: process.env.SHOT })
+  }
   await removeNewestBrews(page, base, 1)
+  // Back to a tab with the Settings link. The reload drops the link, which is
+  // fine: what is left to check is forgetting a scale that is remembered.
+  await page.goto(base, { waitUntil: 'networkidle' })
 } else {
   // The backdrop, above the sheet: the middle of it is under the sheet itself.
   await page.getByRole('button', { name: 'Close' }).click({ position: { x: 20, y: 20 } })
