@@ -62,6 +62,9 @@ const dirty = gitRaw('status', '--porcelain')
     if (status === '??') return false
     // Local agent settings are tooling, not the app.
     if (file.startsWith('.claude/')) return false
+    // The iOS app's Info.plist flips between its LAN-dev and production modes
+    // (scripts/ios.mjs), and neither reaches the web build this tag names.
+    if (file === 'ios/App/App/Info.plist') return false
     // The version bump itself is the release.
     if (/package(-lock)?\.json$/.test(file)) return false
     // Anything else means the tag would name a tree that is not what was

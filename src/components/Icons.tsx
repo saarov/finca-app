@@ -267,3 +267,17 @@ export function IconMail(props: IconProps) {
     </Svg>
   )
 }
+
+/**
+ * A scale: the plate on top, the body under it, and the one dot of a readout.
+ * The dot is a nod to the Dot itself, which has no screen and only a light.
+ */
+export function IconScale(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 7.5h12" />
+      <rect x="4" y="10.5" width="16" height="8.5" rx="2.5" />
+      <circle cx="12" cy="14.75" r="1.4" />
+    </Svg>
+  )
+}

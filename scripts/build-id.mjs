@@ -29,14 +29,17 @@ let id
 try {
   const sha = git('rev-parse --short HEAD')
   // Only changes that could reach the build count. Untracked files are in
-  // neither the commit nor the bundle, and .claude/ is local agent settings —
-  // the same rule scripts/release.mjs applies when deciding whether a tree is
-  // clean enough to tag. The two have to agree, or one calls a tree dirty
-  // while the other happily names it.
+  // neither the commit nor the bundle, .claude/ is local agent settings, and
+  // the iOS app's Info.plist flips between its LAN-dev and production modes
+  // (scripts/ios.mjs) without either reaching the web bundle — the same rule
+  // scripts/release.mjs applies when deciding whether a tree is clean enough
+  // to tag. The two have to agree, or one calls a tree dirty while the other
+  // happily names it.
   const changed = gitRaw('status --porcelain --untracked-files=no')
     .split('\n')
     .filter(Boolean)
     .filter((line) => !line.slice(3).startsWith('.claude/'))
+    .filter((line) => line.slice(3) !== 'ios/App/App/Info.plist')
   id = sha + (changed.length ? '+' : '')
 } catch {
   id = 'dev'

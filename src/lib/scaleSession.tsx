@@ -1,0 +1,455 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { useBrewSession } from './brewSession'
+import { elapsedMsOf, type TimerState } from './useTimer'
+import { CurveRecorder, type WeightCurve } from './scale/curve'
+import type { DotReading } from './scale/dot'
+import type { ScaleDevice, ScaleLink } from './scale/link'
+
+/**
+ * The scale, for the whole app.
+ *
+ * Lives above the router, inside the brew session, for the same reason the
+ * session does: walking over to the Beans tab mid-pour must not drop the
+ * connection, and the curve of a brew has to keep recording whichever tab is
+ * showing. It needs the session's timer — the curve is drawn against brew
+ * time, and the first pour can start the clock — which is why it sits inside
+ * that provider rather than beside it.
+ *
+ * The Bluetooth code itself (`scale/link.ts`, and the Capacitor plugin it
+ * brings) is imported on first use. Most people opening the Brew tab have no
+ * scale, and none of them should download one.
+ */
+
+export type ScaleStatus =
+  /** No Bluetooth to be had here — Safari, Firefox, the LAN dev address. */
+  | 'unavailable'
+  | 'off'
+  | 'connecting'
+  | 'on'
+
+interface ScaleValue {
+  status: ScaleStatus
+  /** The scale connected now, or the one remembered from last time. */
+  device: ScaleDevice | null
+  /** The live reading, to a tenth of a gram. Null while not connected. */
+  grams: number | null
+  /** Grams a second over the last second or so, while a brew is running. */
+  flow: number | null
+  battery: number | null
+  /** What went wrong the last time something was asked of it, in words. */
+  error: string | null
+  /** Connects: to the remembered scale in the app, through the picker otherwise. */
+  connect: () => void
+  /** Always the picker — for a second scale, or after a remembered one moved on. */
+  choose: () => void
+  /** Disconnects and stays disconnected until asked again. */
+  disconnect: () => void
+  /** Disconnects and forgets the scale, so nothing reconnects to it. */
+  forget: () => void
+  tare: () => Promise<boolean>
+  /** Whether Start should wait for the first pour rather than count in. */
+  autoStart: boolean
+  setAutoStart: (on: boolean) => void
+  /** Armed: tared, and waiting for water to start the clock. */
+  waiting: boolean
+  arm: () => void
+  disarm: () => void
+  /** The brew's weight curve so far. The save sheet keeps it with the brew. */
+  curve: () => WeightCurve | null
+  /** Steps recorded so far, for drawing live. Changes identity as it grows. */
+  liveSteps: readonly (number | null)[]
+}
+
+const DEVICE_KEY = 'scale:device'
+const AUTO_START_KEY = 'scale:autoStart'
+const CURVE_KEY = 'scale:curve'
+
+/**
+ * What counts as the first pour: this much on the scale, twice running.
+ *
+ * A gram, because a kettle's first splash is several and a fingertip resting
+ * on the edge of the platform is less. Twice, because one reading over the
+ * line is as likely to be the counter being knocked as water. The clock is
+ * then back-dated to the first of the two, so waiting to be sure costs the
+ * brew nothing.
+ */
+const POUR_THRESHOLD_G = 1
+const POUR_CONFIRMATIONS = 2
+/** Within this of zero, a tare has taken. */
+const ZEROED_G = 0.5
+/** The window flow is measured over. */
+const FLOW_WINDOW_MS = 1200
+
+function nativeApp(): boolean {
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+  return Boolean(cap?.isNativePlatform?.())
+}
+
+/**
+ * Whether there is any Bluetooth to reach for. The iOS app always has it;
+ * a browser has it when it has Web Bluetooth, which in practice means Chrome
+ * on Android or a desktop, over HTTPS or on localhost.
+ */
+function bluetoothHere(): boolean {
+  return nativeApp() || (typeof navigator !== 'undefined' && 'bluetooth' in navigator)
+}
+
+const loadLink = () => import('./scale/link')
+
+function readJSON<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function writeJSON(key: string, value: unknown): void {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Private mode, or full. The live connection does not depend on it.
+  }
+}
+
+/** The curve in storage, tied to the run it belongs to by its start time. */
+interface PersistedCurve {
+  startedAt: number
+  g: (number | null)[]
+}
+
+const ScaleContext = createContext<ScaleValue | null>(null)
+
+export function ScaleSessionProvider({ children }: { children: ReactNode }) {
+  const { timer } = useBrewSession()
+  const available = useMemo(bluetoothHere, [])
+
+  const [status, setStatus] = useState<ScaleStatus>(available ? 'off' : 'unavailable')
+  const [device, setDevice] = useState<ScaleDevice | null>(() => readJSON<ScaleDevice>(DEVICE_KEY))
+  const [grams, setGrams] = useState<number | null>(null)
+  const [flow, setFlow] = useState<number | null>(null)
+  const [battery, setBattery] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState(false)
+  const [liveSteps, setLiveSteps] = useState<readonly (number | null)[]>([])
+  const [autoStart, setAutoStartState] = useState<boolean>(
+    () => readJSON<boolean>(AUTO_START_KEY) ?? true,
+  )
+
+  const link = useRef<ScaleLink | null>(null)
+  // Set when somebody disconnects on purpose, so coming back to the app does
+  // not reconnect behind their back. Cleared by the next connect.
+  const stayOff = useRef(false)
+  const busy = useRef(false)
+
+  // The timer as of the last render, for the reading handler, which runs
+  // outside React and must not close over a stale one.
+  const timerState = useRef<TimerState>(timer.state)
+  timerState.current = timer.state
+  const startTimer = useRef(timer.start)
+  startTimer.current = timer.start
+
+  const recorder = useRef(new CurveRecorder())
+  const recordingFor = useRef<number | null>(null)
+  const lastPersist = useRef(0)
+  const lastLiveUpdate = useRef(0)
+  const recent = useRef<{ at: number; grams: number }[]>([])
+
+  // 'taring' → 'zeroing' (tare sent, waiting to read zero) → 'ready' (any
+  // pour now starts the clock). A ref, because readings arrive faster than
+  // React should hear about them.
+  const arming = useRef<{ phase: 'taring' | 'zeroing' | 'ready'; firstAt: number | null; count: number } | null>(null)
+
+  /* ---------------------------------------------------------------------- */
+  /* The curve follows the timer                                             */
+  /* ---------------------------------------------------------------------- */
+
+  // A brew restored after a reload gets its curve back, as long as the curve
+  // in storage is from the same run. Anything else in there is a previous
+  // brew's and is dropped.
+  useEffect(() => {
+    const kept = readJSON<PersistedCurve>(CURVE_KEY)
+    const state = timerState.current
+    if (kept && state.status !== 'idle' && kept.startedAt === state.startedAt) {
+      recorder.current.load(kept.g)
+      recordingFor.current = kept.startedAt
+      setLiveSteps(recorder.current.steps.slice())
+    } else if (kept) {
+      writeJSON(CURVE_KEY, null)
+    }
+  }, [])
+
+  const startedAt = timer.state.status === 'idle' ? null : timer.state.startedAt
+  useEffect(() => {
+    // Reset or discarded: the curve goes with it. A different start time
+    // means a new run, and the old curve is not part of it.
+    if (startedAt === null || (recordingFor.current !== null && recordingFor.current !== startedAt)) {
+      recorder.current.reset()
+      recordingFor.current = null
+      setLiveSteps([])
+      setFlow(null)
+      writeJSON(CURVE_KEY, null)
+    }
+    if (startedAt !== null) recordingFor.current = startedAt
+  }, [startedAt])
+
+  /* ---------------------------------------------------------------------- */
+  /* Readings                                                                */
+  /* ---------------------------------------------------------------------- */
+
+  const onReading = useCallback((reading: DotReading) => {
+    if (reading.kind === 'battery') {
+      setBattery(reading.percent)
+      return
+    }
+
+    const now = Date.now()
+    const g = reading.grams
+    // Same tenth, same state: React skips the render, so a scale sitting
+    // still costs nothing however often it reports.
+    setGrams(g)
+
+    const arm = arming.current
+    if (arm?.phase === 'zeroing' && Math.abs(g) < ZEROED_G) {
+      arm.phase = 'ready'
+    } else if (arm?.phase === 'ready') {
+      if (g >= POUR_THRESHOLD_G) {
+        arm.firstAt ??= now
+        arm.count += 1
+        if (arm.count >= POUR_CONFIRMATIONS) {
+          const at = arm.firstAt
+          arming.current = null
+          setWaiting(false)
+          startTimer.current(at)
+          // The timer state ref is not updated until the next render, and
+          // this reading belongs to the brew; record it against the new run.
+          timerState.current = { status: 'running', startedAt: at, pausedTotal: 0 }
+          recordingFor.current = at
+        }
+      } else {
+        arm.firstAt = null
+        arm.count = 0
+      }
+    }
+
+    const state = timerState.current
+    if (state.status !== 'running') return
+
+    recorder.current.record(elapsedMsOf(state, now), g)
+
+    // Flow over a short trailing window, from the readings themselves rather
+    // than from whatever the scale's own extra bytes might mean.
+    const trail = recent.current
+    trail.push({ at: now, grams: g })
+    while (trail.length > 0 && now - trail[0].at > FLOW_WINDOW_MS) trail.shift()
+    const oldest = trail[0]
+    const span = (now - oldest.at) / 1000
+    if (span >= 0.6) {
+      const rate = (g - oldest.grams) / span
+      setFlow(Math.max(0, Math.round(rate * 10) / 10))
+    }
+
+    // The drawn line a few times a second, not at the scale's rate; storage
+    // every couple of seconds, so a reload loses at most that much.
+    if (now - lastLiveUpdate.current > 250) {
+      lastLiveUpdate.current = now
+      setLiveSteps(recorder.current.steps.slice())
+    }
+    if (now - lastPersist.current > 2000) {
+      lastPersist.current = now
+      writeJSON(CURVE_KEY, { startedAt: state.startedAt, g: recorder.current.steps.slice() } satisfies PersistedCurve)
+    }
+  }, [])
+
+  /* ---------------------------------------------------------------------- */
+  /* Connecting                                                              */
+  /* ---------------------------------------------------------------------- */
+
+  const dropped = useCallback(() => {
+    link.current = null
+    arming.current = null
+    setWaiting(false)
+    setStatus('off')
+    setGrams(null)
+    setFlow(null)
+    setBattery(null)
+    setError('The scale disconnected.')
+  }, [])
+
+  const open = useCallback(
+    async (mode: 'choose' | 'remembered', quiet = false) => {
+      if (busy.current || link.current) return
+      busy.current = true
+      stayOff.current = false
+      setError(null)
+      try {
+        // Nothing slow may come before the chooser on the web: Chrome only
+        // opens it inside the tap that asked. The module is usually loaded by
+        // the time the finger lifts (see `prefetch`).
+        const mod = await loadLink()
+        const target =
+          mode === 'remembered' && device ? device : await mod.chooseScale()
+        setStatus('connecting')
+        const opened = await mod.openScale(target, { onReading, onDrop: dropped }, {
+          remembered: mode === 'remembered',
+        })
+        link.current = opened
+        setDevice(target)
+        writeJSON(DEVICE_KEY, target)
+        setStatus('on')
+      } catch (e: unknown) {
+        setStatus('off')
+        const mod = await loadLink().catch(() => null)
+        if (mod && e instanceof mod.ScaleCancelled) return
+        console.warn('scale:', e)
+        if (quiet) return
+        setError(
+          mod && e instanceof mod.NotADot
+            ? 'That scale isn’t one Finca can read yet. It knows the Timemore Black Mirror Dot.'
+            : 'Couldn’t reach the scale. Check it’s on and close by, then try again.',
+        )
+      } finally {
+        busy.current = false
+      }
+    },
+    [device, onReading, dropped],
+  )
+
+  const connect = useCallback(() => {
+    // Only the app can find a scale again by its id; a browser has to be
+    // shown the chooser each time.
+    void open(nativeApp() && device ? 'remembered' : 'choose')
+  }, [open, device])
+
+  const choose = useCallback(() => void open('choose'), [open])
+
+  const disconnect = useCallback(() => {
+    stayOff.current = true
+    const current = link.current
+    link.current = null
+    arming.current = null
+    setWaiting(false)
+    setStatus(available ? 'off' : 'unavailable')
+    setGrams(null)
+    setFlow(null)
+    setBattery(null)
+    setError(null)
+    void current?.close()
+  }, [available])
+
+  const forget = useCallback(() => {
+    disconnect()
+    setDevice(null)
+    writeJSON(DEVICE_KEY, null)
+  }, [disconnect])
+
+  // In the app, the scale from last time reconnects on its own: at launch,
+  // and whenever the app comes back to the front without it. Quietly — a
+  // scale left in a cupboard is not an error worth a sentence every launch.
+  useEffect(() => {
+    if (!nativeApp() || !device) return
+    const attempt = () => {
+      if (!document.hidden && !link.current && !stayOff.current) void open('remembered', true)
+    }
+    attempt()
+    document.addEventListener('visibilitychange', attempt)
+    return () => document.removeEventListener('visibilitychange', attempt)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [device?.id])
+
+  /* ---------------------------------------------------------------------- */
+  /* Taring and the first pour                                               */
+  /* ---------------------------------------------------------------------- */
+
+  const tare = useCallback(async () => {
+    const current = link.current
+    if (!current) return false
+    try {
+      await current.tare()
+      return true
+    } catch (e: unknown) {
+      console.warn('scale tare:', e)
+      setError('The scale didn’t take the tare. Try once more.')
+      return false
+    }
+  }, [])
+
+  const arm = useCallback(() => {
+    if (!link.current) return
+    arming.current = { phase: 'taring', firstAt: null, count: 0 }
+    setWaiting(true)
+    void tare().then((ok) => {
+      if (!arming.current) return
+      if (ok) {
+        arming.current.phase = 'zeroing'
+      } else {
+        arming.current = null
+        setWaiting(false)
+      }
+    })
+  }, [tare])
+
+  const disarm = useCallback(() => {
+    arming.current = null
+    setWaiting(false)
+  }, [])
+
+  const setAutoStart = useCallback((on: boolean) => {
+    writeJSON(AUTO_START_KEY, on)
+    setAutoStartState(on)
+  }, [])
+
+  const curve = useCallback(() => recorder.current.curve(), [])
+
+  const value = useMemo<ScaleValue>(
+    () => ({
+      status,
+      device,
+      grams,
+      flow,
+      battery,
+      error,
+      connect,
+      choose,
+      disconnect,
+      forget,
+      tare,
+      autoStart,
+      setAutoStart,
+      waiting,
+      arm,
+      disarm,
+      curve,
+      liveSteps,
+    }),
+    [status, device, grams, flow, battery, error, connect, choose, disconnect, forget, tare, autoStart, setAutoStart, waiting, arm, disarm, curve, liveSteps],
+  )
+
+  return <ScaleContext.Provider value={value}>{children}</ScaleContext.Provider>
+}
+
+export function useScale(): ScaleValue {
+  const value = useContext(ScaleContext)
+  if (!value) throw new Error('useScale must be used inside ScaleSessionProvider')
+  return value
+}
+
+/**
+ * Starts fetching the Bluetooth module, for a control to call on pointerdown.
+ * By the time the tap completes it is usually here, which matters on the web:
+ * the chooser has to open while the tap still counts as the reason for it.
+ */
+export function prefetchScale(): void {
+  void loadLink()
+}

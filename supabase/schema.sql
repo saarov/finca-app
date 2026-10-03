@@ -602,3 +602,37 @@ $$;
 
 revoke all on function public.claim_label_scan() from public, anon;
 grant execute on function public.claim_label_scan() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- brews.weight_curve — what the scale read through the brew
+--
+-- Written only when a Bluetooth scale was connected for the brew (Round 41,
+-- the Timemore Black Mirror Dot). The shape is the app's `WeightCurve`
+-- (src/lib/scale/curve.ts): `{"v": 1, "stepS": 0.5, "g": [0, 0.4, 12.8, …]}`,
+-- grams at a fixed step of brew time, null where the scale dropped out.
+--
+-- jsonb rather than a table of samples, because a curve is only ever read
+-- whole and only ever beside its brew, and because it rides the offline queue
+-- as part of the brew row. Nullable and additive, so a phone still on an
+-- older version — which never sends the key — keeps saving exactly as before.
+--
+-- The checks keep it an object and keep it small. A four-minute pour-over is
+-- about two kilobytes; 64 kB is a generous ceiling against a client gone
+-- wrong, not a figure anything legitimate comes near.
+-- ---------------------------------------------------------------------------
+
+alter table public.brews add column if not exists weight_curve jsonb;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'brews_weight_curve_shape'
+  ) then
+    alter table public.brews add constraint brews_weight_curve_shape check (
+      weight_curve is null
+      or (jsonb_typeof(weight_curve) = 'object' and pg_column_size(weight_curve) <= 65536)
+    );
+  end if;
+end $$;
+
+notify pgrst, 'reload schema';

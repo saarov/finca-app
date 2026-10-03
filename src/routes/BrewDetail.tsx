@@ -6,6 +6,8 @@ import { Button, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '.
 import { IconShare } from '../components/Icons'
 import { coverHues } from '../components/CoverArt'
 import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
+import { WeightChart } from '../components/WeightChart'
+import { asWeightCurve } from '../lib/scale/curve'
 import { deleteBrew, getBrew, listBrewsForCoffee } from '../lib/db'
 import { grindNumber, useWritesNumbers } from '../lib/grindFormat'
 import type { BrewWithBag, Grinder } from '../lib/types'
@@ -86,6 +88,7 @@ export function BrewDetail() {
   const def = isMethodId(brew.method) ? METHODS[brew.method] : null
   // Stage water targets were fractions of the water that actually went in.
   const totalWater = brew.yield_g ?? 0
+  const weightCurve = asWeightCurve(brew.weight_curve)
 
   const remove = async () => {
     setDeleting(true)
@@ -280,6 +283,15 @@ export function BrewDetail() {
       </section>
 
       {brew.bag?.coffee && <BrewDialIn brew={brew} coffeeId={brew.bag.coffee.id} />}
+
+      {/* Only for a brew a scale watched. Above the stages, because it is
+          what happened and they are what was planned. */}
+      {weightCurve && (
+        <section className="mt-8">
+          <SectionHeading>Pour</SectionHeading>
+          <WeightChart curve={weightCurve} />
+        </section>
+      )}
 
       {brew.stages.length > 0 && (
         <section className="mt-8">

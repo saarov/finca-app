@@ -1,4 +1,5 @@
 import type { MethodId, Stage } from './methods'
+import type { WeightCurve } from './scale/curve'
 
 /**
  * A coffee is what the beans are; a bag is one purchase of it.
@@ -64,6 +65,13 @@ export interface Brew {
   is_iced: boolean
   /** Ice as a percentage of the recipe's total water. Null unless iced. */
   ice_pct: number | null
+  /**
+   * What the scale read through the brew, when one was connected. Optional
+   * as well as nullable: a brew queued offline by a version from before the
+   * column, or a row read before it existed, simply has no key. Read it
+   * through `asWeightCurve`, never as-is.
+   */
+  weight_curve?: WeightCurve | null
   brewed_at: string
   created_at: string
 }

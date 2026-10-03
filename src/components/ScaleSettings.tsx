@@ -1,0 +1,94 @@
+import { Button, Row, Switch } from './ui'
+import { prefetchScale, useScale } from '../lib/scaleSession'
+
+/**
+ * The scale, in Settings: where one is connected for the first time, and
+ * forgotten.
+ *
+ * First pairing lives here rather than on the Brew tab so that the Brew tab
+ * says nothing about scales to the many people who have none (see
+ * ScalePanel). Once one has been connected, the Brew tab offers to reconnect
+ * it and this is where it is managed.
+ */
+export function ScaleSettings() {
+  const scale = useScale()
+
+  if (scale.status === 'unavailable') {
+    return (
+      <p className="text-caption leading-relaxed text-muted">
+        Finca can read a Timemore Black Mirror Dot over Bluetooth, but this browser doesn’t offer
+        Bluetooth. On Android, open Finca in Chrome.
+      </p>
+    )
+  }
+
+  const connecting = scale.status === 'connecting'
+  const on = scale.status === 'on'
+
+  if (!scale.device) {
+    return (
+      <>
+        <p className="mb-3 text-caption leading-relaxed text-muted">
+          Connect a Timemore Black Mirror Dot and its weight shows under the timer, the clock
+          starts when you pour, and every brew keeps its pour.
+        </p>
+        <Button full onPointerDown={prefetchScale} onClick={scale.choose} disabled={connecting}>
+          {connecting ? 'Connecting…' : 'Connect a scale'}
+        </Button>
+        {scale.error && <p className="mt-2 text-caption text-muted">{scale.error}</p>}
+      </>
+    )
+  }
+
+  return (
+    <>
+      <div className="rounded-lg bg-surface px-5 shadow-sm">
+        <Row label="Scale" value={scale.device.name} />
+        <Row
+          label="Status"
+          value={
+            on ? (
+              <>
+                Connected
+                {scale.battery !== null && (
+                  <span className="text-muted"> · {scale.battery}% battery</span>
+                )}
+              </>
+            ) : connecting ? (
+              <span className="text-muted">Connecting…</span>
+            ) : (
+              <span className="text-faint">Not connected</span>
+            )
+          }
+        />
+        <div className="flex items-center justify-between gap-4 py-3">
+          <div className="min-w-0">
+            <p className="text-body text-ink">Start the clock when I pour</p>
+            <p className="mt-0.5 text-caption leading-snug text-muted">
+              Start tares the scale, then waits for the water.
+            </p>
+          </div>
+          <Switch
+            checked={scale.autoStart}
+            label="Start the clock when I pour"
+            onChange={scale.setAutoStart}
+          />
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {on ? (
+          <Button onClick={scale.disconnect}>Disconnect</Button>
+        ) : (
+          <Button onPointerDown={prefetchScale} onClick={scale.connect} disabled={connecting}>
+            {connecting ? 'Connecting…' : 'Connect'}
+          </Button>
+        )}
+        <Button variant="quiet" onClick={scale.forget}>
+          Forget scale
+        </Button>
+      </div>
+      {scale.error && <p className="mt-2 text-caption text-muted">{scale.error}</p>}
+    </>
+  )
+}

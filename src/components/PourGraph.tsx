@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { stageWaterG, type Stage } from '../lib/methods'
 import { formatClock } from '../lib/format'
+import { curveRuns } from '../lib/scale/curve'
 
 /**
  * The pour, drawn: water against time, with the clock as the playhead.
@@ -25,6 +26,11 @@ import { formatClock } from '../lib/format'
  * badge use, so "this line is water" needs no legend. The part of the line
  * already behind the playhead is drawn at full strength and the part ahead is
  * lighter: the brew fills the graph in as it goes.
+ *
+ * With a scale connected, what is actually on the scale is drawn over the
+ * plan in the accent: the line to pour along and the line actually poured,
+ * on one set of axes, so "ahead" and "behind" are a gap you can see rather
+ * than a sum to do.
  */
 export function PourGraph({
   stages,
@@ -32,6 +38,7 @@ export function PourGraph({
   totalWaterG,
   elapsedS,
   currentIndex,
+  actual = [],
   className = 'mt-6',
 }: {
   /** Spacing above, for the one caller that puts a switch there. */
@@ -41,6 +48,8 @@ export function PourGraph({
   totalWaterG: number
   elapsedS: number
   currentIndex: number
+  /** The scale's readings so far, one per curve step. Empty without a scale. */
+  actual?: readonly (number | null)[]
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -66,6 +75,12 @@ export function PourGraph({
   const spanS = Math.max(1, targetS, elapsedS)
   const x = (s: number) => PAD.left + (Math.min(s, spanS) / spanS) * innerW
   const y = (g: number) => PAD.top + (1 - g / Math.max(1, totalWaterG)) * innerH
+  // An overpour is drawn as far as a little over the top and no further: the
+  // graph is about the plan, and one heavy pour should not shrink it.
+  const yActual = (g: number) => y(Math.max(0, Math.min(g, totalWaterG * 1.12)))
+  const poured = curveRuns(actual)
+    .map((run) => run.map((p, k) => `${k === 0 ? 'M' : 'L'}${x(p.s)},${yActual(p.g)}`).join(' '))
+    .join(' ')
 
   // Each stage as a flat run at the level it pours to, from its start to the
   // next stage's. A stage that pours nothing (a drawdown) holds the level
@@ -169,6 +184,16 @@ export function PourGraph({
             clipPath={`url(#${uid}-done)`}
           />
 
+          {poured && (
+            <path
+              d={poured}
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          )}
 
           {/* Stage starts along the foot, so the time of the next pour can be
               read off the same axis the playhead is moving along. */}

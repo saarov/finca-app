@@ -6,6 +6,7 @@ import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput }
 import { useAuth } from '../lib/auth'
 import { deleteAccount } from '../lib/db'
 import { GrindersSettings } from '../components/GrindersSettings'
+import { ScaleSettings } from '../components/ScaleSettings'
 import { formatVersion } from '../lib/format'
 import {
   START_DELAY_OPTIONS,
@@ -83,6 +84,11 @@ export function Settings() {
             </Chip>
           ))}
         </div>
+      </section>
+
+      <section id="scale" className="mt-9 scroll-mt-24">
+        <SectionHeading>Scale</SectionHeading>
+        <ScaleSettings />
       </section>
 
       <section id="grinders" className="mt-9 scroll-mt-24">

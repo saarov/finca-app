@@ -36,7 +36,12 @@ export interface Timer {
   elapsedMs: number
   running: boolean
   started: boolean
-  start: () => void
+  /**
+   * `at` back-dates the start to a moment already past. The scale uses it:
+   * it confirms a pour a reading or two after the water first lands, and the
+   * brew began at the first of them, not when the app was sure.
+   */
+  start: (at?: number) => void
   pause: () => void
   resume: () => void
   reset: () => void
@@ -92,9 +97,13 @@ export function useTimer(onChange?: (state: TimerState) => void): Timer {
 
   useWakeLock(state.status === 'running')
 
-  const start = useCallback(() => {
-    update({ status: 'running', startedAt: Date.now(), pausedTotal: 0 })
-  }, [update])
+  const start = useCallback(
+    (at?: number) => {
+      const now = Date.now()
+      update({ status: 'running', startedAt: Math.min(at ?? now, now), pausedTotal: 0 })
+    },
+    [update],
+  )
 
   // Transitions read the live state from a ref rather than from a functional
   // setState updater: the updater must stay pure, and notifying the persistence

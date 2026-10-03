@@ -34,3 +34,9 @@ promo
 .design-sync
 ds-bundle
 .ds-sync
+
+# The iOS app: an Xcode project and the placeholder page Capacitor bundles.
+# Built on this Mac and installed from Xcode, never by Vercel.
+ios
+native
+capacitor.config.ts

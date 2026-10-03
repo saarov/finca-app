@@ -35,6 +35,8 @@ import {
 import { CoffeePicker, CoffeeThumb } from '../components/CoffeePicker'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { useBrewSession } from '../lib/brewSession'
+import { useScale } from '../lib/scaleSession'
+import { finalGrams } from '../lib/scale/curve'
 import { METHODS, iceSplit, stripStageTimes, targetWaterG } from '../lib/methods'
 import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
 import { activeGrinders, grinderFor, useGrinders } from '../lib/grinders'
@@ -74,6 +76,7 @@ export function BrewFinish({
   onSaved: () => void
 }) {
   const { setup, timer, clear } = useBrewSession()
+  const scale = useScale()
   const def = METHODS[setup.method]
   const iced = setup.iced && def.supportsIce
 
@@ -117,7 +120,20 @@ export function BrewFinish({
     if (!open) return
     // Seed with what was meant to go through the grounds, not the recipe
     // total: with ice in the vessel those are different numbers.
-    setYieldG(iceSplit(targetWaterG(setup.doseG, setup.ratio), iced, setup.icePct).brewWaterG)
+    //
+    // Unless a scale watched the brew, in which case it knows what actually
+    // went in — the water poured, or the shot in the cup, which is what this
+    // figure means for each method. Only when it recorded this brew, though:
+    // a scale that is merely connected may be reading a bag of beans on the
+    // far side of the counter. Live reading first, since the last drops land
+    // after Stop; the curve's last reading if the scale has gone since.
+    const watched = scale.curve()
+    const measured = watched ? (scale.status === 'on' ? scale.grams : null) ?? finalGrams(watched) : null
+    setYieldG(
+      measured !== null && measured > 0
+        ? Math.round(measured * 10) / 10
+        : iceSplit(targetWaterG(setup.doseG, setup.ratio), iced, setup.icePct).brewWaterG,
+    )
     setTempC(setup.tempC)
     setGrind(setup.grind)
     setTimeOverride(null)
@@ -165,6 +181,7 @@ export function BrewFinish({
     // Generated here rather than by the database, so that a save which is
     // queued and replayed later cannot land twice.
     const brewId = newBrewId()
+    const weightCurve = scale.curve()
     const row = {
       id: brewId,
       method: setup.method,
@@ -192,6 +209,10 @@ export function BrewFinish({
       photo_path: null as string | null,
       is_iced: iced,
       ice_pct: iced ? setup.icePct : null,
+      // Only present when there is one. A brew without a scale sends no key at
+      // all, so it saves whether or not the column has reached the database
+      // yet — see the weight curve block in schema.sql.
+      ...(weightCurve ? { weight_curve: weightCurve } : {}),
       brewed_at: new Date().toISOString(),
     }
 

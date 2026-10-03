@@ -24,7 +24,9 @@ import { usePourEgg } from '../components/PourEgg'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
 import { PourGraph } from '../components/PourGraph'
+import { ScalePanel } from '../components/ScalePanel'
 import { useBrewSession } from '../lib/brewSession'
+import { useScale } from '../lib/scaleSession'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
 import type { Grinder } from '../lib/types'
 import { cacheOwner } from '../lib/readCache'
@@ -85,6 +87,11 @@ export function Brew() {
   const { startDelayS } = useStartDelay()
   const { planView, setPlanView } = usePlanView()
   const leadIn = useLeadIn(startDelayS, timer.start)
+  const scale = useScale()
+  // With a scale connected, Start tares it and waits for the water instead of
+  // counting in: the pour is a better signal than any number of seconds, and
+  // the count-in only ever existed to stand in for it.
+  const startsOnPour = scale.status === 'on' && scale.autoStart
   // The grind note is about this grinder's last setting, so it waits for the
   // grinders to be known: asked before, it would answer for all of them and
   // then change its mind.
@@ -202,9 +209,12 @@ export function Brew() {
           running={timer.running}
           leadIn={leadIn.remaining}
           leadInTotal={startDelayS}
+          poised={scale.waiting}
         >
           {leadIn.remaining !== null ? (
             <div className="text-sm text-muted">Get the kettle ready</div>
+          ) : scale.waiting ? (
+            <div className="text-sm text-accent">Pour to start the clock</div>
           ) : timedStaged ? (
             <StageReadout
               stage={stage}
@@ -228,6 +238,8 @@ export function Brew() {
             />
           )}
         </TimerFace>
+
+        <ScalePanel running={timer.running} />
 
         {/* Every stage, not just the current one: if the timing has drifted
             the weight to pour to still has to be readable. A timed plan is
@@ -258,6 +270,7 @@ export function Brew() {
             totalWaterG={brewWater}
             elapsedS={elapsedS}
             currentIndex={currentIndex}
+            actual={scale.liveSteps}
             className="mt-1"
           />
         )}
@@ -276,9 +289,15 @@ export function Brew() {
         <Controls
           timer={timer}
           leadIn={leadIn}
+          waitingForPour={scale.waiting}
           onStart={() => {
             primeAudio()
-            leadIn.begin()
+            if (startsOnPour) scale.arm()
+            else leadIn.begin()
+          }}
+          onStopWaiting={(startNow) => {
+            scale.disarm()
+            if (startNow) timer.start()
           }}
           onFinish={() => setFinishing(true)}
         />
@@ -400,6 +419,7 @@ export function Brew() {
             lastGrind={lastGrind}
             grinder={grinder}
             locked={timer.started}
+            scaleGrams={scale.status === 'on' ? scale.grams : null}
             onPatch={patchSetup}
           />
         </div>
@@ -571,6 +591,7 @@ function TimerFace({
   running,
   leadIn = null,
   leadInTotal = 0,
+  poised = false,
   children,
 }: {
   elapsedMs: number
@@ -582,6 +603,8 @@ function TimerFace({
   leadIn?: number | null
   /** The whole delay the lead-in is counting down, for the track to fill against. */
   leadInTotal?: number
+  /** Waiting on the scale for the first pour: ready, not yet running. */
+  poised?: boolean
   children: React.ReactNode
 }) {
   const progress = targetS === null ? 0 : Math.min(1, elapsedMs / 1000 / Math.max(1, targetS))
@@ -614,7 +637,7 @@ function TimerFace({
         className={`tnum font-display leading-none tracking-tight transition-colors duration-(--duration-slow) ${
           overTarget
             ? 'text-overrun'
-            : leadIn !== null
+            : leadIn !== null || poised
               ? 'text-accent'
               : started
                 ? 'text-ink'
@@ -779,12 +802,18 @@ function StageReadout({
 function Controls({
   timer,
   leadIn,
+  waitingForPour,
   onStart,
+  onStopWaiting,
   onFinish,
 }: {
   timer: ReturnType<typeof useBrewSession>['timer']
   leadIn: { remaining: number | null; cancel: () => void }
+  /** Start was pressed with a scale connected; the first pour starts the clock. */
+  waitingForPour: boolean
   onStart: () => void
+  /** Stops waiting for the pour — and starts the clock by hand, if asked to. */
+  onStopWaiting: (startNow: boolean) => void
   onFinish: () => void
 }) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
@@ -795,6 +824,22 @@ function Controls({
       <div className="mt-7">
         <Button full onClick={leadIn.cancel} className="py-3.5">
           Cancel
+        </Button>
+      </div>
+    )
+  }
+
+  // Two ways out of waiting, because there are two reasons to want one: it
+  // was pressed by mistake, or the scale is not going to see this pour (a
+  // brewer that is not on it, or a scale that dropped the tare).
+  if (waitingForPour && !timer.started) {
+    return (
+      <div className="mt-7 grid grid-cols-2 gap-3">
+        <Button onClick={() => onStopWaiting(false)} className="py-3.5">
+          Cancel
+        </Button>
+        <Button variant="primary" onClick={() => onStopWaiting(true)} className="py-3.5">
+          Start now
         </Button>
       </div>
     )
@@ -891,6 +936,7 @@ function Recipe({
   lastGrind,
   grinder,
   locked,
+  scaleGrams,
   onPatch,
 }: {
   doseG: number
@@ -912,6 +958,8 @@ function Recipe({
   /** The grinder this brew is on, which decides the grind field's keyboard. */
   grinder: Grinder | null
   locked: boolean
+  /** The scale's reading, when one is connected, to take the dose from. */
+  scaleGrams: number | null
   onPatch: (patch: {
     doseG?: number
     ratio?: number
@@ -955,7 +1003,25 @@ function Recipe({
   return (
     <section className="mt-8 space-y-4 rounded-lg bg-surface p-5 shadow-sm">
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Dose">
+        {/* The beans are weighed on the same scale the brew is, so the dose
+            can be read off it rather than typed: one tap, opposite the label,
+            in the same quiet accent as Dial-in. Only for a reading that could
+            be a dose — nothing on the plate, or a cup lifted off after a
+            tare, is not one. */}
+        <Field
+          label="Dose"
+          trailing={
+            scaleGrams !== null && scaleGrams >= 1 && scaleGrams <= 200 ? (
+              <button
+                type="button"
+                onClick={() => onPatch({ doseG: round(scaleGrams, 1) })}
+                className="press -mx-2 -my-3 px-2 py-3 font-medium text-accent"
+              >
+                Use {round(scaleGrams, 1)} g
+              </button>
+            ) : undefined
+          }
+        >
           <Stepper
             value={doseG}
             onChange={(doseG) => onPatch({ doseG })}

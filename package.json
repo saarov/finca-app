@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "release": "node scripts/release.mjs",
     "deploy": "vercel --prod --build-env FINCA_BUILD=$(node scripts/build-id.mjs)",
+    "ios": "node scripts/ios.mjs --open",
+    "ios:dev": "node scripts/ios.mjs --dev --open",
     "typecheck": "tsc --noEmit",
     "shots": "node scripts/shots.mjs",
     "seed": "node scripts/seed.mjs",
@@ -19,6 +21,8 @@
     "auth:confirm": "node scripts/set-email-confirmation.mjs"
   },
   "dependencies": {
+    "@capacitor-community/bluetooth-le": "^8.3.0",
+    "@capacitor/core": "^8.5.2",
     "@paper-design/shaders-react": "^0.0.80",
     "@supabase/supabase-js": "^2.58.0",
     "@vercel/analytics": "^2.0.1",
@@ -28,6 +32,8 @@
     "react-router-dom": "^7.9.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.5.2",
+    "@capacitor/ios": "^8.5.2",
     "@tailwindcss/vite": "^4.1.13",
     "@types/node": "^26.2.0",
     "@types/react": "^19.1.13",

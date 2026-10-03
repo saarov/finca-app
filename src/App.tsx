@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType 
 import { useEffect } from 'react'
 import { AuthProvider, useAuth } from './lib/auth'
 import { BrewSessionProvider } from './lib/brewSession'
+import { ScaleSessionProvider } from './lib/scaleSession'
 import { isConfigured } from './lib/supabase'
 import { BottomNav } from './components/BottomNav'
 import { StatusBanner } from './components/StatusBanner'
@@ -86,44 +87,46 @@ function Gate() {
 
   return (
     <BrewSessionProvider>
-      {/* Keyed on the path so each screen plays its entrance. The chrome —
-          tab bar, toaster and status banner — sits outside and stays put, so
-          what moves is the content and only the content. */}
-      <div key={pathname} className="route-in">
-        <Routes>
-          <Route path="/" element={<Brew />} />
-          <Route path="/beans" element={<Beans />} />
-          <Route path="/beans/new" element={<CoffeeForm />} />
-          <Route path="/beans/:id" element={<CoffeeDetail />} />
-          <Route path="/beans/:id/edit" element={<CoffeeForm />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/history/:id" element={<BrewDetail />} />
-          <Route path="/history/:id/edit" element={<BrewEdit />} />
-          <Route path="/history/:id/share" element={<BrewShare />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/whats-new" element={<WhatsNew />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </div>
-      {/* One stack, clear of the tab bar. The tab bar is 69px tall and this
-          sat 64px up, so it was being clipped by five of them; 5rem leaves a
-          gap instead. Both children are centred and neither is positioned
-          itself, so a toast can never land on top of the banner. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-40 flex flex-col items-center gap-2 px-6">
-        <Toaster />
-        <StatusBanner />
-        {/* The carafe's fact: tapped for, so it takes taps, and asked for,
-            so it sits above the two that arrive unasked. */}
-        <FunFact />
-        {/* Last, nearest the thumb: these two are the ones that want to be
-            tapped. The share offer sits below the toast on purpose — the save
-            is the news and this is what you might do about it, and they are
-            read in that order. */}
-        <VersionNote />
-        <ShareOffer />
-      </div>
-      <BottomNav />
+      <ScaleSessionProvider>
+        {/* Keyed on the path so each screen plays its entrance. The chrome —
+            tab bar, toaster and status banner — sits outside and stays put, so
+            what moves is the content and only the content. */}
+        <div key={pathname} className="route-in">
+          <Routes>
+            <Route path="/" element={<Brew />} />
+            <Route path="/beans" element={<Beans />} />
+            <Route path="/beans/new" element={<CoffeeForm />} />
+            <Route path="/beans/:id" element={<CoffeeDetail />} />
+            <Route path="/beans/:id/edit" element={<CoffeeForm />} />
+            <Route path="/history" element={<History />} />
+            <Route path="/history/:id" element={<BrewDetail />} />
+            <Route path="/history/:id/edit" element={<BrewEdit />} />
+            <Route path="/history/:id/share" element={<BrewShare />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/whats-new" element={<WhatsNew />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
+        {/* One stack, clear of the tab bar. The tab bar is 69px tall and this
+            sat 64px up, so it was being clipped by five of them; 5rem leaves a
+            gap instead. Both children are centred and neither is positioned
+            itself, so a toast can never land on top of the banner. */}
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-40 flex flex-col items-center gap-2 px-6">
+          <Toaster />
+          <StatusBanner />
+          {/* The carafe's fact: tapped for, so it takes taps, and asked for,
+              so it sits above the two that arrive unasked. */}
+          <FunFact />
+          {/* Last, nearest the thumb: these two are the ones that want to be
+              tapped. The share offer sits below the toast on purpose — the save
+              is the news and this is what you might do about it, and they are
+              read in that order. */}
+          <VersionNote />
+          <ShareOffer />
+        </div>
+        <BottomNav />
+      </ScaleSessionProvider>
     </BrewSessionProvider>
   )
 }
