@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, ErrorNote, Field, TextInput } from './ui'
 import { IconCamera, IconCheck, IconLibrary, IconScan } from './Icons'
 import { PhotoInput, type PhotoCopy } from './PhotoInput'
-import { WorkingOrb, prefetchOrb } from './WorkingOrb'
+import { ReadingOverlay, prefetchOrb } from './WorkingOrb'
+import { ThinkingBeam, prefetchBeam } from './ThinkingBeam'
 import { PROCESSES, ROAST_LEVELS } from '../lib/tastingNotes'
 import { createCoffee, updateCoffee } from '../lib/db'
 import { deleteBagPhoto, uploadBagPhoto } from '../lib/storage'
@@ -366,9 +367,12 @@ function useLabelReader({
    */
   const readWhenPicked = useRef(false)
 
-  // The orb is fetched on demand (see WorkingOrb); asking now means it is
-  // here before the photo is.
-  useEffect(prefetchOrb, [])
+  // The working state's orb and beam load on demand (WorkingOrb,
+  // ThinkingBeam); asking now means they are here before the photo is.
+  useEffect(() => {
+    prefetchOrb()
+    prefetchBeam()
+  }, [])
 
   // A different photo is a fresh chance to read, or, from the invitation, a
   // read already asked for; either way an abandoned fill stops.
@@ -488,7 +492,7 @@ function LabelReaderControl({
         aria-live="polite"
         className="press flex min-h-12 w-full items-center justify-center gap-2.5 rounded-lg bg-accent-soft px-4 text-small font-semibold text-accent"
       >
-        {reading ? <WorkingOrb /> : <IconScan className="h-[18px] w-[18px]" strokeWidth={1.8} />}
+        <IconScan className="h-[18px] w-[18px]" strokeWidth={1.8} />
         {reading ? <span className="reading-text">Reading the label</span> : 'Read the label'}
       </button>
       {state.kind === 'error' && <ErrorNote>{state.message}</ErrorNote>}
@@ -557,12 +561,7 @@ function ScanCard({
     title = 'Scan the label'
     line = 'Photograph the bag and Finca fills in the details for you to check.'
   } else if (reading) {
-    title = (
-      <span className="flex items-center gap-2">
-        <WorkingOrb />
-        <span className="reading-text">Reading the label</span>
-      </span>
-    )
+    title = <span className="reading-text">Reading the label</span>
     line = 'Looking for the name, origin, process and tasting notes.'
   } else if (state.kind === 'done') {
     title = (
@@ -619,12 +618,13 @@ function ScanCard({
             { label: 'Remove', onClick: onClear },
           ]
 
-  // The comet circles to invite a scan and thickens while reading; once there
-  // is an answer it has nothing left to ask for, and stops.
-  const ring = reading ? 'border-comet comet-thick' : settled ? '' : 'border-comet'
+  // The comet circles to invite a scan; while reading, the beam takes over
+  // (ThinkingBeam), and once there is an answer there is nothing left to ask
+  // for, and both stop.
+  const ring = reading || settled ? '' : 'border-comet'
 
   return (
-    <div className={`rounded-lg ${ring}`}>
+    <ThinkingBeam active={reading} radius={20} className={`rounded-lg ${ring}`}>
       {/* Two inputs for the same reason as PhotoInput's: `capture` opens the
           camera but hides the library. */}
       <input
@@ -643,12 +643,7 @@ function ScanCard({
             {preview ? (
               <>
                 <img src={preview} alt="The bag" className="h-full w-full object-cover" />
-                {reading && (
-                  <span
-                    aria-hidden="true"
-                    className="reading-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2"
-                  />
-                )}
+                {reading && <ReadingOverlay />}
               </>
             ) : (
               <IconScan className="h-6 w-6" strokeWidth={1.7} />
@@ -677,6 +672,6 @@ function ScanCard({
           ))}
         </div>
       </div>
-    </div>
+    </ThinkingBeam>
   )
 }

@@ -783,8 +783,9 @@
    its background instead of around it. Two rings — the crisp one, and the
    same blurred into a glow that trails the head.
 
-   `border-comet` circles calmly, as an invitation; `comet-thick` is the
-   same comet, heavier, while the label is being read.
+   It circles calmly, as an invitation to scan. While something is being
+   read, the beam from border-beam takes over (ThinkingBeam.tsx); a heavier
+   version of this comet did that job until round 42, and was easy to miss.
 
    A conic gradient turns at a constant angle, so on a wide card the head
    moves a little faster round the short ends than along the long sides. A
@@ -825,18 +826,6 @@
 /* While a label is being read: the same comet at the same pace, drawn
    heavier — a wider ring and a stronger glow — so reading looks more intense,
    not hurried. */
-@utility comet-thick {
-  &::before {
-    inset: -3.5px;
-  }
-
-  &::after {
-    inset: -4px;
-    filter: blur(10px);
-    opacity: 0.75;
-  }
-}
-
 /* A light passing across the photo, corner to corner, now and then. */
 @keyframes reading-sheen {
   from {

@@ -3,6 +3,8 @@ import { Sheet } from './Sheet'
 import { Facts } from './SetupCard'
 import { Button, ErrorNote, Field, Photo, Spinner } from './ui'
 import { ThinkingStatus } from './ThinkingStatus'
+import { ThinkingBeam, prefetchBeam } from './ThinkingBeam'
+import { prefetchOrb } from './WorkingOrb'
 import { IconCamera, IconCheck, IconChevron, IconLibrary, IconSuggest } from './Icons'
 import { emptyCoffeeDraft, persistCoffeeDraft } from './CoffeeFields'
 import { CoffeeThumb } from './CoffeePicker'
@@ -53,6 +55,12 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [lookingUp, setLookingUp] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
+  // Both of the working state's animations load on demand; asking as the
+  // sheet opens means they are here by the time anything is sent.
+  useEffect(() => {
+    prefetchOrb()
+    prefetchBeam()
+  }, [])
   const [added, setAdded] = useState<string | null>(null)
   // "Not this coffee" on a shelf match: the brew goes back to starting on
   // the newest bag, and a photographed bag can be added as the new one it is.
@@ -268,7 +276,7 @@ function Compose({
 }) {
   return (
     // Room above the first card for its glow: the sheet scrolls, and a
-    // scroller clips whatever hangs past its top edge, which cut the comet's
+    // scroller clips whatever hangs past its top edge, which cut the beam's
     // halo off flat under the title.
     <div className="space-y-4 pt-4">
       {/* Offered only before a photo is taken, since the two are different
@@ -298,13 +306,10 @@ function Compose({
       </div>
 
       <Field label={file || coffee ? 'Notes' : 'Describe it'}>
-        {/* The comet goes round whichever of the two it is working from: the
+        {/* The beam goes round whichever of the two it is working from: the
             photo when there is one, the words when there are only words.
-            Round the box alone, not the label with it, and the box stays
-            opaque while it waits — the comet is drawn behind what it rings,
-            so a see-through box let the whole sweep show through as a brown
-            wash across the field. */}
-        <div className={`rounded-sm ${busy && !file && !coffee ? 'border-comet comet-thick' : ''}`}>
+            Round the box alone, not the label with it. */}
+        <ThinkingBeam active={busy && !file && !coffee} radius={14} className="rounded-sm">
           <textarea
             rows={3}
             value={text}
@@ -321,7 +326,7 @@ function Compose({
                 : 'A washed Ethiopian, light roast, floral. Or: something sweet and heavy.'
             }
           />
-        </div>
+        </ThinkingBeam>
       </Field>
 
       {/* The explanation and the status share one space, stacked, so the
@@ -392,7 +397,7 @@ function BagPhoto({
   }
 
   return (
-    <div className={`rounded-lg ${busy && file ? 'border-comet comet-thick' : ''}`}>
+    <ThinkingBeam active={busy && Boolean(file)} radius={20} className="rounded-lg">
       {/* Two inputs for the same reason as PhotoInput's: `capture` opens the
           camera but hides the library. */}
       <input
@@ -474,7 +479,7 @@ function BagPhoto({
           )}
         </div>
       </div>
-    </div>
+    </ThinkingBeam>
   )
 }
 
@@ -545,7 +550,7 @@ function ChosenCoffee({
 }) {
   const bag = newestBag(coffee.bags ?? [])
   return (
-    <div className={`rounded-lg ${busy ? 'border-comet comet-thick' : ''}`}>
+    <ThinkingBeam active={busy} radius={20} className="rounded-lg">
       <div className="rounded-lg bg-surface p-4 shadow-sm">
         <div className="flex items-center gap-3.5">
           <span className="relative flex h-[72px] w-[58px] shrink-0 overflow-hidden rounded-sm bg-raised">
@@ -579,7 +584,7 @@ function ChosenCoffee({
           </Button>
         </div>
       </div>
-    </div>
+    </ThinkingBeam>
   )
 }
 

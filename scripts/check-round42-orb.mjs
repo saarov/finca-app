@@ -1,7 +1,7 @@
 /**
- * Round 42: the working orb (thinking-orbs) wherever Claude is working — the
- * recipe suggester's status line, and the label reader on a new bag and on an
- * existing one.
+ * Round 42: what Claude working looks like — the orb from thinking-orbs (64px
+ * beside the suggester's status line, 32px over the photo the label reader is
+ * reading) and the beam from border-beam round whatever is being read.
  *
  * Neither request is allowed to reach Claude. Both Edge Function calls are
  * held open for as long as the test needs the working state on screen, then
@@ -68,7 +68,7 @@ for (const theme of ['light', 'dark']) {
   await orb.waitFor({ timeout: 5000 })
   const box = await orb.boundingBox()
   check(held.suggest === 1, 'the suggester is working (its request is held open)')
-  check(box && Math.round(box.width) === 20 && Math.round(box.height) === 20, `the orb turns beside the status line, 20 px (${box?.width}×${box?.height})`)
+  check(box && Math.round(box.width) === 64 && Math.round(box.height) === 64, `the orb turns beside the status line, 64 px (${box?.width}×${box?.height})`)
   check((await orb.getAttribute('aria-hidden')) === 'true', 'out of the way of a screen reader, which hears the words instead')
   const painted = await orb.evaluate((c) => {
     const ctx = c.getContext('2d')
@@ -87,10 +87,30 @@ for (const theme of ['light', 'dark']) {
   check(painted.lit > 10, `and it is drawing (${painted.lit} pixels lit)`)
   check(painted.r > painted.b + 30, `in the copper, not the library's grey (rgb ${painted.r | 0}, ${painted.g | 0}, ${painted.b | 0})`)
   check((await status.innerText()).trim().length > 0, `with the words still beside it ("${(await status.innerText()).trim()}")`)
+  const field = sheet.locator('textarea')
+  const beam = sheet.locator('[data-beam][data-active]')
+  await beam.first().waitFor({ timeout: 5000 })
+  const beamBox = await beam.first().boundingBox()
+  const fieldBox = await field.boundingBox()
+  check(
+    (await beam.count()) === 1 &&
+      beamBox && fieldBox &&
+      Math.abs(beamBox.x - fieldBox.x) < 2 && Math.abs(beamBox.width - fieldBox.width) < 2 &&
+      Math.abs(beamBox.height - fieldBox.height) < 2,
+    'one beam, round the words it is reading and nothing else',
+  )
+  check(
+    await field.evaluate((el) => el === document.elementFromPoint(el.getBoundingClientRect().x + 30, el.getBoundingClientRect().y + 30)),
+    'laid over the box without taking its taps',
+  )
   if (shots) {
     await status.scrollIntoViewIfNeeded()
     await page.waitForTimeout(400)
     await status.screenshot({ path: `${shots}/suggest-${theme}.png` })
+    await field.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(900)
+    const f = await field.boundingBox()
+    await page.screenshot({ path: `${shots}/suggest-beam-${theme}.png`, clip: { x: 0, y: f.y - 28, width: 393, height: f.height + 56 } })
   }
 
   // The label reader, on a new bag.
@@ -105,12 +125,25 @@ for (const theme of ['light', 'dark']) {
   await cardOrb.waitFor({ timeout: 5000 })
   check(held.scan >= 1, 'the label reader is working on a new bag')
   const cardBox = await cardOrb.boundingBox()
-  const titleBox = await title.boundingBox()
+  const photoBox = await scanPage.getByAltText('The bag').boundingBox()
   check(
-    cardBox && titleBox && Math.abs(cardBox.y + cardBox.height / 2 - (titleBox.y + titleBox.height / 2)) < 4,
-    'the orb sits on the line of "Reading the label"',
+    cardBox && photoBox && Math.round(cardBox.width) === 32 &&
+      Math.abs(cardBox.x + cardBox.width / 2 - (photoBox.x + photoBox.width / 2)) < 2 &&
+      Math.abs(cardBox.y + cardBox.height / 2 - (photoBox.y + photoBox.height / 2)) < 2,
+    `the orb turns over the middle of the photo, 32 px (${cardBox?.width})`,
   )
-  if (shots) await scanPage.locator('.border-comet').first().screenshot({ path: `${shots}/scan-${theme}.png` })
+  const cardBeam = scanPage.locator('[data-beam][data-active]')
+  await cardBeam.first().waitFor({ timeout: 5000 })
+  check((await cardBeam.count()) === 1, 'and the beam runs round the card')
+  check(
+    !(await scanPage.locator('.border-comet').count()),
+    'in place of the comet, not on top of it',
+  )
+  if (shots) {
+    await scanPage.waitForTimeout(900)
+    const card = await cardBeam.first().boundingBox()
+    await scanPage.screenshot({ path: `${shots}/scan-${theme}.png`, clip: { x: 0, y: card.y - 24, width: 393, height: card.height + 48 } })
+  }
   await context.close()
 }
 

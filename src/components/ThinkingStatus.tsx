@@ -53,7 +53,7 @@ export function ThinkingStatus({
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user">
         <div role="status" aria-live="polite" className="flex items-center gap-3">
-          <WorkingOrb />
+          <WorkingOrb size={64} />
           <div className="relative h-[1.5em] min-w-0 flex-1 overflow-hidden text-body leading-[1.5em]">
             <AnimatePresence mode="popLayout" initial={false}>
               <m.span
