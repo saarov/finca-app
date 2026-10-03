@@ -437,6 +437,52 @@ function chips(
   return rows * height + (rows - 1) * size.gap
 }
 
+/**
+ * The stage bar: each stage as wide as the time it took. Nothing else in the
+ * world draws one, which is the reason it is worth the twenty pixels.
+ *
+ * Shared by the card and the story, at the same sizes on both. The story is
+ * drawn at larger type than the card, but the bar is a row of ticks rather than
+ * something to read at arm's length, and one drawing in two places is one
+ * thing to keep right rather than two. A single stage is not drawn at all: a
+ * bar with one segment says only that the brew took as long as it took.
+ */
+const STAGE_BAR_H = 14 + 12 + 19
+
+function hasStageBar(f: Facts): boolean {
+  return f.stages.length > 1 && f.stagesEnd > f.stages[0].at
+}
+
+function stageBar(ctx: Ctx, f: Facts, left: number, inner: number, y: number, t: typeof PAPER | typeof BONE) {
+  const span = f.stagesEnd - f.stages[0].at
+  const gap = 6
+  const usable = inner - gap * (f.stages.length - 1)
+  let sx = left
+  for (let i = 0; i < f.stages.length; i += 1) {
+    const ends = i === f.stages.length - 1 ? f.stagesEnd : f.stages[i + 1].at
+    const segW = ((ends - f.stages[i].at) / span) * usable
+    // The last stage of a pour-over is the drawdown, which adds no water;
+    // it is drawn lighter for the same reason the app's bar draws it lighter.
+    ctx.fillStyle = i === f.stages.length - 1 ? t.segEmpty : t.seg
+    roundRect(ctx, sx, y, Math.max(segW, 10), 14, 7)
+    ctx.fill()
+    text(ctx, formatClock(f.stages[i].at), sx, y + 14 + 12 + 14, {
+      font: `19px ${SANS}`,
+      fill: t.faint,
+    })
+    const tickW = widthOf(ctx, formatClock(f.stages[i].at), `19px ${SANS}`)
+    const label = f.stages[i].label.toUpperCase()
+    if (tickW + 10 + widthOf(ctx, label, `600 16px ${SANS}`, 1.92) < segW) {
+      text(ctx, label, sx + tickW + 10, y + 40, {
+        font: `600 16px ${SANS}`,
+        fill: t.faint,
+        track: 1.92,
+      })
+    }
+    sx += segW + gap
+  }
+}
+
 /* ------------------------------------------------------------------ the story
 
    Instagram draws its own furniture over a story: progress bars, the account
@@ -472,6 +518,8 @@ const S = {
   roaster: 39,
   hero: 220,
   timeBaseline: 187,
+  /** From the bottom of the hero to the stage bar, when there is one. */
+  gapStages: 26,
   gapRule: 46,
   gapAfterRule: 40,
   stats: 78,
@@ -496,11 +544,13 @@ function drawStory(ctx: Ctx, f: Facts, photo: HTMLImageElement | null, scheme: '
   const nameFont = `600 90px ${DISPLAY}`
   const nameLines = wrap(ctx, f.name, nameFont, inner)
   const chipH = chipsHeight(ctx, f.notes, inner, chipSize)
+  const stages = hasStageBar(f)
 
   const total =
     nameLines.length * S.nameLine +
     (f.under ? S.roaster : 0) +
     S.hero +
+    (stages ? S.gapStages + STAGE_BAR_H : 0) +
     S.gapRule +
     1 +
     S.gapAfterRule +
@@ -575,7 +625,17 @@ function drawStory(ctx: Ctx, f: Facts, photo: HTMLImageElement | null, scheme: '
     fill: t.muted,
     align: 'right',
   })
-  y += S.hero + S.gapRule
+  y += S.hero
+
+  // The pours, under the time they add up to, the same way the card has them.
+  // Counted in `total` above, so a pour-over's story grows upwards into the
+  // photograph by the height of the bar rather than down into the reply field.
+  if (stages) {
+    y += S.gapStages
+    stageBar(ctx, f, left, inner, y, t)
+    y += STAGE_BAR_H
+  }
+  y += S.gapRule
 
   ctx.fillStyle = t.hairline
   ctx.fillRect(left, y, inner, 1)
@@ -766,38 +826,10 @@ function drawCard(ctx: Ctx, f: Facts, photo: HTMLImageElement | null) {
     fill: t.muted,
   })
 
-  // The stage bar: each stage as wide as the time it took. Nothing else in the
-  // world draws one, which is the reason it is worth the twenty pixels.
   y += 46
-  if (f.stages.length > 1 && f.stagesEnd > f.stages[0].at) {
-    const span = f.stagesEnd - f.stages[0].at
-    const gap = 6
-    const usable = inner - gap * (f.stages.length - 1)
-    let sx = left
-    for (let i = 0; i < f.stages.length; i += 1) {
-      const ends = i === f.stages.length - 1 ? f.stagesEnd : f.stages[i + 1].at
-      const segW = ((ends - f.stages[i].at) / span) * usable
-      // The last stage of a pour-over is the drawdown, which adds no water;
-      // it is drawn lighter for the same reason the app's bar draws it lighter.
-      ctx.fillStyle = i === f.stages.length - 1 ? t.segEmpty : t.seg
-      roundRect(ctx, sx, y, Math.max(segW, 10), 14, 7)
-      ctx.fill()
-      text(ctx, formatClock(f.stages[i].at), sx, y + 14 + 12 + 14, {
-        font: `19px ${SANS}`,
-        fill: t.faint,
-      })
-      const tickW = widthOf(ctx, formatClock(f.stages[i].at), `19px ${SANS}`)
-      const label = f.stages[i].label.toUpperCase()
-      if (tickW + 10 + widthOf(ctx, label, `600 16px ${SANS}`, 1.92) < segW) {
-        text(ctx, label, sx + tickW + 10, y + 40, {
-          font: `600 16px ${SANS}`,
-          fill: t.faint,
-          track: 1.92,
-        })
-      }
-      sx += segW + gap
-    }
-    y += 14 + 12 + 19
+  if (hasStageBar(f)) {
+    stageBar(ctx, f, left, inner, y, t)
+    y += STAGE_BAR_H
   }
 
   y += 40

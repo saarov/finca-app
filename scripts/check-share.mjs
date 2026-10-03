@@ -31,7 +31,10 @@ const browser = await chromium.launch()
 const page = await browser.newPage({ ...devices['iPhone 15 Pro'] })
 page.on('console', (m) => m.type() === 'error' && console.log('  console: ' + m.text()))
 
-await page.addInitScript(() => localStorage.setItem('finca:installHintSeen', '1'))
+await page.addInitScript(() => {
+  localStorage.setItem('finca:installHintSeen', '1')
+  localStorage.setItem('finca:grinderHintSeen', '1')
+})
 await page.goto(base, { waitUntil: 'networkidle' })
 if (await page.getByPlaceholder('you@example.com').isVisible().catch(() => false)) {
   await page.getByPlaceholder('you@example.com').fill(get('E2E_EMAIL'))

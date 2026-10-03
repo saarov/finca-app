@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.16.2',
+    date: '2026-10-03',
+    notes: [
+      'Sharing a pour-over as a story now shows your pours too: bloom, each pour and the drawdown, laid out under your time just like on the card.',
+    ],
+  },
+  {
     version: 'v1.16.1',
     date: '2026-09-30',
     notes: [
