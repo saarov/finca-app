@@ -23,8 +23,7 @@ struct BrewLiveActivity: Widget {
             let view = BrewNow(context.state)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(context.attributes.method, systemImage: "cup.and.saucer.fill")
-                        .font(.caption.weight(.semibold))
+                    MethodLabel(method: context.attributes.method)
                         .foregroundStyle(Palette.island.accent)
                         .padding(.leading, 4)
                 }
@@ -57,7 +56,7 @@ struct BrewLiveActivity: Widget {
                         .monospacedDigit()
                         .foregroundStyle(Palette.island.accent)
                 } else {
-                    Image(systemName: "cup.and.saucer.fill")
+                    FincaMark.view(height: 14)
                         .foregroundStyle(Palette.island.accent)
                 }
             } compactTrailing: {
@@ -68,7 +67,7 @@ struct BrewLiveActivity: Widget {
                     .frame(width: 44, alignment: .trailing)
                     .foregroundStyle(view.over ? Palette.island.overrun : .white)
             } minimal: {
-                Image(systemName: "cup.and.saucer.fill")
+                FincaMark.view(height: 14)
                     .foregroundStyle(Palette.island.accent)
             }
             .keylineTint(Palette.island.accent)
@@ -217,8 +216,7 @@ struct LockScreenView: View {
         let palette = scheme == .dark ? Palette.dark : Palette.light
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Label(method, systemImage: "cup.and.saucer.fill")
-                    .font(.caption.weight(.semibold))
+                MethodLabel(method: method)
                     .foregroundStyle(palette.accent)
                 Spacer()
                 if let goal = state.goal {
@@ -243,6 +241,62 @@ struct LockScreenView: View {
             TargetBar(view: view, tint: palette.accent)
         }
         .padding(16)
+    }
+}
+
+/* -------------------------------------------------------------------------- */
+
+/// The method's name after the Finca mark, the way the Brew tab's header puts
+/// the mark after the app's name.
+struct MethodLabel: View {
+    let method: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            FincaMark.view(height: 13)
+            Text(method).font(.caption.weight(.semibold))
+        }
+    }
+}
+
+/// The Finca mark — the pour-over server with its handle cut out — drawn from
+/// the same points as `src/components/FincaMark.tsx`, so the two cannot drift
+/// apart the way a second copy exported as an image could. A shape rather than
+/// an asset: sharp at every size the system asks for, and tinted like text.
+struct FincaMark: Shape {
+    /// The outline, then the handle opening, in the web mark's coordinates.
+    /// Even-odd filling leaves the opening empty, as `fill-rule` does there.
+    private static let outer: [CGPoint] = [
+        (13.7, 9.7), (42.6, 9.7), (43, 10.6), (41.7, 14.7), (42.2, 15.8), (50.7, 16.2), (52.2, 16.9),
+        (54.6, 19.8), (59, 35.1), (59, 37.5), (58.1, 39.9), (56.4, 41.6), (49.6, 45.1), (46.7, 51.2),
+        (42.8, 54.1), (12.4, 54.3), (9.8, 53.4), (5.7, 48.6), (5, 44.7), (13.1, 20), (13.1, 17.8),
+        (12.2, 16), (8.5, 13.8), (7.9, 12.8), (11.1, 10.6),
+    ].map { CGPoint(x: $0.0, y: $0.1) }
+    private static let hole: [CGPoint] = [
+        (41.9, 19.3), (49.6, 19.3), (51.6, 21.3), (55.9, 36.8), (54.6, 38.8), (49, 41.8), (47.9, 40.5),
+        (41.5, 21.1),
+    ].map { CGPoint(x: $0.0, y: $0.1) }
+    /// The artwork's own bounds — the web mark's trimmed viewBox.
+    private static let box = CGRect(x: 5, y: 9.7, width: 54, height: 44.6)
+
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width / Self.box.width, rect.height / Self.box.height)
+        let offset = CGPoint(
+            x: rect.midX - Self.box.midX * scale,
+            y: rect.midY - Self.box.midY * scale
+        )
+        var path = Path()
+        for ring in [Self.outer, Self.hole] {
+            path.addLines(ring.map { CGPoint(x: $0.x * scale + offset.x, y: $0.y * scale + offset.y) })
+            path.closeSubpath()
+        }
+        return path
+    }
+
+    static func view(height: CGFloat) -> some View {
+        FincaMark()
+            .fill(style: FillStyle(eoFill: true))
+            .frame(width: height * box.width / box.height, height: height)
     }
 }
 
