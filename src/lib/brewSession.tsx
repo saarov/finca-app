@@ -142,6 +142,20 @@ export function brewInProgress(): boolean {
   return (load()?.timer?.status ?? 'idle') !== 'idle'
 }
 
+/**
+ * The timer of the brew a reload interrupted, as storage has it, or null.
+ *
+ * For whatever mounts under the provider and needs to know, on its own first
+ * mount, which run is about to come back. The live timer cannot tell it: the
+ * provider puts the interrupted timer back in an effect, and a child's
+ * effects run before its parent's, so for that one moment the timer still
+ * reads idle.
+ */
+export function interruptedTimer(): Exclude<TimerState, { status: 'idle' }> | null {
+  const timer = load()?.timer
+  return timer && timer.status !== 'idle' ? timer : null
+}
+
 interface BrewSessionValue {
   setup: BrewSetup
   timer: Timer

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useBrewSession } from './brewSession'
+import { interruptedTimer, useBrewSession } from './brewSession'
 import { nativeApp } from './native'
 import { cueStart } from './cue'
 import { elapsedMsOf, type TimerState } from './useTimer'
@@ -176,12 +176,21 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   // A brew restored after a reload gets its curve back, as long as the curve
   // in storage is from the same run. Anything else in there is a previous
   // brew's and is dropped.
+  //
+  // The run is read from the stored session, not from the timer. This used
+  // to compare against the live timer, and never matched: the session puts
+  // an interrupted timer back in an effect of its own, which runs after this
+  // one, so on the first mount the timer is still idle and every reload
+  // threw the curve away. `awaitingTimer` covers the same moment for the
+  // effect below, which would otherwise see that idle timer as a reset.
+  const awaitingTimer = useRef(false)
   useEffect(() => {
     const kept = readJSON<PersistedCurve>(CURVE_KEY)
-    const state = timerState.current
-    if (kept && state.status !== 'idle' && kept.startedAt === state.startedAt) {
+    const interrupted = interruptedTimer()
+    if (kept && interrupted && kept.startedAt === interrupted.startedAt) {
       recorder.current.load(kept.g)
       recordingFor.current = kept.startedAt
+      awaitingTimer.current = true
       setLiveSteps(recorder.current.steps.slice())
     } else if (kept) {
       writeJSON(CURVE_KEY, null)
@@ -190,6 +199,8 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
 
   const startedAt = timer.state.status === 'idle' ? null : timer.state.startedAt
   useEffect(() => {
+    if (startedAt === null && awaitingTimer.current) return
+    awaitingTimer.current = false
     // Reset or discarded: the curve goes with it. A different start time
     // means a new run, and the old curve is not part of it.
     if (startedAt === null || (recordingFor.current !== null && recordingFor.current !== startedAt)) {
