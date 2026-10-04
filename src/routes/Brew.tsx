@@ -773,8 +773,23 @@ function ScaleFace({
     // the scale speaks in.
     <section aria-label="Scale" className="mt-4 text-center">
       <div className="flex min-h-11 items-center justify-between gap-4">
-        <div className="flex items-baseline gap-2">
-          <span className="label">Scale</span>
+        <div className="flex items-center gap-2">
+          {/* Connected, said the way everything says it: a green dot that
+              breathes. This face only exists while the link is up, so the
+              dot is never anything but green; what it adds is that the link
+              is live right now, which a label cannot say. It is Tailwind's
+              own `animate-ping`, the status dot from its documentation,
+              slowed to a rate that does not compete with the numerals; the
+              two stale packages that do the same would each have brought an
+              icon set or a styling runtime along for one circle. Under
+              Reduce Motion the ring runs once and is gone, leaving the dot. */}
+          <span className="relative flex h-2 w-2" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good opacity-75 [animation-duration:2.4s]" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-good" />
+          </span>
+          <span className="label">
+            Scale<span className="sr-only"> connected</span>
+          </span>
           {battery !== null && (
             <span className={`tnum text-micro ${battery <= 15 ? 'text-overrun' : 'text-faint'}`}>
               {battery}%
