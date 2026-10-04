@@ -275,8 +275,7 @@ export function PourChart({
               y={markY[k]}
               textAnchor="end"
               className="jug-mark tnum"
-              data-current={current || undefined}
-              fontSize={11}
+              fontSize={current ? 13 : 11}
               fontWeight={current ? 600 : 500}
               fill={current ? 'var(--ink)' : 'var(--muted)'}
             >
