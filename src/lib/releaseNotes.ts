@@ -39,6 +39,16 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.18',
+    date: '2026-10-04',
+    notes: [
+      'The pour graph has a new look. The line is your plan, the fill is what you’ve poured so far, and every weight sits down the side like the marks on a jug.',
+      'On a scale? Your pour is drawn in copper right over the plan, so ahead or behind is something you can see.',
+      'Brews saved from the scale show the plan behind the pour in History, too.',
+      'And if the app reloads mid-brew, the scale’s line picks up where it left off.',
+    ],
+  },
+  {
     version: 'v1.17.2',
     date: '2026-10-04',
     notes: [
