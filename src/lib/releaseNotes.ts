@@ -43,7 +43,8 @@ export const RELEASES: Release[] = [
     date: '2026-10-04',
     notes: [
       'The pour graph has a new look. The line is your plan, the fill is what you’ve poured so far, and every weight sits down the side like the marks on a jug.',
-      'On a scale? Your pour is drawn in copper right over the plan, so ahead or behind is something you can see.',
+      'On a scale? The weight is now the big number, with the clock and your flow right under it, all readable from where the kettle is.',
+      'Your pour is drawn in copper right over the plan, so ahead or behind is something you can see.',
       'Brews saved from the scale show the plan behind the pour in History, too.',
       'And if the app reloads mid-brew, the scale’s line picks up where it left off.',
     ],

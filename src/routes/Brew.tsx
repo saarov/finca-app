@@ -150,6 +150,36 @@ export function Brew() {
     if (timedStaged) prefetchPourChart()
   }, [timedStaged])
 
+  // What the face says under its numerals: the count-in, the wait for the
+  // first pour, or the stage the brew is in.
+  const readout =
+    leadIn.remaining !== null ? (
+      <div className="text-sm text-muted">Get the kettle ready</div>
+    ) : scale.waiting ? (
+      <div className="text-sm text-accent">Pour to start the clock</div>
+    ) : timedStaged ? (
+      <StageReadout
+        stage={stage}
+        nextStage={nextStage}
+        elapsedS={elapsedS}
+        totalWater={brewWater}
+        started={timer.started}
+        overTarget={overTarget}
+        targetS={targetS}
+        overrunLabel={def.overrunLabel}
+      />
+    ) : (
+      <PlainReadout
+        ratio={setup.ratio}
+        totalWater={brewWater}
+        yieldMode={def.yieldMode}
+        overTarget={overTarget}
+        elapsedS={elapsedS}
+        targetS={targetS}
+        overrunLabel={def.overrunLabel}
+      />
+    )
+
   return (
     <>
       <Screen
@@ -208,45 +238,44 @@ export function Brew() {
           </Suspense>
         )}
 
-        <TimerFace
-          elapsedMs={timer.elapsedMs}
-          targetS={targetS}
-          overTarget={overTarget}
-          started={timer.started}
-          running={timer.running}
-          leadIn={leadIn.remaining}
-          leadInTotal={startDelayS}
-          poised={scale.waiting}
-        >
-          {leadIn.remaining !== null ? (
-            <div className="text-sm text-muted">Get the kettle ready</div>
-          ) : scale.waiting ? (
-            <div className="text-sm text-accent">Pour to start the clock</div>
-          ) : timedStaged ? (
-            <StageReadout
-              stage={stage}
-              nextStage={nextStage}
-              elapsedS={elapsedS}
-              totalWater={brewWater}
-              started={timer.started}
-              overTarget={overTarget}
-              targetS={targetS}
-              overrunLabel={def.overrunLabel}
-            />
-          ) : (
-            <PlainReadout
-              ratio={setup.ratio}
-              totalWater={brewWater}
-              yieldMode={def.yieldMode}
-              overTarget={overTarget}
-              elapsedS={elapsedS}
-              targetS={targetS}
-              overrunLabel={def.overrunLabel}
-            />
-          )}
-        </TimerFace>
+        {/* With a scale connected the face is the scale's: the weight takes
+            the big numeral and the clock stands beside the flow under it.
+            Without one it is the clock's, as it always was. What is said
+            underneath is the same either way. */}
+        {scale.status === 'on' ? (
+          <ScaleFace
+            grams={scale.grams}
+            flow={scale.flow}
+            battery={scale.battery}
+            error={scale.error}
+            onTare={() => void scale.tare()}
+            elapsedMs={timer.elapsedMs}
+            targetS={targetS}
+            overTarget={overTarget}
+            started={timer.started}
+            running={timer.running}
+            leadIn={leadIn.remaining}
+            leadInTotal={startDelayS}
+            poised={scale.waiting}
+          >
+            {readout}
+          </ScaleFace>
+        ) : (
+          <TimerFace
+            elapsedMs={timer.elapsedMs}
+            targetS={targetS}
+            overTarget={overTarget}
+            started={timer.started}
+            running={timer.running}
+            leadIn={leadIn.remaining}
+            leadInTotal={startDelayS}
+            poised={scale.waiting}
+          >
+            {readout}
+          </TimerFace>
+        )}
 
-        <ScalePanel running={timer.running} />
+        <ScalePanel />
 
         {/* Every stage, not just the current one: if the timing has drifted
             the weight to pour to still has to be readable. A timed plan is
@@ -614,19 +643,8 @@ function TimerFace({
   poised?: boolean
   children: React.ReactNode
 }) {
-  const progress = targetS === null ? 0 : Math.min(1, elapsedMs / 1000 / Math.max(1, targetS))
   const waking = useJustBecame(started, 460)
-
-  /*
-   * The lead-in is time passing too, and the track was the one thing on the
-   * screen not saying so — a flat rule sitting under a numeral counting down
-   * to nothing. Filling it makes the countdown read on the same instrument
-   * the brew itself uses, at what is otherwise the deadest moment on the
-   * screen. It fills rather than drains because the thing being waited for
-   * is ahead: the bar arriving at full is the kettle being needed.
-   */
-  const counting = leadIn !== null && leadInTotal > 0
-  const fill = counting ? 1 - leadIn / leadInTotal : progress
+  const { fill, counting } = trackFill(elapsedMs, targetS, leadIn, leadInTotal)
 
   return (
     <section className="mt-7 text-center">
@@ -655,38 +673,224 @@ function TimerFace({
         {leadIn !== null ? leadIn : formatElapsed(elapsedMs)}
       </div>
 
-      {/* A hairline that fills to the target, then holds. With no target
-          there is nothing to fill toward, so only the rule is drawn. */}
-      <div
-        className={`mx-auto mt-5 h-2 w-full max-w-[260px] overflow-hidden rounded-full bg-hairline ${
-          waking ? 'track-draw' : ''
-        }`}
-      >
-        {(targetS !== null || counting) && (
-          <div
-            // Slid, not sized. The fill moves on every tick of the clock, ten
-            // times a second for minutes at a time, and animating `width` made
-            // the browser lay the page out again on each of them. A transform
-            // is composited: the page is laid out once and the bar is just
-            // redrawn. Slid rather than scaled, because a scaled pill squashes
-            // its own rounded end into a sliver at the start of a brew; a
-            // full-width bar sliding out from behind the track's clipped left
-            // edge keeps its round leading end the whole way. The colour gets
-            // the same slow change as the numeral above when the target is
-            // crossed.
-            className="h-full w-full rounded-full"
-            style={{
-              transform: `translateX(${(fill - 1) * 100}%)`,
-              opacity: running || started || counting ? 1 : 0.4,
-              backgroundColor: overTarget ? 'var(--overrun)' : 'var(--accent)',
-              transition: `transform 150ms linear, background-color var(--duration-slow) var(--ease-in-out)`,
-            }}
-          />
-        )}
-      </div>
+      <TimerTrack
+        fill={fill}
+        shown={targetS !== null || counting}
+        lit={running || started || counting}
+        overTarget={overTarget}
+        waking={waking}
+      />
 
       <div className="mt-4 min-h-[3rem]">{children}</div>
     </section>
+  )
+}
+
+/**
+ * How full the track is, for either face.
+ *
+ * The lead-in is time passing too, and the track was the one thing on the
+ * screen not saying so — a flat rule sitting under a numeral counting down
+ * to nothing. Filling it makes the countdown read on the same instrument
+ * the brew itself uses, at what is otherwise the deadest moment on the
+ * screen. It fills rather than drains because the thing being waited for
+ * is ahead: the bar arriving at full is the kettle being needed.
+ */
+function trackFill(
+  elapsedMs: number,
+  targetS: number | null,
+  leadIn: number | null,
+  leadInTotal: number,
+): { fill: number; counting: boolean } {
+  const progress = targetS === null ? 0 : Math.min(1, elapsedMs / 1000 / Math.max(1, targetS))
+  const counting = leadIn !== null && leadInTotal > 0
+  return { fill: counting ? 1 - leadIn / leadInTotal : progress, counting }
+}
+
+/**
+ * The face with a scale connected: the weight, then the clock and the flow.
+ *
+ * Without a scale a brew is run against the clock, and the clock is the one
+ * big numeral. With one, the number being chased during a pour is the
+ * weight — "pour to 144 g" is the instruction, and the clock only says when
+ * the next pour is due — and the flow is how that weight is arriving. The
+ * first version of the scale put both in a card under the clock, the weight
+ * at the size of a stage name and the flow at the size of a caption: two of
+ * the three readings somebody pours by, a quarter of the size of the third.
+ *
+ * So the weight takes the numeral the clock has, and the clock and the flow
+ * stand under it as a pair, each in its own half so neither moves when the
+ * other gains a digit. Every one of them is in the display face and can be
+ * read from where the kettle is.
+ *
+ * The flow is only live while the clock runs. Before the brew nothing is
+ * flowing, and a rate flickering between 0.0 and 0.1 while beans are weighed
+ * is noise; it stays in its place as a faint 0.0, the way the idle clock
+ * does, so the face does not change shape when Start is pressed.
+ *
+ * Tare stays within reach above the weight, where it is wanted before the
+ * brew and out of the way during it.
+ */
+function ScaleFace({
+  grams,
+  flow,
+  battery,
+  error,
+  onTare,
+  elapsedMs,
+  targetS,
+  overTarget,
+  started,
+  running,
+  leadIn = null,
+  leadInTotal = 0,
+  poised = false,
+  children,
+}: {
+  /** What the scale reads. Null until its first reading arrives. */
+  grams: number | null
+  flow: number | null
+  battery: number | null
+  error: string | null
+  onTare: () => void
+  elapsedMs: number
+  targetS: number | null
+  overTarget: boolean
+  started: boolean
+  running: boolean
+  leadIn?: number | null
+  leadInTotal?: number
+  poised?: boolean
+  children: React.ReactNode
+}) {
+  const waking = useJustBecame(started, 460)
+  const { fill, counting } = trackFill(elapsedMs, targetS, leadIn, leadInTotal)
+  const weight = (grams ?? 0).toFixed(1)
+  const flowing = running && flow !== null
+
+  return (
+    // Named for the checks and for a screen reader alike: this is the region
+    // the scale speaks in.
+    <section aria-label="Scale" className="mt-4 text-center">
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <div className="flex items-baseline gap-2">
+          <span className="label">Scale</span>
+          {battery !== null && (
+            <span className={`tnum text-micro ${battery <= 15 ? 'text-overrun' : 'text-faint'}`}>
+              {battery}%
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onTare}
+          className="press min-h-11 shrink-0 rounded-sm border border-hairline bg-surface px-4 text-small font-semibold text-ink shadow-xs"
+        >
+          Tare
+        </button>
+      </div>
+
+      <div
+        className={`tnum mt-2 font-display leading-none tracking-tight ${grams === null ? 'text-faint' : 'text-ink'}`}
+        // The clock's own size, eased down for a weight in four figures (a
+        // brewer on the scale before the tare), which would not fit at it.
+        style={{
+          fontSize: weight.length > 5 ? 'clamp(3.25rem, 18vw, 4.5rem)' : 'clamp(3.75rem, 22vw, 5.5rem)',
+        }}
+      >
+        {weight}
+        <span className="text-title text-muted"> g</span>
+      </div>
+
+      <div className={`mt-5 grid grid-cols-2 items-baseline ${waking ? 'timer-wake' : ''}`}>
+        <div
+          // The same colours, and the same slow change between them, as the
+          // clock wears when it has the face to itself.
+          className={`tnum font-display text-hero leading-none tracking-tight transition-colors duration-(--duration-slow) ${
+            overTarget
+              ? 'text-overrun'
+              : leadIn !== null || poised
+                ? 'text-accent'
+                : started
+                  ? 'text-ink'
+                  : 'text-faint'
+          }`}
+        >
+          {leadIn !== null ? leadIn : formatElapsed(elapsedMs)}
+        </div>
+        <div
+          className={`tnum font-display text-hero leading-none tracking-tight transition-colors duration-(--duration-slow) ${
+            flowing ? 'text-ink' : 'text-faint'
+          }`}
+        >
+          {(flowing ? flow : 0).toFixed(1)}
+          <span className={`text-lead ${flowing ? 'text-muted' : ''}`}> g/s</span>
+        </div>
+      </div>
+
+      <TimerTrack
+        fill={fill}
+        shown={targetS !== null || counting}
+        lit={running || started || counting}
+        overTarget={overTarget}
+        waking={waking}
+      />
+
+      <div className="mt-4 min-h-[3rem]">{children}</div>
+      {error && <p className="mt-1.5 text-center text-caption text-muted">{error}</p>}
+    </section>
+  )
+}
+
+/**
+ * A hairline that fills to the target, then holds. With no target there is
+ * nothing to fill toward, so only the rule is drawn. Drawn the same under
+ * either face.
+ */
+function TimerTrack({
+  fill,
+  shown,
+  lit,
+  overTarget,
+  waking,
+}: {
+  /** 0 to 1. */
+  fill: number
+  /** Whether there is anything to fill toward. */
+  shown: boolean
+  /** Full strength once something is counting; dimmed while idle. */
+  lit: boolean
+  overTarget: boolean
+  waking: boolean
+}) {
+  return (
+    <div
+      className={`mx-auto mt-5 h-2 w-full max-w-[260px] overflow-hidden rounded-full bg-hairline ${
+        waking ? 'track-draw' : ''
+      }`}
+    >
+      {shown && (
+        <div
+          // Slid, not sized. The fill moves on every tick of the clock, ten
+          // times a second for minutes at a time, and animating `width` made
+          // the browser lay the page out again on each of them. A transform
+          // is composited: the page is laid out once and the bar is just
+          // redrawn. Slid rather than scaled, because a scaled pill squashes
+          // its own rounded end into a sliver at the start of a brew; a
+          // full-width bar sliding out from behind the track's clipped left
+          // edge keeps its round leading end the whole way. The colour gets
+          // the same slow change as the numeral above when the target is
+          // crossed.
+          className="h-full w-full rounded-full"
+          style={{
+            transform: `translateX(${(fill - 1) * 100}%)`,
+            opacity: lit ? 1 : 0.4,
+            backgroundColor: overTarget ? 'var(--overrun)' : 'var(--accent)',
+            transition: `transform 150ms linear, background-color var(--duration-slow) var(--ease-in-out)`,
+          }}
+        />
+      )}
+    </div>
   )
 }
 
