@@ -285,11 +285,17 @@ export function BrewDetail() {
       {brew.bag?.coffee && <BrewDialIn brew={brew} coffeeId={brew.bag.coffee.id} />}
 
       {/* Only for a brew a scale watched. Above the stages, because it is
-          what happened and they are what was planned. */}
+          what happened and they are what was planned; the plan is drawn
+          behind the pour all the same, as it was while it was being poured. */}
       {weightCurve && (
         <section className="mt-8">
           <SectionHeading>Pour</SectionHeading>
-          <WeightChart curve={weightCurve} />
+          <WeightChart
+            curve={weightCurve}
+            stages={brew.stages}
+            targetS={brew.target_time_s}
+            totalWaterG={totalWater}
+          />
         </section>
       )}
 

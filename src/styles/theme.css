@@ -610,6 +610,46 @@
   animation: controls-in var(--duration-base) var(--ease-out) 90ms both;
 }
 
+/* The pour graph's two movements, and there are only two.
+
+   The plan's outline draws itself in when the graph arrives, which is when
+   the brew starts: a fourth beat on the start sequence above, left to right,
+   the direction the clock is about to move along it. The path is given a
+   length of 1 (`pathLength`) so one dash is the whole line whatever the plan.
+   `backwards`, as everywhere: once it has run, the line is simply a line.
+
+   A weight down the side takes the ink when its pour begins. That is the
+   same boundary `stage-in` marks above the clock, at the same pace, so the
+   headline and the mark change hands together. It grows by transform and not
+   by font size, which would re-set the text on every frame of the change;
+   the box it scales from is its own, pinned at the right-hand edge, so the
+   column stays flush. */
+@keyframes plan-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@utility plan-draw {
+  stroke-dasharray: 1;
+  animation: plan-draw var(--duration-slow) var(--ease-out) backwards;
+}
+
+@utility jug-mark {
+  transform-box: fill-box;
+  transform-origin: right center;
+  transition:
+    fill 500ms var(--ease-out),
+    transform 500ms var(--ease-out);
+
+  &[data-current] {
+    transform: scale(1.18);
+  }
+}
+
 /* Handing over from one stage to the next.
 
    The brew screen had an authored entrance and nothing after it: the timer

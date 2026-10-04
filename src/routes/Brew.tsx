@@ -24,6 +24,7 @@ import { usePourEgg } from '../components/PourEgg'
 import { StagePlan } from '../components/StagePlan'
 import { StageTicker } from '../components/StageTicker'
 import { PourGraph } from '../components/PourGraph'
+import { prefetchPourChart } from '../components/pour/PourChartFrame'
 import { ScalePanel } from '../components/ScalePanel'
 import { useBrewSession } from '../lib/brewSession'
 import { useScale } from '../lib/scaleSession'
@@ -142,6 +143,12 @@ export function Brew() {
   )
 
   useStageCues(timer.running, timedStaged ? currentIndex : -1, overTarget)
+  // The graph is a chunk of its own and appears the moment the brew starts,
+  // as part of the start sequence. Asked for as soon as there is a plan it
+  // could draw, it is here long before anyone reaches for Start.
+  useEffect(() => {
+    if (timedStaged) prefetchPourChart()
+  }, [timedStaged])
 
   return (
     <>
