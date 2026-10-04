@@ -39,7 +39,7 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
-    version: 'v1.18',
+    version: 'v1.17.3',
     date: '2026-10-04',
     notes: [
       'The pour graph has a new look. The line is your plan, the fill is what you’ve poured so far, and every weight sits down the side like the marks on a jug.',
