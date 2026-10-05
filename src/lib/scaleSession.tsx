@@ -308,9 +308,17 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
         // opens it inside the tap that asked. The module is usually loaded by
         // the time the finger lifts (see `prefetch`).
         const mod = await loadLink()
-        const target = mode === 'remembered' ? device : await mod.chooseScale(mode)
-        if (!target) return
+        // Said before the picker, not after it. For most scales the picker is
+        // on screen at once and covers this, but a scale that goes by several
+        // names is listened for first in the app (`requestByName`), and those
+        // seconds would otherwise pass with a button that seems not to have
+        // been pressed.
         setStatus('connecting')
+        const target = mode === 'remembered' ? device : await mod.chooseScale(mode)
+        if (!target) {
+          setStatus('off')
+          return
+        }
         const opened = await mod.openScale(target, { onReading, onDrop: dropped }, {
           remembered: mode === 'remembered',
         })
