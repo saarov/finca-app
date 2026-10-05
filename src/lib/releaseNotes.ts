@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.17.4',
+    date: '2026-10-05',
+    notes: [
+      'The Acaia Pearl joins the Lunar and the Dot. Connect it in Settings and it does everything they do: the weight up top, the clock starting with the water, and every pour kept with its brew.',
+    ],
+  },
+  {
     version: 'v1.17.3',
     date: '2026-10-04',
     notes: [
