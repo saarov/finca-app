@@ -2,7 +2,8 @@
 //
 //   npm run scale:sim               a Timemore Black Mirror Dot
 //   npm run scale:sim -- --lunar    an Acaia Lunar
-//   npm run scale:sim -- --pearl    an Acaia Pearl S
+//   npm run scale:sim -- --pearl    an original Acaia Pearl
+//   npm run scale:sim -- --pearl-s  an Acaia Pearl S
 //
 // Advertises over Bluetooth as the scale would, offers its services, and
 // speaks its protocol — the same bytes lib/scale/dot.ts and lib/scale/acaia.ts
@@ -28,8 +29,10 @@
 // readings without pairing first, which is the thing most worth testing
 // before the scale arrives. `--no-pairing` turns that off. The Lunar needs no
 // pairing, but goes quiet five seconds after the phone's last heartbeat, as
-// the real one does. The Pearl is the Lunar under another name, plus the info
-// message a Pearl S sends as soon as it is identified.
+// the real one does. The original Pearl is that protocol under a name with no
+// "Pearl" in it, on the old service, where one characteristic both notifies
+// and takes commands. A Pearl S is the Lunar under another name, plus the
+// info message it sends as soon as it is identified.
 //
 // `--verbose` prints every write the phone makes, in hex.
 //
@@ -44,17 +47,18 @@
 // The first run asks for Bluetooth permission for the terminal app. If the
 // phone's list does not show the scale under its name, iOS may be using this
 // Mac's own name instead: rename the Mac (System Settings → General → About)
-// to something starting TIMEMORE, LUNAR or PEARL for the test.
+// to something starting TIMEMORE, LUNAR, PEARL or PROCH for the test.
 
 import CoreBluetooth
 import Foundation
 
 let args = CommandLine.arguments
 let pearl = args.contains("--pearl")
-/// Either Acaia: one protocol, and everything below that is not the Dot's.
-let acaia = pearl || args.contains("--lunar")
+let pearlS = args.contains("--pearl-s")
+/// Any Acaia: one protocol, and everything below that is not the Dot's.
+let acaia = pearl || pearlS || args.contains("--lunar")
 let pairing = !acaia && !args.contains("--no-pairing")
-let label = pearl ? "Acaia Pearl" : acaia ? "Acaia Lunar" : "Timemore Black Mirror Dot"
+let label = pearl || pearlS ? "Acaia Pearl" : acaia ? "Acaia Lunar" : "Timemore Black Mirror Dot"
 /// Every write from the phone, in hex — for finding where a connection stalls.
 let verbose = args.contains("--verbose")
 
@@ -67,9 +71,15 @@ struct Model {
     let command: CBUUID
 }
 
-let model = acaia
+let model = pearl
     ? Model(
-        name: pearl ? "PEARLS-SIM001" : "LUNAR-SIM001",
+        name: "PROCH-SIM001",
+        service: uuid("1820"),
+        notify: uuid("2A80"),
+        command: uuid("2A80"))
+    : acaia
+    ? Model(
+        name: pearlS ? "PEARLS-SIM001" : "LUNAR-SIM001",
         service: uuid("49535343-FE7D-4AE5-8FA9-9FAFD205E455"),
         notify: uuid("49535343-1E4D-4BD9-BA61-23C647249616"),
         command: uuid("49535343-8841-43F4-A8D4-ECBE34729BB3"))
@@ -169,10 +179,19 @@ final class Scale: NSObject, CBPeripheralManagerDelegate {
     func setUp() {
         var properties: CBCharacteristicProperties = [.notify]
         if pairing { properties.insert(.notifyEncryptionRequired) }
-        notifyCharacteristic = CBMutableCharacteristic(type: model.notify, properties: properties, value: nil, permissions: pairing ? [.readEncryptionRequired] : [.readable])
-        let command = CBMutableCharacteristic(type: model.command, properties: [.write, .writeWithoutResponse], value: nil, permissions: [.writeable])
+        // An original Pearl has one characteristic for both directions.
+        let shared = model.notify == model.command
+        if shared { properties.formUnion([.write, .writeWithoutResponse]) }
+        var permissions: CBAttributePermissions = pairing ? [.readEncryptionRequired] : [.readable]
+        if shared { permissions.insert(.writeable) }
+        notifyCharacteristic = CBMutableCharacteristic(type: model.notify, properties: properties, value: nil, permissions: permissions)
         let service = CBMutableService(type: model.service, primary: true)
-        service.characteristics = [notifyCharacteristic, command]
+        if shared {
+            service.characteristics = [notifyCharacteristic]
+        } else {
+            let command = CBMutableCharacteristic(type: model.command, properties: [.write, .writeWithoutResponse], value: nil, permissions: [.writeable])
+            service.characteristics = [notifyCharacteristic, command]
+        }
         manager.add(service)
     }
 
@@ -232,7 +251,7 @@ final class Scale: NSObject, CBPeripheralManagerDelegate {
             case 0x0B:
                 if !identified {
                     say("Phone identified itself.")
-                    if pearl {
+                    if pearlS {
                         send(ACAIA_INFO)
                         say("Sent the info message a Pearl S opens with.")
                     }

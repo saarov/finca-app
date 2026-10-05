@@ -1,8 +1,10 @@
+/// <reference types="web-bluetooth" />
 import { BleClient } from '@capacitor-community/bluetooth-le'
 import * as Dot from './dot'
 import * as Acaia from './acaia'
 import type { ScaleReading } from './reading'
 import type { ScaleModel } from './models'
+import { nativeApp } from '../native'
 
 export type { ScaleModel }
 
@@ -26,7 +28,8 @@ export type { ScaleModel }
  *   context; the LAN address the phone uses is not, so Web Bluetooth is
  *   missing there).
  *
- * So nothing below asks which phone it is on — only which scale.
+ * So nothing below asks which phone it is on — only which scale. The one
+ * exception is `requestByName`, for a scale with more than one name.
  */
 
 
@@ -59,19 +62,19 @@ export class UnknownScale extends Error {}
 const ACAIA_SERVICES = Object.values(Acaia.ACAIA_SERVICES).map((s) => s.service)
 
 /**
- * What the picker looks for, per model. One name prefix each — the plugin's
- * picker takes one — and every service the model might turn out to have,
+ * What the picker looks for, per model: the names the scale might go by,
+ * most likely first, and every service the model might turn out to have,
  * because Chrome refuses to touch a service that was not named up front.
  */
-const PICKER: Record<ScaleModel, { namePrefix: string; services: string[]; fallbackName: string }> = {
-  dot: { namePrefix: Dot.NAME_PREFIX, services: [Dot.DOT_SERVICE], fallbackName: 'Timemore scale' },
-  lunar: { namePrefix: Acaia.ACAIA_PREFIX.lunar, services: ACAIA_SERVICES, fallbackName: 'Acaia Lunar' },
-  pearl: { namePrefix: Acaia.ACAIA_PREFIX.pearl, services: ACAIA_SERVICES, fallbackName: 'Acaia Pearl' },
+const PICKER: Record<ScaleModel, { names: readonly string[]; services: string[]; fallbackName: string }> = {
+  dot: { names: [Dot.NAME_PREFIX], services: [Dot.DOT_SERVICE], fallbackName: 'Timemore scale' },
+  lunar: { names: Acaia.ACAIA_NAMES.lunar, services: ACAIA_SERVICES, fallbackName: 'Acaia Lunar' },
+  pearl: { names: Acaia.ACAIA_NAMES.pearl, services: ACAIA_SERVICES, fallbackName: 'Acaia Pearl' },
 }
 
 /** Whether a model speaks Acaia's protocol, which is every model that is not the Dot. */
 const isAcaia = (model: ScaleModel | undefined): model is Acaia.AcaiaModel =>
-  model !== undefined && model in Acaia.ACAIA_PREFIX
+  model !== undefined && model in Acaia.ACAIA_NAMES
 
 let initialised: Promise<void> | null = null
 
@@ -103,10 +106,7 @@ export async function chooseScale(model: ScaleModel): Promise<ScaleDevice> {
   }).catch(() => {})
   const picker = PICKER[model]
   try {
-    const device = await BleClient.requestDevice({
-      namePrefix: picker.namePrefix,
-      optionalServices: picker.services,
-    })
+    const device = await requestByName(picker.names, picker.services)
     return { id: device.deviceId, name: device.name ?? picker.fallbackName, model }
   } catch (e: unknown) {
     // Chrome says NotFoundError for a dismissed chooser; the native picker
@@ -115,6 +115,93 @@ export async function chooseScale(model: ScaleModel): Promise<ScaleDevice> {
     if (/cancel|NotFoundError/i.test(text)) throw new ScaleCancelled()
     throw e
   }
+}
+
+/**
+ * The picker, for a scale that might go by any of several names.
+ *
+ * The plugin's picker filters on one name prefix. That is the plugin's limit
+ * and not the platforms', and the two platforms are got round differently,
+ * which is the one place in this file that asks where it is running:
+ *
+ * - In the iOS app the list of scales is the plugin's own, drawn natively,
+ *   and one prefix is all it can be given. So the phone listens first, with
+ *   no list on screen, for which of the names is actually in the room
+ *   (`nameNearby`), and the picker is then opened for that one.
+ * - Web Bluetooth's chooser takes any number of filters; the plugin's web
+ *   half just never passes more than one. Its call to `requestDevice` is
+ *   intercepted for the length of this one and given a filter per name. The
+ *   plugin has to be the caller all the same, since a device it did not ask
+ *   for itself is one it will not connect to. Nothing here may be slow: the
+ *   chooser only opens inside the tap that asked for it.
+ *
+ * A model with one name goes straight to the plugin, as it always has.
+ */
+async function requestByName(names: readonly string[], services: string[]) {
+  if (names.length === 1) {
+    return BleClient.requestDevice({ namePrefix: names[0], optionalServices: services })
+  }
+  if (nativeApp()) {
+    const namePrefix = await nameNearby(names)
+    return BleClient.requestDevice({ namePrefix, optionalServices: services })
+  }
+  const bluetooth = navigator.bluetooth
+  const original = bluetooth.requestDevice
+  bluetooth.requestDevice = (options?: RequestDeviceOptions) =>
+    original.call(bluetooth, {
+      optionalServices: options?.optionalServices,
+      filters: names.map((namePrefix) => ({ namePrefix })),
+    })
+  try {
+    return await BleClient.requestDevice({ namePrefix: names[0], optionalServices: services })
+  } finally {
+    bluetooth.requestDevice = original
+  }
+}
+
+/** How long to listen for a name before giving up and asking for the likeliest. */
+const NAME_PATIENCE_MS = 5000
+/** How long to keep listening, once one name is heard, for a likelier one. */
+const NAME_SETTLE_MS = 800
+
+/**
+ * Listens for scales and answers with the name to ask the picker for: the
+ * earliest in the list that something nearby is using.
+ *
+ * Earliest, not first heard, so that two scales of one model from different
+ * years do not make the answer a matter of which one advertised sooner; a
+ * later name waits a moment for an earlier one to turn up. With nothing heard
+ * in time it is the first name, and the picker is left to say that no scale
+ * was found, which it does in the words set above.
+ */
+function nameNearby(names: readonly string[]): Promise<string> {
+  return new Promise((resolve) => {
+    let best = names.length
+    let settled = false
+    let settle: number | undefined
+    const finish = () => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(patience)
+      window.clearTimeout(settle)
+      // Stopped before the picker opens: the plugin refuses to start its own
+      // scan while this one is still running.
+      void BleClient.stopLEScan()
+        .catch(() => {})
+        .then(() => resolve(names[Math.min(best, names.length - 1)] ?? names[0]))
+    }
+    const patience = window.setTimeout(finish, NAME_PATIENCE_MS)
+    BleClient.requestLEScan({}, (result) => {
+      // The picker filters on the device's name, so that is what is matched;
+      // the advertised name is a second chance at the same answer.
+      const heard = [result.device.name, result.localName]
+      const index = names.findIndex((name) => heard.some((h) => h?.startsWith(name)))
+      if (index === -1 || index >= best) return
+      best = index
+      if (best === 0) finish()
+      else settle ??= window.setTimeout(finish, NAME_SETTLE_MS)
+    }).catch(finish)
+  })
 }
 
 /**

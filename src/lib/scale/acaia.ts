@@ -48,23 +48,29 @@ export const ACAIA_SERVICES = {
 export type AcaiaGeneration = keyof typeof ACAIA_SERVICES
 
 /**
- * The picker can filter on one name prefix, and Acaia names a scale after
- * its model rather than its maker. So each model Finca offers is asked for
- * by its own name, and is its own entry in Settings; the protocol below is
- * the same for all of them.
+ * The names a scale answers to, per model, most likely first.
  *
- * `PEARL` is deliberately the short one. A Pearl from 2021 on calls itself
- * `PEARL-…` and a Pearl S `PEARLS…`, and one prefix finds both (Decent's app
- * lists the two names separately and treats them alike).
+ * Acaia names a scale after its model rather than its maker, and has changed
+ * its mind about how. A Lunar from 2021 on is `LUNAR-…`; a Pearl from 2021 on
+ * is `PEARL-…` and a Pearl S `PEARLS…`, both found by `PEARL`. Before that,
+ * every Acaia called itself `ACAIA…` or, on later firmware, `PROCH…`,
+ * whatever the model: that is the original Pearl, the one with the FCC ID
+ * ending AC1000 on its back, which is the Pearl Finca was first asked to
+ * read. Decent's app sorts the same five names the same way.
  *
- * Not found by either: scales from before 2021, which call themselves
- * `ACAIA…` or `PROCH…` whatever the model. They would connect, on the
- * `legacy` service above, but they need a second and third name and the
- * picker takes one.
+ * So the Pearl has three names and the picker takes one, which `link.ts`
+ * works around in a different way on each side of the plugin. An old Lunar
+ * shares the old names and so turns up under the Pearl; it is the same
+ * protocol and reads the same. The Lunar keeps its one name because that
+ * path has been tried on a real scale and a second name would put it through
+ * the search below for nothing.
  */
-export const ACAIA_PREFIX = { lunar: 'LUNAR', pearl: 'PEARL' } as const
+export const ACAIA_NAMES = {
+  lunar: ['LUNAR'],
+  pearl: ['PEARL', 'PROCH', 'ACAIA'],
+} as const satisfies Record<string, readonly string[]>
 
-export type AcaiaModel = keyof typeof ACAIA_PREFIX
+export type AcaiaModel = keyof typeof ACAIA_NAMES
 
 /** How often the phone has to speak for the scale to keep talking. */
 export const HEARTBEAT_MS = 2000

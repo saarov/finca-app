@@ -1,6 +1,6 @@
 /**
  * Round 41: the Timemore Black Mirror Dot, the Acaia Lunar (`--lunar`) and the
- * Acaia Pearl (`--pearl`).
+ * Acaia Pearl: `--pearl` for the original, `--pearl-s` for a Pearl S.
  *
  * There is no scale in a test browser, so this one brings its own. A fake
  * `navigator.bluetooth` stands in for Chrome's, offering one device that
@@ -27,13 +27,18 @@ import { removeNewestBrews } from './support.mjs'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
 const save = process.argv.includes('--save')
-const model = process.argv.includes('--pearl') ? 'pearl' : process.argv.includes('--lunar') ? 'lunar' : 'dot'
-// The Lunar and the Pearl speak one protocol; what differs is the name and one message.
+const model =
+  ['pearl-s', 'pearl', 'lunar'].find((m) => process.argv.includes(`--${m}`))?.replace('-s', 's') ?? 'dot'
+// The Lunar and the Pearls speak one protocol. What differs is the name, the
+// service an old one offers, and one message from a Pearl S.
 const acaia = model !== 'dot'
+const CURRENT = '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+const LEGACY = '00001820-0000-1000-8000-00805f9b34fb'
 const MODEL = {
   dot: { label: 'Timemore Black Mirror Dot', name: 'TIMEMORE_Dot_TEST', prefix: 'TIMEMORE', service: '0000fff0-0000-1000-8000-00805f9b34fb' },
-  lunar: { label: 'Acaia Lunar', name: 'LUNAR-TEST01', prefix: 'LUNAR', service: '49535343-fe7d-4ae5-8fa9-9fafd205e455' },
-  pearl: { label: 'Acaia Pearl', name: 'PEARLS-TEST01', prefix: 'PEARL', service: '49535343-fe7d-4ae5-8fa9-9fafd205e455' },
+  lunar: { label: 'Acaia Lunar', name: 'LUNAR-TEST01', prefix: 'LUNAR', service: CURRENT },
+  pearl: { label: 'Acaia Pearl', name: 'PROCH-TEST01', prefix: 'PEARL', service: LEGACY },
+  pearls: { label: 'Acaia Pearl', name: 'PEARLS-TEST01', prefix: 'PEARL', service: CURRENT },
 }[model]
 console.log(`Scale: ${MODEL.label}`)
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
@@ -96,12 +101,16 @@ await page.addInitScript((model) => {
      * carries a checksum, and every ninth weight goes out with a wrong one
      * and a weight of 999.9 g, which must never reach the screen.
      *
-     * The Pearl is a Pearl S, the one that differs: under its own name, and
-     * sending an info message as soon as it is identified, which the driver
-     * Finca follows has to be told to ignore. It must be read past.
+     * Two Pearls, because they differ from the Lunar in different ways. The
+     * original (`pearl`) goes by a name with no "Pearl" in it, as every Acaia
+     * did before 2021, and offers the old service, where one characteristic
+     * both notifies and takes commands. A Pearl S (`pearls`) is a Lunar under
+     * another name, except that it sends an info message as soon as it is
+     * identified, which the driver Finca follows has to be told to ignore.
      */
-    name = model === 'pearl' ? 'PEARLS-TEST01' : 'LUNAR-TEST01'
-    service.uuid = '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+    const legacy = model === 'pearl'
+    name = { lunar: 'LUNAR-TEST01', pearl: 'PROCH-TEST01', pearls: 'PEARLS-TEST01' }[model]
+    service.uuid = legacy ? '00001820-0000-1000-8000-00805f9b34fb' : '49535343-fe7d-4ae5-8fa9-9fafd205e455'
     const sum = (payload) => {
       let even = 0, odd = 0
       payload.forEach((b, i) => (i % 2 === 0 ? (even = (even + b) & 255) : (odd = (odd + b) & 255)))
@@ -115,14 +124,17 @@ await page.addInitScript((model) => {
     const statusMsg = () => msg(0x08, [7, 82, 2, 0, 0, 0, 1])
     let identified = false
     let lastBeat = 0
-    notify = characteristic('49535343-1e4d-4bd9-ba61-23c647249616', { notify: true })
+    notify = characteristic(
+      legacy ? '00002a80-0000-1000-8000-00805f9b34fb' : '49535343-1e4d-4bd9-ba61-23c647249616',
+      legacy ? { notify: true, write: true, writeWithoutResponse: true } : { notify: true },
+    )
     Object.assign(notify, { startNotifications: async () => notify, stopNotifications: async () => {} })
     const write = async (dv) => {
       const bytes = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength))
       state.writes.push(bytes.join())
       const type = bytes[2]
       if (type === 0x0b) {
-        if (model === 'pearl' && !identified) {
+        if (model === 'pearls' && !identified) {
           state.infos += 1
           send(msg(0x07, [9, 1, 2, 3, 4, 5, 6, 7, 8]))
         }
@@ -148,11 +160,15 @@ await page.addInitScript((model) => {
       }
       if (type === 0x04) state.offset = state.grams
     }
-    commandCharacteristic = characteristic(
-      '49535343-8841-43f4-a8d4-ecbe34729bb3',
-      { write: true, writeWithoutResponse: true, notify: false },
-      { writeValueWithResponse: write, writeValueWithoutResponse: write },
-    )
+    if (legacy) {
+      commandCharacteristic = Object.assign(notify, { writeValueWithResponse: write, writeValueWithoutResponse: write })
+    } else {
+      commandCharacteristic = characteristic(
+        '49535343-8841-43f4-a8d4-ecbe34729bb3',
+        { write: true, writeWithoutResponse: true, notify: false },
+        { writeValueWithResponse: write, writeValueWithoutResponse: write },
+      )
+    }
   } else {
     /*
      * The Dot: weight frames as signed big-endian tenths of a gram as soon as
@@ -208,7 +224,7 @@ await page.addInitScript((model) => {
       device.dispatchEvent(new Event('gattserverdisconnected'))
     },
     getPrimaryServices: async () => [
-      Object.assign(service, { getCharacteristics: async () => [notify, commandCharacteristic] }),
+      Object.assign(service, { getCharacteristics: async () => [...new Set([notify, commandCharacteristic])] }),
     ],
     getPrimaryService: async () =>
       Object.assign(service, {
@@ -221,8 +237,13 @@ await page.addInitScript((model) => {
     configurable: true,
     value: {
       getAvailability: async () => true,
+      // Chrome lists a device only if one of the filters fits its name, and a
+      // chooser with nothing in it can only be dismissed.
       requestDevice: async (options) => {
         window.__requested = options
+        if (!options?.filters?.some((f) => f.namePrefix && name.startsWith(f.namePrefix))) {
+          throw new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError')
+        }
         return device
       },
       getDevices: async () => [device],
@@ -272,7 +293,17 @@ check(
     : writes.length >= 1,
   acaia ? 'it identifies itself and asks for weights' : 'the poll goes out on connect',
 )
+if (model.startsWith('pearl')) {
+  const asked = requested?.filters?.map((f) => f.namePrefix).join(', ')
+  check(asked === 'PEARL, PROCH, ACAIA', `a Pearl is asked for under every name one has gone by (${asked})`)
+}
 if (model === 'pearl') {
+  check(
+    writes.every((w) => w.startsWith('239,221')),
+    'and an original Pearl is spoken to on its one characteristic, which answers there too',
+  )
+}
+if (model === 'pearls') {
   const infos = await page.evaluate(() => window.__scale.infos)
   check(infos === 1, `and stays connected through the info message a Pearl S opens with (${infos} sent)`)
 }
@@ -334,7 +365,7 @@ await pourTo(45, 250, 6000)
 await page.waitForTimeout(1500)
 if (acaia) {
   const beats = await page.evaluate(() => window.__scale.beats)
-  check(beats >= 5, `the heartbeat keeps the ${model === 'pearl' ? 'Pearl' : 'Lunar'} talking (${beats} beats)`)
+  check(beats >= 5, `the heartbeat keeps the ${model === 'lunar' ? 'Lunar' : 'Pearl'} talking (${beats} beats)`)
 }
 const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('scale:curve') ?? 'null'))
 check(kept && kept.g.length > 10, `the curve is kept in storage as it records (${kept?.g.length ?? 0} steps)`)

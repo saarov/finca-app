@@ -18,11 +18,18 @@
  * that changes with a deploy.
  *
  * Time is Playwright's clock, so a minute of bloom passes in a moment.
+ *
+ * `--pearl` is a shorter run with a different scale: an original Acaia Pearl,
+ * which goes by a name the app cannot know in advance. The native picker
+ * takes one name, so the app listens for scales first and asks the picker
+ * for the name it heard; this checks that it does, on the path only the app
+ * takes, and that the Pearl is then read over the same hex.
  */
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
+const pearl = process.argv.includes('--pearl')
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
 
@@ -38,7 +45,7 @@ page.on('console', (m) => m.type() === 'error' && console.log('  console: ' + m.
 page.on('pageerror', (e) => console.log('  pageerror: ' + e.message))
 await page.clock.install()
 
-await page.addInitScript(() => {
+await page.addInitScript((pearl) => {
   localStorage.setItem('finca:installHintSeen', '1')
   localStorage.setItem('finca:grinderHintSeen', '1')
   // No count-in, so Start-by-hand runs straight away.
@@ -114,6 +121,86 @@ await page.addInitScript(() => {
     removeListener: async () => ({}),
   }
 
+  if (pearl) {
+    /*
+     * An original Pearl: named as every Acaia was before 2021, on the old
+     * service, where one characteristic notifies and takes commands. Silent
+     * until identified and asked. The scan hears a neighbour's kettle first,
+     * and the picker behaves as the plugin's does: it will not open while a
+     * scan is running, and lists only what fits the one name it is given.
+     */
+    const NAME = 'PROCH-IOS01'
+    const SERVICE = '00001820-0000-1000-8000-00805f9b34fb'
+    const CHARACTERISTIC = '00002a80-0000-1000-8000-00805f9b34fb'
+    const sum = (payload) => {
+      let even = 0, odd = 0
+      payload.forEach((b, i) => (i % 2 === 0 ? (even = (even + b) & 255) : (odd = (odd + b) & 255)))
+      return [even, odd]
+    }
+    const msg = (type, payload) => [0xef, 0xdd, type, ...payload, ...sum(payload)]
+    const weightMsg = (grams) => {
+      const raw = Math.round(Math.abs(grams) * 10)
+      return msg(0x0c, [8, 0x05, raw & 255, (raw >> 8) & 255, 0, 0, 1, grams < 0 ? 0x02 : 0])
+    }
+    let identified = false
+    let scanning = false
+    const written = async (o) => {
+      const type = parseInt(o.value.slice(4, 6), 16)
+      if (type === 0x0b) identified = true
+      if (type === 0x0c && identified && !scale.emitting) {
+        const key = `notification|${o.deviceId}|${SERVICE}|${CHARACTERISTIC}`
+        scale.emitting = setInterval(() => {
+          listeners.get(key)?.({ value: hex(weightMsg(scale.grams - scale.offset)) })
+        }, 100)
+      }
+      if (type === 0x04) scale.offset = scale.grams
+      return {}
+    }
+    Object.assign(scale, { scans: 0, heard: [] })
+    Object.assign(ble, {
+      requestLEScan: async () => {
+        scanning = true
+        scale.scans += 1
+        const hear = (deviceId, name) => {
+          if (!scanning) return
+          scale.heard.push(name)
+          listeners.get('onScanResult')?.({ device: { deviceId, name }, localName: name, rssi: -60 })
+        }
+        setTimeout(() => hear('kettle', 'Stagg EKG'), 100)
+        setTimeout(() => hear('pearl-ios', NAME), 300)
+        return {}
+      },
+      stopLEScan: async () => {
+        scanning = false
+        return {}
+      },
+      requestDevice: async (o) => {
+        window.__requested = o
+        if (scanning) throw new Error('Already scanning. Stopping now.')
+        if (!NAME.startsWith(o.namePrefix)) throw new Error('requestDevice cancelled.')
+        return { deviceId: 'pearl-ios', name: NAME }
+      },
+      getDevices: async () => ({ devices: [{ deviceId: 'pearl-ios', name: NAME }] }),
+      getServices: async () => ({
+        services: [
+          {
+            uuid: SERVICE,
+            characteristics: [
+              { uuid: CHARACTERISTIC, properties: { notify: true, write: true, writeWithoutResponse: true } },
+            ],
+          },
+        ],
+      }),
+      startNotifications: async () => ({}),
+      stopNotifications: async () => {
+        clearInterval(scale.emitting)
+        return {}
+      },
+      write: written,
+      writeWithoutResponse: written,
+    })
+  }
+
   const header = (name, promise, callback = []) => ({
     name,
     methods: [
@@ -141,7 +228,7 @@ await page.addInitScript(() => {
       return String(nextCallback++)
     },
   }
-})
+}, pearl)
 
 const calls = (plugin, method) =>
   page.evaluate(
@@ -169,6 +256,32 @@ await page.waitForTimeout(500)
 console.log('\nAt launch')
 check((await calls('FincaLiveActivity', 'end')).length >= 1, 'with no brew running, a leftover activity is cleared')
 check((await calls('FincaLiveActivity', 'start')).length === 0, 'and none is started')
+
+if (pearl) {
+  console.log('\nAn original Pearl, through the iOS plugin')
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Acaia Pearl' }).click()
+  await page.getByRole('button', { name: 'Disconnect' }).waitFor({ timeout: 15000 })
+  const heard = await page.evaluate(() => window.__scale)
+  check(heard.scans === 1, `the app listens for scales before opening the picker (${heard.heard.join(', ')})`)
+  const asked = await page.evaluate(() => window.__requested?.namePrefix)
+  check(asked === 'PROCH', `and asks the picker for the name it heard, with the scan stopped first ("${asked}")`)
+  check(await page.getByText('PROCH-IOS01').isVisible(), 'Settings names the scale')
+  await page.getByRole('link', { name: 'Brew' }).click()
+  await page.waitForSelector('section[aria-label="Scale"]', { timeout: 15000 })
+  await setGrams(380)
+  await page.waitForTimeout(600)
+  check(await page.getByText('380.0').first().isVisible().catch(() => false), 'the reading arrives as hex and reaches the screen')
+  await page.getByRole('button', { name: 'Tare' }).click()
+  await page.waitForTimeout(600)
+  check(
+    await page.locator('section[aria-label="Scale"] .font-display').first().innerText().then((t) => /^0\.0/.test(t)),
+    'and Tare zeros it',
+  )
+  await browser.close()
+  console.log(failures ? `\n${failures} failed` : '\nAll good')
+  process.exit(failures ? 1 : 0)
+}
 
 console.log('\nThe scale, through the iOS plugin')
 await page.getByRole('link', { name: 'Settings' }).click()
