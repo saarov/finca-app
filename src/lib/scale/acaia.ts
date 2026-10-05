@@ -1,7 +1,7 @@
 import type { ScaleReading } from './reading'
 
 /**
- * Acaia scales — the Lunar in particular — as bytes.
+ * Acaia scales, the Lunar and the Pearl, as bytes.
  *
  * Like `dot.ts`, this is the protocol and nothing else, so it can be read
  * against a capture without a scale in the room; `link.ts` moves the bytes.
@@ -12,7 +12,7 @@ import type { ScaleReading } from './reading'
  * src/scales/acaia.cpp, MIT), which is maintained by people with the scales
  * on their counters.
  *
- * It is a chattier protocol than the Dot's. A Lunar sends nothing until it
+ * It is a chattier protocol than the Dot's. An Acaia sends nothing until it
  * has been told who is asking and what to send, and it stops again unless it
  * hears from the phone every couple of seconds — see `HEARTBEAT_MS`.
  */
@@ -21,9 +21,9 @@ import type { ScaleReading } from './reading'
  * Three generations, three sets of UUIDs, one protocol. Which one a scale
  * has is found after connecting, from the services it actually offers.
  *
- * - `current`: the Lunar from 2021 on, and most Acaia scales since. A
- *   Microchip transparent-UART service, with separate characteristics for
- *   readings and commands.
+ * - `current`: the Lunar and the Pearl from 2021 on, the Pearl S, and most
+ *   Acaia scales since. A Microchip transparent-UART service, with separate
+ *   characteristics for readings and commands.
  * - `legacy`: older Lunars and Pearls. One characteristic does both.
  * - `umbra`: the Umbra line, which also moves the weight within its frame.
  */
@@ -49,12 +49,22 @@ export type AcaiaGeneration = keyof typeof ACAIA_SERVICES
 
 /**
  * The picker can filter on one name prefix, and Acaia names a scale after
- * its model — `LUNAR-…`, `PEARL…`, `PYXIS…` — rather than its maker. So the
- * picker asks for the Lunar by name, which is the one Finca is built for and
- * tested against. Another Acaia model would be one more entry in Settings
- * and a different prefix here; the protocol below already covers them.
+ * its model rather than its maker. So each model Finca offers is asked for
+ * by its own name, and is its own entry in Settings; the protocol below is
+ * the same for all of them.
+ *
+ * `PEARL` is deliberately the short one. A Pearl from 2021 on calls itself
+ * `PEARL-…` and a Pearl S `PEARLS…`, and one prefix finds both (Decent's app
+ * lists the two names separately and treats them alike).
+ *
+ * Not found by either: scales from before 2021, which call themselves
+ * `ACAIA…` or `PROCH…` whatever the model. They would connect, on the
+ * `legacy` service above, but they need a second and third name and the
+ * picker takes one.
  */
-export const LUNAR_PREFIX = 'LUNAR'
+export const ACAIA_PREFIX = { lunar: 'LUNAR', pearl: 'PEARL' } as const
+
+export type AcaiaModel = keyof typeof ACAIA_PREFIX
 
 /** How often the phone has to speak for the scale to keep talking. */
 export const HEARTBEAT_MS = 2000
@@ -189,8 +199,14 @@ export class AcaiaParser {
       return { kind: 'battery', percent: Math.max(0, Math.min(100, payload[1] & 0x7f)) }
     }
     // Timer, key presses, acknowledgements, info: nothing Finca reads yet. The
-    // Lunar's own start button arrives here as a key event, if one day it
+    // scale's own start button arrives here as a key event, if one day it
     // should start Finca's clock too.
+    //
+    // Info is worth a word, because the driver this follows does act on it: it
+    // takes an info message to mean the handshake went wrong and reconnects,
+    // except on a Pearl S, which sends one on every connection and would never
+    // get past it. Finca has never reconnected on one, so a Pearl S needs no
+    // exception here, only for this to stay a message that is read past.
     return null
   }
 }

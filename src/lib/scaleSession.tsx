@@ -326,7 +326,7 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
         if (quiet) return
         setError(
           mod && e instanceof mod.UnknownScale
-            ? 'That scale isn’t one Finca can read yet. It knows the Timemore Black Mirror Dot and the Acaia Lunar.'
+            ? 'That scale isn’t one Finca can read yet. It knows the Timemore Black Mirror Dot and the Acaia Lunar and Pearl.'
             : 'Couldn’t reach the scale. Check it’s on and close by, then try again.',
         )
       } finally {

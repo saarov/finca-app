@@ -17,8 +17,8 @@ export function ScaleSettings() {
   if (scale.status === 'unavailable') {
     return (
       <p className="text-caption leading-relaxed text-muted">
-        Finca can read a Timemore Black Mirror Dot or an Acaia Lunar over Bluetooth, but this
-        browser doesn’t offer Bluetooth. On Android, open Finca in Chrome.
+        Finca can read a Timemore Black Mirror Dot or an Acaia Lunar or Pearl over Bluetooth, but
+        this browser doesn’t offer Bluetooth. On Android, open Finca in Chrome.
       </p>
     )
   }
@@ -27,9 +27,10 @@ export function ScaleSettings() {
   const on = scale.status === 'on'
 
   // One button per model rather than one "Connect a scale". The phone's list
-  // of nearby devices can only be filtered on one name, and the two makers
-  // name their scales differently — so the model is asked first, and the
-  // list that follows shows only scales of that kind.
+  // of nearby devices can only be filtered on one name, and no two of these
+  // scales share one (Acaia names a scale after its model, not after itself)
+  // — so the model is asked first, and the list that follows shows only
+  // scales of that kind.
   if (!scale.device) {
     return (
       <>

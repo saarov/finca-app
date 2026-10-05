@@ -2,6 +2,7 @@
 //
 //   npm run scale:sim               a Timemore Black Mirror Dot
 //   npm run scale:sim -- --lunar    an Acaia Lunar
+//   npm run scale:sim -- --pearl    an Acaia Pearl S
 //
 // Advertises over Bluetooth as the scale would, offers its services, and
 // speaks its protocol — the same bytes lib/scale/dot.ts and lib/scale/acaia.ts
@@ -27,7 +28,8 @@
 // readings without pairing first, which is the thing most worth testing
 // before the scale arrives. `--no-pairing` turns that off. The Lunar needs no
 // pairing, but goes quiet five seconds after the phone's last heartbeat, as
-// the real one does.
+// the real one does. The Pearl is the Lunar under another name, plus the info
+// message a Pearl S sends as soon as it is identified.
 //
 // `--verbose` prints every write the phone makes, in hex.
 //
@@ -42,14 +44,17 @@
 // The first run asks for Bluetooth permission for the terminal app. If the
 // phone's list does not show the scale under its name, iOS may be using this
 // Mac's own name instead: rename the Mac (System Settings → General → About)
-// to something starting TIMEMORE or LUNAR for the test.
+// to something starting TIMEMORE, LUNAR or PEARL for the test.
 
 import CoreBluetooth
 import Foundation
 
 let args = CommandLine.arguments
-let lunar = args.contains("--lunar")
-let pairing = !lunar && !args.contains("--no-pairing")
+let pearl = args.contains("--pearl")
+/// Either Acaia: one protocol, and everything below that is not the Dot's.
+let acaia = pearl || args.contains("--lunar")
+let pairing = !acaia && !args.contains("--no-pairing")
+let label = pearl ? "Acaia Pearl" : acaia ? "Acaia Lunar" : "Timemore Black Mirror Dot"
 /// Every write from the phone, in hex — for finding where a connection stalls.
 let verbose = args.contains("--verbose")
 
@@ -62,9 +67,9 @@ struct Model {
     let command: CBUUID
 }
 
-let model = lunar
+let model = acaia
     ? Model(
-        name: "LUNAR-SIM001",
+        name: pearl ? "PEARLS-SIM001" : "LUNAR-SIM001",
         service: uuid("49535343-FE7D-4AE5-8FA9-9FAFD205E455"),
         notify: uuid("49535343-1E4D-4BD9-BA61-23C647249616"),
         command: uuid("49535343-8841-43F4-A8D4-ECBE34729BB3"))
@@ -107,6 +112,9 @@ func acaiaWeight(_ grams: Double) -> [UInt8] {
 }
 
 func acaiaStatus(_ percent: Int) -> [UInt8] { acaiaMessage(0x08, [7, UInt8(percent), 2, 0, 0, 0, 1]) }
+
+/// What a Pearl S says on connecting. The contents are not read by anything.
+let ACAIA_INFO = acaiaMessage(0x07, [9, 1, 2, 3, 4, 5, 6, 7, 8])
 
 // MARK: - The scale
 
@@ -184,13 +192,13 @@ final class Scale: NSObject, CBPeripheralManagerDelegate {
             say("Could not advertise: \(error.localizedDescription)")
             exit(1)
         }
-        say("Advertising as \(model.name)\(pairing ? " (pairing required, like the real Dot)" : ""). In Finca: Settings → Scale → \(lunar ? "Acaia Lunar" : "Timemore Black Mirror Dot").")
+        say("Advertising as \(model.name)\(pairing ? " (pairing required, like the real Dot)" : ""). In Finca: Settings → Scale → \(label).")
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, central: CBCentral, didSubscribeTo characteristic: CBCharacteristic) {
         subscribers.append(central)
-        say("Phone subscribed\(lunar ? ", waiting for it to identify itself" : ""): sending weights.")
+        say("Phone subscribed\(acaia ? ", waiting for it to identify itself" : ""): sending weights.")
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, central: CBCentral, didUnsubscribeFrom characteristic: CBCharacteristic) {
@@ -218,11 +226,17 @@ final class Scale: NSObject, CBPeripheralManagerDelegate {
     }
 
     func received(_ bytes: [UInt8]) {
-        if lunar {
+        if acaia {
             guard bytes.count >= 3, bytes[0] == 0xEF, bytes[1] == 0xDD else { return }
             switch bytes[2] {
             case 0x0B:
-                if !identified { say("Phone identified itself.") }
+                if !identified {
+                    say("Phone identified itself.")
+                    if pearl {
+                        send(ACAIA_INFO)
+                        say("Sent the info message a Pearl S opens with.")
+                    }
+                }
                 identified = true
             case 0x0C:
                 if identified && !asked { say("Phone asked for weights.") }
@@ -268,11 +282,11 @@ final class Scale: NSObject, CBPeripheralManagerDelegate {
 
         guard !subscribers.isEmpty, !quiet else { return }
 
-        if lunar {
+        if acaia {
             guard identified, asked else { return }
             let silent = Date().timeIntervalSince(lastHeartbeat) > 5
             if silent != wasQuiet {
-                say(silent ? "No heartbeat for 5 s: going quiet, as a Lunar does." : "Heartbeat back: talking again.")
+                say(silent ? "No heartbeat for 5 s: going quiet, as an Acaia does." : "Heartbeat back: talking again.")
                 wasQuiet = silent
             }
             if silent { return }
@@ -367,7 +381,7 @@ func say(_ text: String) {
 }
 
 let scale = Scale()
-print("Finca scale simulator — \(lunar ? "Acaia Lunar" : "Timemore Black Mirror Dot")")
+print("Finca scale simulator — \(label)")
 print("Commands: 18.4, +350, -18, pour 250 60, brew, shot, tare, clear, battery 15, quiet, q")
 
 // Commands come in on their own thread; the scale lives on the main one.

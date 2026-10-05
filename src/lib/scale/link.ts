@@ -55,6 +55,9 @@ export class ScaleCancelled extends Error {}
 /** Thrown when what was picked is not a scale this file can read. */
 export class UnknownScale extends Error {}
 
+/** Which generation an Acaia is cannot be known before connecting, so all three. */
+const ACAIA_SERVICES = Object.values(Acaia.ACAIA_SERVICES).map((s) => s.service)
+
 /**
  * What the picker looks for, per model. One name prefix each — the plugin's
  * picker takes one — and every service the model might turn out to have,
@@ -62,12 +65,13 @@ export class UnknownScale extends Error {}
  */
 const PICKER: Record<ScaleModel, { namePrefix: string; services: string[]; fallbackName: string }> = {
   dot: { namePrefix: Dot.NAME_PREFIX, services: [Dot.DOT_SERVICE], fallbackName: 'Timemore scale' },
-  lunar: {
-    namePrefix: Acaia.LUNAR_PREFIX,
-    services: Object.values(Acaia.ACAIA_SERVICES).map((s) => s.service),
-    fallbackName: 'Acaia Lunar',
-  },
+  lunar: { namePrefix: Acaia.ACAIA_PREFIX.lunar, services: ACAIA_SERVICES, fallbackName: 'Acaia Lunar' },
+  pearl: { namePrefix: Acaia.ACAIA_PREFIX.pearl, services: ACAIA_SERVICES, fallbackName: 'Acaia Pearl' },
 }
+
+/** Whether a model speaks Acaia's protocol, which is every model that is not the Dot. */
+const isAcaia = (model: ScaleModel | undefined): model is Acaia.AcaiaModel =>
+  model !== undefined && model in Acaia.ACAIA_PREFIX
 
 let initialised: Promise<void> | null = null
 
@@ -158,7 +162,7 @@ export async function openScale(
   if (lastError) throw lastError
 
   const services = await BleClient.getServices(device.id).catch(() => [])
-  const session = await (device.model === 'lunar'
+  const session = await (isAcaia(device.model)
     ? startAcaia(device.id, services, handlers)
     : startDot(device.id, services, handlers)
   ).catch(async (e: unknown) => {
@@ -234,7 +238,7 @@ async function startDot(deviceId: string, services: Services, handlers: ScaleHan
 }
 
 /* -------------------------------------------------------------------------- */
-/* Acaia Lunar                                                                 */
+/* Acaia: the Lunar and the Pearl                                              */
 /* -------------------------------------------------------------------------- */
 
 async function startAcaia(deviceId: string, services: Services, handlers: ScaleHandlers): Promise<Session> {

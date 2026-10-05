@@ -1,5 +1,6 @@
 /**
- * Round 41: the Timemore Black Mirror Dot, and the Acaia Lunar (`--lunar`).
+ * Round 41: the Timemore Black Mirror Dot, the Acaia Lunar (`--lunar`) and the
+ * Acaia Pearl (`--pearl`).
  *
  * There is no scale in a test browser, so this one brings its own. A fake
  * `navigator.bluetooth` stands in for Chrome's, offering one device that
@@ -26,10 +27,13 @@ import { removeNewestBrews } from './support.mjs'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
 const save = process.argv.includes('--save')
-const model = process.argv.includes('--lunar') ? 'lunar' : 'dot'
+const model = process.argv.includes('--pearl') ? 'pearl' : process.argv.includes('--lunar') ? 'lunar' : 'dot'
+// The Lunar and the Pearl speak one protocol; what differs is the name and one message.
+const acaia = model !== 'dot'
 const MODEL = {
   dot: { label: 'Timemore Black Mirror Dot', name: 'TIMEMORE_Dot_TEST', prefix: 'TIMEMORE', service: '0000fff0-0000-1000-8000-00805f9b34fb' },
   lunar: { label: 'Acaia Lunar', name: 'LUNAR-TEST01', prefix: 'LUNAR', service: '49535343-fe7d-4ae5-8fa9-9fafd205e455' },
+  pearl: { label: 'Acaia Pearl', name: 'PEARLS-TEST01', prefix: 'PEARL', service: '49535343-fe7d-4ae5-8fa9-9fafd205e455' },
 }[model]
 console.log(`Scale: ${MODEL.label}`)
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
@@ -50,7 +54,7 @@ await page.addInitScript((model) => {
   localStorage.setItem('finca:installHintSeen', '1')
   localStorage.setItem('finca:grinderHintSeen', '1')
 
-  const state = { grams: 0, offset: 0, writes: [], emitting: null, tick: 0, beats: 0 }
+  const state = { grams: 0, offset: 0, writes: [], emitting: null, tick: 0, beats: 0, infos: 0 }
   window.__scale = state
 
   const device = new EventTarget()
@@ -85,14 +89,18 @@ await page.addInitScript((model) => {
 
   let name, commandCharacteristic
 
-  if (model === 'lunar') {
+  if (model !== 'dot') {
     /*
-     * The Lunar: silent until it has been identified and asked for events,
+     * An Acaia: silent until it has been identified and asked for events,
      * and silent again five seconds after the last heartbeat. Every message
      * carries a checksum, and every ninth weight goes out with a wrong one
      * and a weight of 999.9 g, which must never reach the screen.
+     *
+     * The Pearl is a Pearl S, the one that differs: under its own name, and
+     * sending an info message as soon as it is identified, which the driver
+     * Finca follows has to be told to ignore. It must be read past.
      */
-    name = 'LUNAR-TEST01'
+    name = model === 'pearl' ? 'PEARLS-TEST01' : 'LUNAR-TEST01'
     service.uuid = '49535343-fe7d-4ae5-8fa9-9fafd205e455'
     const sum = (payload) => {
       let even = 0, odd = 0
@@ -113,7 +121,13 @@ await page.addInitScript((model) => {
       const bytes = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength))
       state.writes.push(bytes.join())
       const type = bytes[2]
-      if (type === 0x0b) identified = true
+      if (type === 0x0b) {
+        if (model === 'pearl' && !identified) {
+          state.infos += 1
+          send(msg(0x07, [9, 1, 2, 3, 4, 5, 6, 7, 8]))
+        }
+        identified = true
+      }
       if (type === 0x0c && identified) {
         lastBeat = Date.now()
         startEmitting(() => {
@@ -253,11 +267,15 @@ await page.waitForTimeout(1500)
 check(await page.getByText('82% battery').isVisible(), 'and reads the battery out of a frame that shared a notification')
 const writes = await page.evaluate(() => window.__scale.writes)
 check(
-  model === 'lunar'
+  acaia
     ? writes.some((w) => w.split(',')[2] === '11') && writes.some((w) => w.split(',')[2] === '12')
     : writes.length >= 1,
-  model === 'lunar' ? 'it identifies itself and asks for weights' : 'the poll goes out on connect',
+  acaia ? 'it identifies itself and asks for weights' : 'the poll goes out on connect',
 )
+if (model === 'pearl') {
+  const infos = await page.evaluate(() => window.__scale.infos)
+  check(infos === 1, `and stays connected through the info message a Pearl S opens with (${infos} sent)`)
+}
 
 console.log('\nThe dose, off the scale')
 // Through the tab bar, not page.goto: a reload ends a Web Bluetooth link, and
@@ -268,7 +286,7 @@ check(true, 'the scale panel is on the Brew tab, connection kept across the navi
 await setGrams(18.4)
 await page.waitForTimeout(600)
 check((await shown()) === 18.4, `the panel shows the weight (${await shown()})`)
-// Sampled for two seconds. On the Lunar a corrupted 999.9 g goes out every
+// Sampled for two seconds. On an Acaia a corrupted 999.9 g goes out every
 // ninth message; one slipping past the checksum would show up here.
 const samples = []
 for (let i = 0; i < 20; i++) {
@@ -314,9 +332,9 @@ check(await page.getByText(/\d+\.\d g\/s/).isVisible(), 'and the flow shows whil
 await page.waitForTimeout(2000)
 await pourTo(45, 250, 6000)
 await page.waitForTimeout(1500)
-if (model === 'lunar') {
+if (acaia) {
   const beats = await page.evaluate(() => window.__scale.beats)
-  check(beats >= 5, `the heartbeat keeps the Lunar talking (${beats} beats)`)
+  check(beats >= 5, `the heartbeat keeps the ${model === 'pearl' ? 'Pearl' : 'Lunar'} talking (${beats} beats)`)
 }
 const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('scale:curve') ?? 'null'))
 check(kept && kept.g.length > 10, `the curve is kept in storage as it records (${kept?.g.length ?? 0} steps)`)
