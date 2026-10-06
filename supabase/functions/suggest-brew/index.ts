@@ -34,6 +34,9 @@
  * could be found about the grinder, the grind comes back in words with a note
  * that says so, rather than as a number on a scale nobody checked.
  *
+ * A pour-over asked for without saying what kind of cup is wanted comes back
+ * as a choice of cups, each a recipe of its own (see cups.ts).
+ *
  * The key, the JWT check and the daily allowance are the same as scan-bag's;
  * see _shared/common.ts. The two share one allowance.
  */
@@ -56,6 +59,7 @@ import {
   type GrinderScale,
 } from './grinder.ts'
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
+import { CUP_QUESTIONS, CUP_RULES, otherCups, settleCups } from './cups.ts'
 
 /**
  * What Claude needs to know about each method to fill the Brew tab in —
@@ -185,6 +189,24 @@ const TOOL = {
   },
 }
 
+/**
+ * Pour-over's tool: the same, with the cups (see cups.ts). The two questions
+ * go straight after the verdict and the other cups after everything else,
+ * because a strict tool is answered in the order its schema is written.
+ */
+const { photo_shows: PHOTO_SHOWS, verdict: VERDICT, ...RECIPE_FIELDS } = TOOL.input_schema.properties
+const POUR_FIELDS = {
+  photo_shows: PHOTO_SHOWS,
+  verdict: VERDICT,
+  ...CUP_QUESTIONS,
+  ...RECIPE_FIELDS,
+  other_cups: otherCups(RECIPE_FIELDS),
+}
+const POUR_TOOL = {
+  ...TOOL,
+  input_schema: { type: 'object', properties: POUR_FIELDS, required: Object.keys(POUR_FIELDS) },
+}
+
 const PROMPT = `You are an experienced barista helping someone set up their next brew in a coffee app. Design one recipe for the method below, for the coffee in the photo and/or description, and fill it in with the suggest_recipe tool.
 
 Method: {method}
@@ -213,7 +235,7 @@ How to decide:
 - If they have brewed this same coffee before, start from their best-rated brew of it and adjust using its rating and their grind note rather than starting over.
 - The grind: {grind_rule}
 - Keep it practical for a home brewer: round numbers, nothing exotic.
-- The summary talks to them directly ("you"), in the voice of someone who brews coffee, not a manual.`
+- The summary talks to them directly ("you"), in the voice of someone who brews coffee, not a manual.{cups}`
 
 const MECHANISM_WORDS: Record<string, string> = {
   clicks: 'a whole number of clicks',
@@ -383,7 +405,11 @@ Deno.serve(async (req) => {
   const hasGrinds =
     grindExamples.length > 0 || brews.some((b) => b && typeof b === 'object' && 'grind' in b && b.grind)
 
+  // The cups go in before anything of theirs does, so words typed into the
+  // box cannot be mistaken for the placeholder.
+  const cups = method === 'pourover'
   const prompt = PROMPT.replace('{method}', METHODS[method])
+    .replace('{cups}', cups ? CUP_RULES : '')
     .replace('{grinder}', grinderLine(grinder, scale, words))
     .replace('{format}', words ? 'words' : 'numbers on their grinder')
     .replace('{grind_examples}', grindExamples.length ? grindExamples.map((g) => `"${g}"`).join(', ') : 'none yet')
@@ -400,10 +426,10 @@ Deno.serve(async (req) => {
 
   // Medium effort: a recipe is a judgement across the coffee, the method and
   // their own history, more than extraction and less than a hard problem.
-  const answer = await callTool(apiKey, TOOL, content, { maxTokens: 8000, effort: 'medium' })
+  const answer = await callTool(apiKey, cups ? POUR_TOOL : TOOL, content, { maxTokens: 8000, effort: 'medium' })
   if ('failed' in answer) return answer.failed
 
-  const { verdict, photo_shows, ...suggestion } = answer.input
+  const { verdict, photo_shows, cup_asked, ...suggestion } = answer.input
   // A photo that is not of a bag, with nothing else to go on instead, is
   // refused here whatever the verdict said. A saved coffee is something
   // else to go on: its photo was only ever a supplement.
@@ -417,6 +443,10 @@ Deno.serve(async (req) => {
     const reason = typeof verdict === 'string' ? verdict : 'too_little'
     return reply(422, { error: 'unusable', reason, grinder_scale: scale })
   }
-  settleGrind(suggestion, { grinder, scale, words, lookupFailed })
+  const grind = { grinder, scale, words, lookupFailed }
+  settleGrind(suggestion, grind)
+  // With nothing written there was nothing to ask with, whatever the answer
+  // says; with words, the answer to the question decides.
+  if (cups) settleCups(suggestion, Boolean(text) && cup_asked === true, (cup) => settleGrind(cup, grind))
   return reply(200, { suggestion, grinder_scale: scale })
 })
