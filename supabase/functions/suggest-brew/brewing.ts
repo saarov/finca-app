@@ -22,6 +22,13 @@
  * That is the same arrangement as `photo_shows`: a narrow question asked
  * beside the answer, and acted on here.
  *
+ * Naming a line is not the same as keeping to it, and the first real answers
+ * showed where it slips: a coffee called "fresh" with no roast date given,
+ * the line about dark roasts applied to a medium one, and a last pour said
+ * to "keep the cup smooth and balanced", which is a sentence and not a
+ * reason. The rules now name each of those. They are the part of this that
+ * only reading real answers can check.
+ *
  * Looked up once, by hand, rather than searched on each suggestion (which is
  * how a grinder is found, grinder.ts): what a bloom does is not different
  * from one bag to the next, a search adds seconds to every wait, and a
@@ -66,6 +73,10 @@ const REFERENCE = `What each step does. This is the only ground for a reason; no
 const RULES = `Why each step:
 - For every pour, for the drawdown, for the ratio and for the temperature, give "why": one plain sentence, at most 120 characters, on what it does for this cup of this coffee. In "basis", name the line of "What each step does" it rests on.
 - Only what those lines support, said for this recipe: why this bloom is the length it is, why the water is divided this way. If no line supports a reason, "basis" is "none" and "why" is empty. Do not reach for one.
+- A line supports what it says and no more. One about light or dark roasts says nothing of a medium roast: for a roast it does not name, say what the lever does (hotter water extracts more) without claiming this coffee needs it.
+- Nothing about the coffee that was not given. It is "fresh" only if days off roast is given and is under about three weeks; its roast level is the one stated, or left out.
+- Nothing is better than something vague. A sentence that would only say a pour "finishes the water", "keeps it balanced" or "keeps it smooth" is not a reason: "basis" is "none".
+- Say a reason once. When several pours share one, give it on the first of them and leave the others empty with "basis" "none".
 - No figures in it (no grams, seconds or degrees, which are shown beside it), and no sources named. Talk to them directly, as in the summary.`
 
 /** Appended to the prompt when reasons are asked for. */
