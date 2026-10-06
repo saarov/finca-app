@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useBrewSession } from '../lib/brewSession'
 import { current, dismissNotice, startNotices, useNotices, type Notice } from '../lib/notices'
+import { NoticeContent } from './NoticeContent'
 import { Sheet, useOpenSheets } from './Sheet'
-import { Button } from './ui'
 
 /**
  * A message from the owner, as a sheet.
@@ -108,41 +108,17 @@ export function NoticeSheet() {
   return (
     <Sheet open={showing !== null} title={showing?.title ?? ''} onClose={dismiss}>
       {showing && (
-        <div className="space-y-5">
-          <div className="space-y-3">
-            {showing.body.split(/\n{2,}/).map((paragraph, i) => (
-              <p key={i} className="whitespace-pre-line text-body leading-relaxed text-muted">
-                {paragraph}
-              </p>
-            ))}
-          </div>
-          {showing.link ? (
-            <div className="space-y-2.5">
-              <Button
-                variant="primary"
-                full
-                className="py-3.5"
-                onClick={() => {
-                  const to = showing.link
-                  dismiss()
-                  if (to) navigate(to)
-                }}
-              >
-                {showing.linkLabel ?? 'Take a look'}
-              </Button>
-              {/* "Not now", as the grinder sheet says it, and not "Close": the
-                  backdrop is already a button by that name, and two controls
-                  with one name is one too many for a screen reader. */}
-              <Button variant="quiet" full onClick={dismiss}>
-                Not now
-              </Button>
-            </div>
-          ) : (
-            <Button variant="primary" full className="py-3.5" onClick={dismiss}>
-              Got it
-            </Button>
-          )}
-        </div>
+        <NoticeContent
+          body={showing.body}
+          link={showing.link}
+          linkLabel={showing.linkLabel}
+          onDismiss={dismiss}
+          onFollow={() => {
+            const to = showing.link
+            dismiss()
+            if (to) navigate(to)
+          }}
+        />
       )}
     </Sheet>
   )

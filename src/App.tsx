@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { AuthProvider, useAuth } from './lib/auth'
 import { BrewSessionProvider } from './lib/brewSession'
 import { ScaleSessionProvider } from './lib/scaleSession'
@@ -27,6 +27,13 @@ import { BrewDetail } from './routes/BrewDetail'
 import { BrewEdit } from './routes/BrewEdit'
 import { BrewShare } from './routes/BrewShare'
 import { Settings } from './routes/Settings'
+
+/**
+ * The owner's admin screen, in a chunk of its own. One account opens it, so
+ * nobody else's phone should download it; the route is here for everyone,
+ * and what it loads is not.
+ */
+const Admin = lazy(() => import('./routes/Admin').then((mod) => ({ default: mod.Admin })))
 
 export function App() {
   if (!isConfigured) return <Setup />
@@ -109,6 +116,14 @@ function Gate() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/whats-new" element={<WhatsNew />} />
+            <Route
+              path="/admin"
+              element={
+                <Suspense fallback={<Loading label="" />}>
+                  <Admin />
+                </Suspense>
+              }
+            />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>

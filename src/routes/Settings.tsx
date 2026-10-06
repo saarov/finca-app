@@ -4,6 +4,8 @@ import { Screen } from '../components/Screen'
 import { FincaMark } from '../components/FincaMark'
 import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
+import { useIsAdmin } from '../lib/adminAccess'
+import { IconChevron } from '../components/Icons'
 import { deleteAccount } from '../lib/db'
 import { GrindersSettings } from '../components/GrindersSettings'
 import { ScaleSettings } from '../components/ScaleSettings'
@@ -26,6 +28,7 @@ export function Settings() {
   const navigate = useNavigate()
   const { preference, setPreference } = useTheme()
   const { startDelayS, setStartDelayS } = useStartDelay()
+  const admin = useIsAdmin()
 
 
   // Typed out in full rather than a second tap. Everything here goes at once
@@ -157,6 +160,25 @@ export function Settings() {
           </button>
         )}
       </section>
+
+      {/* The way in to the owner's screen, for the one account that has it.
+          Not shown while the question is still out, so it never flashes up
+          for anybody else. Hiding it is not what protects the screen: see
+          lib/adminAccess.ts. */}
+      {admin && (
+        <section className="mt-9">
+          <SectionHeading>Admin</SectionHeading>
+          <Link to="/admin" className="press flex items-center gap-3 rounded-lg bg-surface px-5 py-4 shadow-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-semibold text-ink">Notices and people</span>
+              <span className="mt-0.5 block text-caption text-muted">
+                Send a note to the app, and see who is in it.
+              </span>
+            </span>
+            <IconChevron className="h-4 w-4 shrink-0 text-faint" />
+          </Link>
+        </section>
+      )}
 
       <section className="mt-10 border-t border-hairline pt-6">
         <Label>About</Label>
