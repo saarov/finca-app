@@ -45,9 +45,9 @@ export function Privacy() {
           </P>
           <P>
             The last time you had the app open: a single time, overwritten rather than added to,
-            so there is no history of when you use it. It is there so that a message I send to
-            whoever is using Finca right now reaches the right phones. And for each message sent
-            to you that way, whether you have closed it.
+            so there is no history of when you use it. I can see it beside your address, and it
+            is how a message I send to whoever is using Finca right now reaches the right phones.
+            And for each message sent to you that way, whether you have closed it.
           </P>
           <P>That is the whole list. There is nothing else, and nothing is inferred about you.</P>
         </Section>
