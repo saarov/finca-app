@@ -11,6 +11,7 @@ import { Toaster } from './components/Toaster'
 import { ShareOffer } from './components/ShareOffer'
 import { VersionNote } from './components/VersionNote'
 import { FunFact } from './components/FunFact'
+import { NoticeSheet } from './components/NoticeSheet'
 import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
 import { NewPassword } from './routes/NewPassword'
@@ -128,6 +129,9 @@ function Gate() {
           <VersionNote />
           <ShareOffer />
         </div>
+        {/* A message from the owner. Inside the brew session because the one
+            thing it must know before appearing is whether a brew is running. */}
+        <NoticeSheet />
         <BottomNav />
       </ScaleSessionProvider>
     </BrewSessionProvider>

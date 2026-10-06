@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Sheet } from './Sheet'
+import { Sheet, useOpenSheets } from './Sheet'
 import { Button } from './ui'
 import { activeGrinders, grindersKnown } from '../lib/grinders'
 import type { Grinder } from '../lib/types'
@@ -19,16 +19,23 @@ import type { Grinder } from '../lib/types'
  * Kept on the phone, like the install sheet's flag. Never over a brew in
  * progress, and never before the grinders have been read — an empty list
  * while the read is out is not the same as having none.
+ *
+ * And never on top of another sheet. A notice from the owner
+ * (NoticeSheet.tsx) is due at about the same moment after a launch, and which
+ * of the two is ready first depends on which read came back first. Whichever
+ * it is, the other waits for it to be closed. Its own sheet counts once it is
+ * open, which is harmless: by then the timer below has already fired.
  */
 const SEEN_KEY = 'finca:grinderHintSeen'
 
 export function GrinderHint({ grinders, brewing }: { grinders: Grinder[] | null; brewing: boolean }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const covered = useOpenSheets() > 0
   const missing = grinders !== null && grindersKnown() && activeGrinders(grinders).length === 0
 
   useEffect(() => {
-    if (!missing || brewing) return
+    if (!missing || brewing || covered) return
     try {
       if (localStorage.getItem(SEEN_KEY)) return
     } catch {
@@ -37,7 +44,7 @@ export function GrinderHint({ grinders, brewing }: { grinders: Grinder[] | null;
     // A beat after the tab settles, so it arrives rather than ambushes.
     const timer = window.setTimeout(() => setOpen(true), 900)
     return () => window.clearTimeout(timer)
-  }, [missing, brewing])
+  }, [missing, brewing, covered])
 
   const dismiss = () => {
     try {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 /**
  * A bottom sheet you can throw away.
@@ -29,6 +29,32 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
  * Escape key, and every effect on a desktop and on the scripts that drive it.
  */
 const openSheets: symbol[] = []
+
+/**
+ * How many sheets are open, for something that must not arrive on top of one.
+ *
+ * A notice from the owner (components/NoticeSheet.tsx) can turn up at any
+ * moment, and the save sheet, the suggester and the dial-in assistant are all
+ * things somebody is in the middle of. It waits for this to read zero. The
+ * count includes the asker's own sheet once that is open, so it is a
+ * question to ask before opening and not after.
+ */
+const sheetWatchers = new Set<() => void>()
+
+function sheetsChanged(): void {
+  for (const watcher of sheetWatchers) watcher()
+}
+
+function watchSheets(watcher: () => void): () => void {
+  sheetWatchers.add(watcher)
+  return () => {
+    sheetWatchers.delete(watcher)
+  }
+}
+
+export function useOpenSheets(): number {
+  return useSyncExternalStore(watchSheets, () => openSheets.length)
+}
 
 /** Past this share of the sheet's height, releasing sends it the rest of the way. */
 const DISMISS_FRACTION = 0.5
@@ -102,6 +128,7 @@ export function Sheet({
 
     const self = identity.current
     openSheets.push(self)
+    sheetsChanged()
 
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -121,6 +148,7 @@ export function Sheet({
       window.removeEventListener('keydown', onKey)
       const at = openSheets.lastIndexOf(self)
       if (at !== -1) openSheets.splice(at, 1)
+      sheetsChanged()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, dismissible])
