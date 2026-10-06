@@ -36,6 +36,7 @@
 import { chromium, devices } from 'playwright'
 import { mkdir, readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { fakeRealtime } from './support.mjs'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
 const out = process.env.OUT ?? '/path/to/finca/.shots/admin'
@@ -134,7 +135,9 @@ await page.route('**/rest/v1/rpc/admin_recall_notice', (route) => {
   sent = sent.filter((n) => n.id !== id)
   return route.fulfill({ status: 204, body: '' })
 })
-// The screen's owner is a user too, and would otherwise check in for real.
+// The screen's owner is a user too, and would otherwise check in for real,
+// and open a socket to the real Realtime to hear about notices.
+await fakeRealtime(page)
 await page.route('**/rest/v1/rpc/check_in', (route) => json(route, []))
 await page.route('**/rest/v1/rpc/mark_notice_seen', (route) => route.fulfill({ status: 204, body: '' }))
 

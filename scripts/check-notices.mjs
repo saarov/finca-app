@@ -23,8 +23,19 @@
  *   - a link opens a screen of the app, and a link that is not a path inside
  *     the app is not offered;
  *   - two waiting are shown one at a time, oldest first;
- *   - an open app picks a new one up by itself within the half minute, and a
- *     hidden app does not check in at all.
+ *   - told by the database that something changed, an open app asks at once
+ *     and shows the notice in a couple of seconds: without waiting out the
+ *     gap between check-ins, and again if the signal arrived while a
+ *     check-in was already in the air;
+ *   - a notice recalled while it was being held is dropped at once;
+ *   - it listens on one private topic, with its sign-in token, only while it
+ *     is on screen, and a refused socket is tried again at the half minute
+ *     and not every few seconds;
+ *   - with the socket refused, an open app still picks a new one up by
+ *     itself within the half minute, and a hidden app does not check in.
+ *
+ * Realtime is answered here too (`fakeRealtime` in support.mjs), so the
+ * socket never leaves the browser.
  *
  * What it says nothing about: the SQL — who is online, who gets a receipt —
  * and `npm run notify`. Those need the real database.
@@ -40,7 +51,7 @@
 import { chromium, devices } from 'playwright'
 import { mkdir, readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { removeNewestBrews } from './support.mjs'
+import { fakeRealtime, removeNewestBrews } from './support.mjs'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
 const out = process.env.OUT ?? '/path/to/finca/.shots/notices'
@@ -75,10 +86,17 @@ const browser = await chromium.launch()
 const page = await browser.newPage({ ...devices['iPhone 15 Pro'] })
 page.on('console', (m) => m.type() === 'error' && console.log('  console: ' + m.text()))
 
-await page.route('**/rest/v1/rpc/check_in', (route) => {
+/** Hold the next check-in's answer back this long, and answer it with what was true when it was asked. */
+let slowNext = 0
+await page.route('**/rest/v1/rpc/check_in', async (route) => {
   checkIns++
-  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(waiting) })
+  const asked = JSON.stringify(waiting)
+  const delay = slowNext
+  slowNext = 0
+  if (delay) await new Promise((res) => setTimeout(res, delay))
+  return route.fulfill({ status: 200, contentType: 'application/json', body: asked })
 })
+const realtime = await fakeRealtime(page)
 await page.route('**/rest/v1/rpc/mark_notice_seen', (route) => {
   marked.push(JSON.parse(route.request().postData() ?? '{}').p_notice)
   return route.fulfill({ status: 204, body: '' })
@@ -296,14 +314,92 @@ try {
   check((await page.locator('div[role="dialog"]').count()) === 0, 'and then nothing')
 
   /* ---------------------------------------------------------------------- */
-  console.log('picked up while the app is open (half a minute)')
+  console.log('told at once')
   waiting = []
   await reload()
   await page.waitForTimeout(1500)
+  const join = realtime.joins.at(-1)
+  check(join?.topic === 'realtime:notices', 'the app listens on the notices topic')
+  check(join?.payload?.config?.private === true, 'as a private channel, so only a signed-in account is let in')
+  check(typeof join?.payload?.access_token === 'string' && join.payload.access_token.length > 20, 'and says who it is')
+
+  // A second and a half after a check-in: well inside the five seconds that
+  // keep ordinary check-ins apart. A signal is not made to wait them out.
+  const instant = notice('Check: told at once')
+  let asksBefore = checkIns
+  waiting = [instant]
+  let t0 = Date.now()
+  realtime.signal('sent')
+  check(await appears(instant.title, 5000), `a signal brings it up in a couple of seconds (${((Date.now() - t0) / 1000).toFixed(1)}s), not half a minute`)
+  check(checkIns === asksBefore + 1, 'by asking once, straight away')
+  await sheet(instant.title).getByRole('button', { name: 'Got it' }).click()
+
+  console.log('a signal while a check-in is in the air')
+  waiting = []
+  await page.waitForTimeout(5500)
+  // The check-in a return to the front makes, slowed, and answered with what
+  // was true when it was asked: nothing. The notice is written while it is
+  // out, and the signal for it must not be swallowed by "one is already out".
+  slowNext = 2000
+  asksBefore = checkIns
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.waitForTimeout(300)
+  const late = notice('Check: sent while asking')
+  waiting = [late]
+  t0 = Date.now()
+  realtime.signal('sent')
+  check(await appears(late.title, 7000), `it is asked for again as soon as the first answer lands (${((Date.now() - t0) / 1000).toFixed(1)}s)`)
+  check(checkIns === asksBefore + 2, 'one more check-in, not a stream of them')
+  await sheet(late.title).getByRole('button', { name: 'Got it' }).click()
+
+  console.log('recalled while it was being held')
+  const taken = notice('Check: taken back')
+  waiting = [taken]
+  await page.goto(`${base}/beans/new`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(1500)
+  waiting = []
+  realtime.signal('recalled')
+  await page.waitForTimeout(1200)
+  await page.goBack()
+  check(await staysAway(taken.title), 'a notice recalled while held behind a form never appears')
+
+  console.log('only while it is on screen')
+  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(1500)
+  const leavesBefore = realtime.leaves
+  const joinsBefore = realtime.joins.length
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForTimeout(1500)
+  check(realtime.leaves === leavesBefore + 1, 'hidden, it stops listening')
+  const hiddenAsks = checkIns
+  realtime.signal('sent')
+  await page.waitForTimeout(1500)
+  check(checkIns === hiddenAsks, 'and a signal it should not hear does nothing')
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForTimeout(1500)
+  check(realtime.joins.length === joinsBefore + 1, 'back in front, it listens again, afresh')
+
+  /* ---------------------------------------------------------------------- */
+  console.log('with the socket refused (half a minute)')
+  realtime.refuse = true
+  waiting = []
+  await reload()
+  const refusedFrom = realtime.joins.length
+  await page.waitForTimeout(12_000)
+  // Left to itself the client retries a refused join after one second, then
+  // two, then five: three or four more in this time.
+  check(realtime.joins.length - refusedFrom <= 0, `a refused join is not retried every few seconds (${realtime.joins.length - refusedFrom} more in 12s)`)
   const live = notice('Check: sent to an open app')
   waiting = [live]
   const sentAt = Date.now()
-  check(await appears(live.title, 36_000), `an open app shows it by itself (${Math.round((Date.now() - sentAt) / 1000)}s)`)
+  check(await appears(live.title, 36_000), `an open app still shows it by itself (${Math.round((Date.now() - sentAt) / 1000)}s)`)
+  check(realtime.joins.length === refusedFrom + 1, 'and the half minute is when it tries the socket again')
   // Dragged away rather than answered: the backdrop is the same gesture's
   // other half, and both have to count.
   await page.locator('div[role="dialog"] > button[aria-label="Close"]').click({ position: { x: 20, y: 20 } })

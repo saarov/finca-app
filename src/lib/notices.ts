@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 
 /**
@@ -21,18 +22,41 @@ import { supabase } from './supabase'
  * whatever was sent, by the same request that made them count.
  *
  * It runs when the app opens, when it comes back to the front, and every 30
- * seconds while it is on screen, so an open phone shows a notice within about
- * half a minute of it being sent. A hidden app does not check in: it is not
+ * seconds while it is on screen, so with nothing else to go on an open phone
+ * shows a notice within about half a minute of it being sent. A hidden app does not check in: it is not
  * being looked at, which is what online has to mean for a message addressed
  * to people who are. The server allows 75 seconds between stamps (schema.sql)
  * — two of these and some slack — so if this interval changes, that does too.
  *
- * A websocket would deliver in under a second and is the plan for later. It
- * is an accelerator, though, not a replacement: iOS drops a hidden app's
+ * ## Told at once, as well
+ *
+ * Half a minute is a long time to wait for something somebody just sent, so
+ * while the app is on screen it also holds a socket open (Supabase Realtime)
+ * and listens on one topic. When a notice is sent or recalled, the database
+ * says so there (the trigger on `notices`, schema.sql), and every open phone
+ * checks in straight away instead of at its next half minute.
+ *
+ * The signal says nothing but "something changed": no notice, no name, not
+ * who it was for. A phone that hears it asks the question it would have asked
+ * anyway and gets the answer it would have got, so who sees what is still
+ * decided by the receipts and nothing else. It is one topic for everybody
+ * for that reason — a topic per person would put account ids on the wire to
+ * save a request that costs nothing.
+ *
+ * It is an accelerator and never the delivery. iOS drops a hidden app's
  * socket without telling it, and a notice that depended on one would be
- * missed by exactly the phones that had been in a pocket. The receipts are
- * the truth and asking for them is how the app learns it; a socket would
- * only say "ask now".
+ * missed by exactly the phones that had been in a pocket. So the half-minute
+ * check-in stays, the socket is closed when the app is hidden and opened
+ * afresh when it comes back rather than trusted to have survived, and a
+ * socket that is refused or times out is dropped until the next half minute
+ * rather than retried on the library's own schedule of every few seconds.
+ * With it down, the app is exactly what it was before it existed.
+ *
+ * Only signed-in accounts may listen and no phone may speak on the topic: a
+ * policy on Realtime's own table for the first, the absence of one for the
+ * second (schema.sql). A signal skips the gap that spaces ordinary check-ins
+ * apart, since the point of it is not to wait; nothing but the database can
+ * raise one, so there is no stream of them to be throttled against.
  *
  * ## Nothing here is kept for offline
  *
@@ -74,6 +98,8 @@ export interface Notice {
 const CHECK_IN_MS = 30_000
 /** Resumes arrive in bursts — the app switcher, the lock screen, a share sheet. */
 const MIN_GAP_MS = 5_000
+/** Where the database says a notice was sent or recalled. The same word as in schema.sql. */
+const SIGNAL_TOPIC = 'notices'
 
 const SEEN_KEY = 'finca:noticesSeen'
 /** Far more than will ever be outstanding at once; it only has to outlive a failed mark. */
@@ -104,6 +130,22 @@ let generation = 0
  * its own, and nothing was asked again for half a minute.
  */
 let flying: number | null = null
+/**
+ * A signal arrived while a check-in was in the air. That request may have
+ * been asked a moment before the notice existed and will come back without
+ * it, so one more is owed the moment it lands.
+ */
+let owed = false
+
+/** The socket's subscription, while the app is on screen and it is up. */
+let channel: RealtimeChannel | null = null
+/**
+ * The last hang-up, still in progress or done. The client hands back the
+ * same channel object for the same topic for as long as it holds one, so a
+ * new subscription made while the old one is still leaving would be the old
+ * one, half closed. Listening again waits for this.
+ */
+let leaving: Promise<unknown> = Promise.resolve()
 
 const listeners = new Set<() => void>()
 
@@ -176,12 +218,20 @@ async function confirmSeen(id: string): Promise<void> {
   }
 }
 
-async function checkIn(): Promise<void> {
+/**
+ * `signalled` is a check-in the database asked for: it does not wait out the
+ * gap, and if one is already in the air it queues another behind it.
+ */
+async function checkIn(signalled = false): Promise<void> {
   if (!owner || document.hidden) return
   // A false is a false, and a request that cannot leave the phone takes
   // seconds to admit it. A true proves nothing, so the call is simply tried.
   if (!navigator.onLine) return
-  if (flying === generation || Date.now() - lastCheckAt < MIN_GAP_MS) return
+  if (flying === generation) {
+    if (signalled) owed = true
+    return
+  }
+  if (!signalled && Date.now() - lastCheckAt < MIN_GAP_MS) return
 
   lastCheckAt = Date.now()
   const mine = generation
@@ -206,7 +256,41 @@ async function checkIn(): Promise<void> {
     // nobody is waiting for is not worth an unhandled rejection if it does.
   } finally {
     if (flying === mine) flying = null
+    if (owed && mine === generation) {
+      owed = false
+      void checkIn(true)
+    }
   }
+}
+
+/**
+ * Open the socket and listen for the database's signal.
+ *
+ * Asked for freely — on start, on every return to the front, on every half
+ * minute — and does nothing if it is already listening, which is what makes
+ * the half-minute call the retry after a refusal.
+ */
+function listen(): void {
+  const mine = generation
+  void leaving.then(() => {
+    if (channel || mine !== generation || !owner || document.hidden) return
+    const next = supabase.channel(SIGNAL_TOPIC, { config: { private: true } })
+    channel = next
+    next
+      .on('broadcast', { event: '*' }, () => void checkIn(true))
+      .subscribe((status) => {
+        // Refused (the policy is not there, or the token is not good) or
+        // never answered. Left alone, the client would try again within
+        // seconds and keep trying; dropped, the next half minute does.
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') hangUp(next)
+      })
+  })
+}
+
+function hangUp(which: RealtimeChannel | null = channel): void {
+  if (!which) return
+  if (channel === which) channel = null
+  leaving = leaving.then(() => supabase.removeChannel(which)).catch(() => {})
 }
 
 /**
@@ -218,24 +302,38 @@ export function startNotices(user: string): () => void {
   owner = user
   seen = loadSeen(user)
   lastCheckAt = 0
+  owed = false
 
-  const onVisible = () => {
-    if (!document.hidden) void checkIn()
+  const onVisibility = () => {
+    if (document.hidden) {
+      // Not trusted to survive being hidden, so not asked to.
+      hangUp()
+      return
+    }
+    void checkIn()
+    listen()
   }
   const onOnline = () => void checkIn()
+  const tick = () => {
+    void checkIn()
+    listen()
+  }
 
   void checkIn()
-  const interval = window.setInterval(() => void checkIn(), CHECK_IN_MS)
-  document.addEventListener('visibilitychange', onVisible)
+  listen()
+  const interval = window.setInterval(tick, CHECK_IN_MS)
+  document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('online', onOnline)
 
   return () => {
     window.clearInterval(interval)
-    document.removeEventListener('visibilitychange', onVisible)
+    document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('online', onOnline)
+    hangUp()
     generation += 1
     owner = null
     seen = []
+    owed = false
     publish([])
   }
 }
