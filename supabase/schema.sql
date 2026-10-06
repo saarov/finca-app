@@ -811,6 +811,77 @@ $$;
 revoke all on function public.mark_notice_seen(uuid) from public, anon;
 grant execute on function public.mark_notice_seen(uuid) to authenticated;
 
+-- Told at once. The app would find a new notice at its next check-in, up to
+-- half a minute away; this says "something changed" on a Realtime topic the
+-- moment a notice is written or taken back, and every open phone checks in
+-- then instead (src/lib/notices.ts).
+--
+-- The signal carries no notice and no names. A phone that hears it asks
+-- check_in() what it would have asked anyway, so who sees what is still
+-- decided by the receipts. That is why it is one topic for everybody and not
+-- one per person, and why hearing it gives nothing away beyond the fact and
+-- the time of a send.
+--
+-- A trigger rather than a line in send_notice(), so there is one place for
+-- it and no caller to forget it: the function, an admin's recall, and the
+-- script's recall, which is a plain delete. Per row, so a dry run, a send
+-- that reaches nobody, and a recall of something already gone say nothing.
+-- It is part of the transaction that wrote the notice, and Realtime reads it
+-- once that commits — by which time the receipts are there to be asked for,
+-- and a send that rolled back never signalled at all.
+--
+-- It must never be the reason a send fails. realtime.send() already turns
+-- its own failures into a warning; the handler here is for the case where it
+-- cannot be called at all. With no signal, a phone is as it was before this
+-- existed: it asks at the next half minute.
+--
+-- Realtime's table is partitioned by day, and on this project it had no
+-- partitions at all before any client had ever connected, so a signal
+-- written with nobody listening may have nowhere to land. That is the
+-- warning above and nothing lost: there was nobody to tell.
+--
+-- security definer so that it runs the same whoever touched the row. Phones
+-- cannot raise it: nothing below lets the signed-in role write to Realtime's
+-- table. "Allow public access" in the project's Realtime settings is meant
+-- to be off as well, so that this restricted topic is the only kind there
+-- is; that is a project setting, and nothing in this file can make it so.
+create or replace function public.signal_notices()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  begin
+    perform realtime.send(
+      jsonb_build_object('at', now()),
+      case tg_op when 'INSERT' then 'sent' else 'recalled' end,
+      'notices',
+      true
+    );
+  exception when others then
+    null;
+  end;
+  return null;
+end;
+$$;
+
+revoke all on function public.signal_notices() from public, anon, authenticated;
+
+drop trigger if exists notices_signal on public.notices;
+create trigger notices_signal
+  after insert or delete on public.notices
+  for each row execute function public.signal_notices();
+
+-- Who may listen: any signed-in account, to this topic and no other. Realtime
+-- asks this of its own table when a phone joins a private channel, with
+-- realtime.topic() set to the topic being joined. There is no insert policy
+-- and that is the other half of the rule — no phone may speak here.
+drop policy if exists "signed-in accounts hear that a notice was sent" on realtime.messages;
+create policy "signed-in accounts hear that a notice was sent" on realtime.messages
+  for select to authenticated
+  using (realtime.topic() = 'notices' and extension = 'broadcast');
+
 -- Sending. `p_recipients` is everyone the notice may go to, as the script
 -- worked it out (every confirmed account, or the named ones); `p_reach` then
 -- narrows it here, in the same statement that writes the receipts, so who

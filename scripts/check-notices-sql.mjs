@@ -8,7 +8,10 @@
  * Supabase provides stubbed in — the three API roles, auth.users, auth.uid()
  * and auth.jwt(), and Supabase's habit of granting every new table and
  * function to all three roles, which is the default the block has to hold
- * against.
+ * against. Realtime is stubbed as its database half only: the `messages`
+ * table with RLS on, `topic()`, and `send()` as production defines it (read
+ * from there with pg_get_functiondef). What Realtime's server does with a row
+ * in that table is not something this can say.
  *
  * What it holds the block to:
  *
@@ -23,6 +26,11 @@
  *     someone who comes online afterwards gets nothing;
  *   - an `all` notice reaches someone who was away, when they check in;
  *   - a dry run writes nothing, and a send that reaches nobody writes nothing;
+ *   - a send and a recall each signal once on the Realtime topic, a dry run
+ *     and a send that reaches nobody do not, and a signal that cannot be
+ *     raised does not stop the send;
+ *   - a signed-in account may listen to that topic and no other, and no
+ *     account may write to it;
  *   - a receipt can only be marked by the person it belongs to;
  *   - an expired notice is not handed over;
  *   - a link that is not a path inside the app is refused;
@@ -73,6 +81,34 @@ await db.exec(`
   create function auth.uid() returns uuid language sql stable as $$
     select (auth.jwt() ->> 'sub')::uuid $$;
   grant usage on schema auth, public to anon, authenticated, service_role;
+  -- Realtime's half of the database, as production has it: the table a
+  -- broadcast is written to (unpartitioned here), with RLS on and the grants
+  -- the API roles really hold, so that only a policy decides.
+  create schema realtime;
+  create table realtime.messages (
+    topic text not null, extension text not null, payload jsonb, event text,
+    private boolean default false, updated_at timestamp not null default now(),
+    inserted_at timestamp not null default now(), id uuid not null default gen_random_uuid());
+  alter table realtime.messages enable row level security;
+  grant usage on schema realtime to anon, authenticated, service_role;
+  grant select, insert on realtime.messages to anon, authenticated, service_role;
+  create function realtime.topic() returns text language sql stable as $$
+    select nullif(current_setting('realtime.topic', true), '')::text $$;
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true)
+  returns void language plpgsql as $f$
+  declare generated_id uuid; final_payload jsonb;
+  begin
+    begin
+      generated_id := gen_random_uuid();
+      if payload ? 'id' then final_payload := payload;
+      else final_payload := jsonb_set(payload, '{id}', to_jsonb(generated_id)); end if;
+      execute format('set local realtime.topic to %L', topic);
+      insert into realtime.messages (id, payload, event, topic, private, extension)
+      values (generated_id, final_payload, event, topic, private, 'broadcast');
+    exception when others then
+      raise warning 'WarnSendingBroadcastMessage: %', sqlerrm;
+    end;
+  end; $f$;
   -- Supabase's default: every API role may execute and touch whatever is created.
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
@@ -205,6 +241,62 @@ r = await send({ reach: 'sometimes' })
 check(/reach must be/.test(r.error ?? ''), 'an unknown reach is refused')
 r = await send({ reach: 'all', title: 'x'.repeat(81) })
 check(/violates check constraint/.test(r.error ?? ''), 'an 81-character title is refused')
+
+// The signal. Everything above sent and recalled with the trigger in place,
+// so start from a clean table and count from there.
+console.log('told at once')
+const signals = async () => (await db.query(`select event, topic, private, extension from realtime.messages order by inserted_at, event`)).rows
+await db.exec(`delete from realtime.messages`)
+await db.exec(`update public.presence set seen_at = now()`)
+r = await send({ reach: 'all', title: 'Signalled' })
+const signalledId = r.rows?.[0]?.notice
+let heard = await signals()
+check(heard.length === 1 && heard[0].event === 'sent', 'a send signals once' + (r.error ? ': ' + r.error : ''))
+check(heard[0]?.topic === 'notices' && heard[0]?.private === true && heard[0]?.extension === 'broadcast', 'on the notices topic, as a private broadcast')
+const said = (await db.query(`select payload from realtime.messages`)).rows[0]?.payload ?? {}
+check(Object.keys(said).sort().join() === 'at,id', `and says nothing but when (${Object.keys(said).join(', ')})`)
+await send({ reach: 'all', dry: true })
+check((await signals()).length === 1, 'a dry run does not signal')
+await db.exec(`update public.presence set seen_at = now() - interval '5 minutes'`)
+await send({ reach: 'online' })
+check((await signals()).length === 1, 'nor does a send that reaches nobody')
+await db.exec(`update public.presence set seen_at = now()`)
+await as('service_role', null, `delete from public.notices where id = $1`, [signalledId])
+heard = await signals()
+check(heard.length === 2 && heard.some((m) => m.event === 'recalled'), 'a recall signals, the script’s plain delete included')
+await as('service_role', null, `delete from public.notices where id = gen_random_uuid()`)
+check((await signals()).length === 2, 'a recall of something already gone does not')
+
+// Who may listen and who may speak, as Realtime asks it: as the account,
+// with realtime.topic() set to the topic being joined.
+const hears = async (role, sub, topic) => {
+  await db.exec(`reset role`)
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ role, ...(sub ? { sub } : {}) })])
+  await db.query(`select set_config('realtime.topic', $1, false)`, [topic])
+  await db.exec(`set role ${role}`)
+  try { return (await db.query(`select count(*)::int n from realtime.messages`)).rows[0].n }
+  catch (e) { return 'ERROR ' + e.message }
+  finally { await db.exec(`reset role`); await db.query(`select set_config('realtime.topic', '', false)`) }
+}
+check((await hears('authenticated', A, 'notices')) === 2, 'a signed-in account may listen to the notices topic')
+check((await hears('authenticated', A, 'anything-else')) === 0, 'and to no other')
+check((await hears('anon', null, 'notices')) === 0, 'a visitor who is not signed in hears nothing')
+r = await as('authenticated', A, `insert into realtime.messages (topic, extension, event, private) values ('notices', 'broadcast', 'sent', true)`)
+check(/row-level security/.test(r.error ?? ''), 'no account may speak on it: ' + (r.error ?? 'WROTE'))
+r = await as('authenticated', A, `select realtime.send('{}'::jsonb, 'sent', 'notices', true)`)
+check((await signals()).length === 2, 'not through Realtime’s own function either')
+
+// A Realtime that cannot be reached at all must not cost the send.
+await db.exec(`alter function realtime.send(jsonb, text, text, boolean) rename to send_away`)
+const beforeBroken = await count('notices')
+r = await send({ reach: 'all', title: 'Sent with no Realtime' })
+check(!r.error && (await count('notices')) === beforeBroken + 1, 'with no way to signal, the notice is still sent' + (r.error ? ': ' + r.error : ''))
+r = await as('service_role', null, `delete from public.notices where title = 'Sent with no Realtime'`)
+check(!r.error && (await count('notices')) === beforeBroken, 'and can still be recalled')
+await db.exec(`alter function realtime.send_away(jsonb, text, text, boolean) rename to send`)
+// Back to how the stamps stood, which the checks below were written against.
+await db.exec(`update public.presence set seen_at = now() - interval '2 minutes'`)
+await db.exec(`update public.presence set seen_at = now() - interval '60 seconds' where user_id = '${A}'`)
 
 // An admin. The row is written the only way it can be: by whoever runs the database.
 console.log('admin')
