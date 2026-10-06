@@ -1,9 +1,9 @@
 /**
- * The notices SQL, on a database that is not production.
+ * The notices and admin SQL, on a database that is not production.
  *
  * `check-notices.mjs` covers the app and answers the database's part itself,
  * so it cannot say whether the database would have answered that way. This
- * is the other half: the "Notices" block of schema.sql, run in PGlite (real
+ * is the other half: the "Notices" and "Admin" blocks of schema.sql, run in PGlite (real
  * Postgres, in this process, gone when it exits) with the handful of things
  * Supabase provides stubbed in — the three API roles, auth.users, auth.uid()
  * and auth.jwt(), and Supabase's habit of granting every new table and
@@ -13,9 +13,12 @@
  * What it holds the block to:
  *
  *   - it applies, and applies again;
- *   - the signed-in role cannot read or write the tables, and cannot send,
- *     neither by grant nor, if a grant is added by mistake, past the check in
- *     the function's body;
+ *   - the signed-in role cannot read or write the tables, and an account
+ *     that is not an admin cannot send, list people, list notices or recall
+ *     one: the check in each function's body is the only lock there is, so
+ *     each is tried from an ordinary account;
+ *   - nothing a signed-in account can do makes it an admin, an admin can do
+ *     all four, and taking the role away takes effect on the next call;
  *   - an online notice reaches only whoever checked in within 75 seconds, and
  *     someone who comes online afterwards gets nothing;
  *   - an `all` notice reaches someone who was away, when they check in;
@@ -43,8 +46,10 @@ const { PGlite } = await import('@electric-sql/pglite').catch(() => {
 })
 
 const schema = await readFile(fileURLToPath(new URL('../supabase/schema.sql', import.meta.url)), 'utf8')
-// From the rule above the block's heading to the end of the file: the block
-// is the last thing in it. If something is ever added after it, cut here too.
+// From the rule above the Notices heading to the end of the file, which
+// takes in the Admin block after it: the two are applied together, since
+// send_notice() asks is_admin(). If something unrelated is ever added after
+// them, cut here too.
 const at = schema.indexOf('-- Notices — a message from the owner')
 if (at === -1) {
   console.error('Could not find the "Notices" block in supabase/schema.sql.')
@@ -60,7 +65,9 @@ const check = (ok, msg) => { if (!ok) failures++; console.log((ok ? '  ok   ' : 
 await db.exec(`
   create role anon; create role authenticated; create role service_role bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text);
+  create table auth.users (
+    id uuid primary key default gen_random_uuid(), email varchar(255),
+    email_confirmed_at timestamptz default now(), created_at timestamptz default now());
   create function auth.jwt() returns jsonb language sql stable as $$
     select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
   create function auth.uid() returns uuid language sql stable as $$
@@ -98,17 +105,33 @@ r = await as('authenticated', A, `select * from public.presence`)
 check(/permission denied/.test(r.error ?? ''), 'authenticated cannot read presence')
 r = await as('authenticated', A, `insert into public.notice_receipts (notice_id, user_id) values (gen_random_uuid(), '${A}')`)
 check(/permission denied/.test(r.error ?? ''), 'authenticated cannot write a receipt')
-r = await as('authenticated', A, `select * from public.send_notice('t','b',array['${A}']::uuid[],'all','everyone',null,null,null,false)`)
-check(/permission denied/.test(r.error ?? ''), 'authenticated cannot execute send_notice: ' + (r.error ?? 'RAN'))
 r = await as('anon', null, `select * from public.check_in()`)
 check(/permission denied/.test(r.error ?? ''), 'anon cannot check in')
 
-// And if a later grant undid the revoke, the body still refuses.
-await db.exec(`grant execute on function public.send_notice(text,text,uuid[],text,text,text,text,timestamptz,boolean) to authenticated`)
-r = await as('authenticated', A, `select * from public.send_notice('t','b',array['${A}']::uuid[],'all','everyone',null,null,null,false)`)
-check(/not allowed/.test(r.error ?? ''), 'granted by mistake, the body refuses: ' + (r.error ?? 'RAN'))
-await db.exec(`revoke execute on function public.send_notice(text,text,uuid[],text,text,text,text,timestamptz,boolean) from authenticated`)
-check((await count('notices')) === 0, 'nothing was written by any of that')
+// An ordinary account, at each of the admin's doors. The signed-in role can
+// execute all of them, so the refusal has to come from inside.
+const SEND_AS_SELF = `select * from public.send_notice('t','b',array['${A}']::uuid[],'all','everyone',null,null,null,false)`
+r = await as('authenticated', A, SEND_AS_SELF)
+check(/not allowed/.test(r.error ?? ''), 'an ordinary account cannot send: ' + (r.error ?? 'RAN'))
+r = await as('authenticated', A, `select * from public.send_notice('t','b',array['${A}']::uuid[],'all','everyone')`)
+check(/not allowed/.test(r.error ?? ''), 'not even a dry run, which would say who is online')
+r = await as('authenticated', A, `select * from public.admin_people()`)
+check(/not allowed/.test(r.error ?? ''), 'nor list the accounts: ' + (r.error ?? 'LISTED'))
+r = await as('authenticated', A, `select * from public.admin_notices()`)
+check(/not allowed/.test(r.error ?? ''), 'nor list the notices')
+r = await as('authenticated', A, `select public.admin_recall_notice(gen_random_uuid())`)
+check(/not allowed/.test(r.error ?? ''), 'nor recall one')
+r = await as('authenticated', A, `select public.is_admin() as yes`)
+check(r.rows?.[0]?.yes === false, 'and is told plainly that it is not an admin')
+for (const fn of ['is_admin()', 'admin_people()', 'admin_notices()', `send_notice('t','b','{}'::uuid[],'all','everyone')`]) {
+  r = await as('anon', null, `select * from public.${fn}`)
+  check(/permission denied/.test(r.error ?? ''), `signed out, ${fn.split('(')[0]} cannot be executed at all`)
+}
+r = await as('authenticated', A, `insert into public.account_roles (user_id, role) values ('${A}', 'admin')`)
+check(/permission denied/.test(r.error ?? ''), 'an account cannot make itself an admin: ' + (r.error ?? 'DID'))
+r = await as('authenticated', A, `select * from public.account_roles`)
+check(/permission denied/.test(r.error ?? ''), 'or read who is one')
+check((await count('notices')) === 0 && (await count('account_roles')) === 0, 'nothing was written by any of that')
 
 // A checks in. B and C are away.
 r = await as('authenticated', A, `select * from public.check_in()`)
@@ -183,11 +206,55 @@ check(/reach must be/.test(r.error ?? ''), 'an unknown reach is refused')
 r = await send({ reach: 'all', title: 'x'.repeat(81) })
 check(/violates check constraint/.test(r.error ?? ''), 'an 81-character title is refused')
 
+// An admin. The row is written the only way it can be: by whoever runs the database.
+console.log('admin')
+await db.exec(`insert into public.account_roles (user_id, role) values ('${B}', 'admin'), ('${C}', 'internal')`)
+r = await as('authenticated', B, `select public.is_admin() as yes`)
+check(r.rows?.[0]?.yes === true, 'B is made an admin, and is told so')
+r = await as('authenticated', A, `select public.is_admin() as yes`)
+check(r.rows?.[0]?.yes === false, 'which makes nobody else one')
+await as('authenticated', B, `select * from public.check_in()`)
+r = await as('authenticated', B, `select * from public.admin_people()`)
+const people = Object.fromEntries((r.rows ?? []).map((p) => [p.id, p]))
+check(!r.error && r.rows.length === 3, 'the admin lists every account' + (r.error ? ': ' + r.error : ''))
+check(people[B]?.online === true && people[B]?.admin === true && people[B]?.email === 'b', 'themselves: online, an admin, by address')
+check(people[C]?.internal === true && people[C]?.online === false, 'an account of ours is marked as one')
+check(people[A]?.online === true && people[A]?.internal === false && people[A]?.confirmed === true, 'and A, stamped a minute ago, still counts as online here as it does to a send')
+await db.exec(`update auth.users set email_confirmed_at = null where id = '${C}'`)
+r = await as('authenticated', B, `select * from public.admin_people()`)
+check(r.rows?.find((p) => p.id === C)?.confirmed === false, 'an unconfirmed address is shown as one')
+
+r = await as('authenticated', B, `select * from public.send_notice('From the screen','Body',array['${A}','${B}']::uuid[],'online','selected')`)
+check(!r.error && r.rows.length === 2 && r.rows[0].notice === null, 'the admin previews a notice, as a dry run' + (r.error ? ': ' + r.error : ''))
+const sentBefore = await count('notices')
+r = await as('authenticated', B, `select * from public.send_notice('From the screen','Body',array['${A}','${B}']::uuid[],'online','selected',null,null,null,false)`)
+check(!r.error && r.rows.length === 2 && (await count('notices')) === sentBefore + 1, 'and sends it')
+const screenId = r.rows?.[0]?.notice
+await as('authenticated', A, `select public.mark_notice_seen($1)`, [screenId])
+r = await as('authenticated', B, `select * from public.admin_notices()`)
+const listed = r.rows?.find((n) => n.id === screenId)
+check(!r.error && r.rows[0]?.id === screenId, 'the newest is first in the admin list' + (r.error ? ': ' + r.error : ''))
+check(listed?.receipts?.length === 2 && listed.receipts[0].email === 'a' && listed.receipts[0].seen_at && !listed.receipts[1].seen_at, 'with who it went to, and that A has opened it and B has not')
+r = await as('authenticated', A, `select public.admin_recall_notice($1)`, [screenId])
+check(/not allowed/.test(r.error ?? '') && (await count('notices')) === sentBefore + 1, 'A cannot recall it')
+r = await as('authenticated', B, `select public.admin_recall_notice($1)`, [screenId])
+check(!r.error && (await count('notices')) === sentBefore, 'the admin can')
+r = await as('authenticated', B, `select * from public.check_in()`)
+check(!r.rows?.some((n) => n.id === screenId), 'and it is no longer waiting for anyone')
+
+await db.exec(`delete from public.account_roles where user_id = '${B}'`)
+r = await as('authenticated', B, `select * from public.admin_people()`)
+check(/not allowed/.test(r.error ?? ''), 'the role taken away, the very next call is refused')
+r = await as('authenticated', B, SEND_AS_SELF)
+check(/not allowed/.test(r.error ?? ''), 'sending included')
+r = await send({ reach: 'all', dry: true })
+check(!r.error && r.rows.length === 3, 'the script, as the service role, sends as before')
+
 // Recall, and an account being deleted.
 await as('service_role', null, `delete from public.notices where id = $1`, [allId])
 check(Number((await db.query(`select count(*) n from public.notice_receipts where notice_id = $1`, [allId])).rows[0].n) === 0, 'recalling a notice takes its receipts')
 await db.query(`delete from auth.users where id = $1`, [A])
 check(Number((await db.query(`select count(*) n from public.presence where user_id = $1`, [A])).rows[0].n) === 0, "deleting an account takes its presence row")
 
-console.log(failures ? `\n${failures} failed` : '\nthe notices SQL holds')
+console.log(failures ? `\n${failures} failed` : '\nthe notices and admin SQL holds')
 process.exit(failures ? 1 : 0)

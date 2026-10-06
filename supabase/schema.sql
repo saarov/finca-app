@@ -658,8 +658,9 @@ notify pgrst, 'reload schema';
 -- "In the app" is `presence`: the app calls check_in() when it opens, when it
 -- comes back to the front, and every 30 seconds while it is on screen
 -- (src/lib/notices.ts), and each call stamps the caller's row. Online means
--- stamped within the last 75 seconds — two check-ins and some slack, so one
--- lost request does not drop somebody who is standing at the kettle. It is a
+-- stamped within the last 75 seconds (presence_window(), below) — two
+-- check-ins and some slack, so one lost request does not drop somebody who
+-- is standing at the kettle. It is a
 -- table of its own rather than a column on profiles because it is written
 -- twice a minute, and profiles carries an updated_at that means something.
 --
@@ -676,7 +677,7 @@ notify pgrst, 'reload schema';
 -- label_scans: RLS is on with no policies, and the app's only ways in are the
 -- two functions below, which take the person from auth.uid() and so can only
 -- ever stamp, read or mark the caller's own rows. Sending is a third
--- function that the signed-in role cannot execute at all.
+-- function, for the script and for an admin, that refuses everybody else.
 --
 -- `link` is a path inside the app and nothing else — the pattern has no room
 -- for a scheme, a dot, or the empty segment that makes `//host` an address —
@@ -713,6 +714,20 @@ create table if not exists public.presence (
   user_id  uuid primary key references auth.users (id) on delete cascade,
   seen_at  timestamptz not null default now()
 );
+
+-- How recently a stamp must be for its owner to count as in the app. Said
+-- once, here, because two things ask it and must get the same answer: who an
+-- online notice goes to, and who the admin screen shows as online. The app
+-- checks in every 30 seconds (CHECK_IN_MS in src/lib/notices.ts); change the
+-- two together. Nothing outside the functions in this file needs to call it.
+create or replace function public.presence_window()
+returns interval
+language sql
+immutable
+set search_path = ''
+as $$ select interval '75 seconds' $$;
+
+revoke all on function public.presence_window() from public, anon, authenticated;
 
 alter table public.notices         enable row level security;
 alter table public.notice_receipts enable row level security;
@@ -808,10 +823,14 @@ grant execute on function public.mark_notice_seen(uuid) to authenticated;
 --
 -- Returns one row per recipient; `notice` is null on a dry run.
 --
--- Not for the signed-in role. Supabase grants execute on new functions to
--- every API role by default, so `from public` alone would leave this open to
--- anybody with an account; it is revoked from each by name, and the body
--- checks the caller's role as well, in case a later grant undoes that.
+-- Two callers and no others: the script, which comes as the service role,
+-- and an admin signed in to the app's admin screen (is_admin(), in the Admin
+-- block below). The signed-in role can therefore execute it, and what stands
+-- between an ordinary account and everyone's phone is the check in the first
+-- lines of the body — so that check comes before anything else, and
+-- scripts/check-notices-sql.mjs tries it from an account that is not one.
+-- It used to be revoked from the signed-in role outright, which was a second
+-- lock; an admin screen cannot exist behind it.
 create or replace function public.send_notice(
   p_title       text,
   p_body        text,
@@ -834,8 +853,8 @@ declare
 begin
   -- No claims at all is the SQL editor or the Management API, which is the
   -- owner by another door.
-  if coalesce(auth.jwt() ->> 'role', 'service_role') <> 'service_role' then
-    raise exception 'not allowed';
+  if not (coalesce(auth.jwt() ->> 'role', 'service_role') = 'service_role' or public.is_admin()) then
+    raise exception 'not allowed' using errcode = '42501';
   end if;
   if p_reach is null or p_reach not in ('online', 'all') then
     raise exception 'reach must be online or all';
@@ -848,7 +867,7 @@ begin
        p_reach = 'all'
        or exists (
          select 1 from public.presence p
-          where p.user_id = u.id and p.seen_at > now() - interval '75 seconds'
+          where p.user_id = u.id and p.seen_at > now() - public.presence_window()
        )
      );
 
@@ -869,8 +888,190 @@ end;
 $$;
 
 revoke all on function public.send_notice(text, text, uuid[], text, text, text, text, timestamptz, boolean)
-  from public, anon, authenticated;
+  from public, anon;
 grant execute on function public.send_notice(text, text, uuid[], text, text, text, text, timestamptz, boolean)
-  to service_role;
+  to authenticated, service_role;
+
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- Admin — the owner's screen inside the app
+--
+-- /admin in the app (src/routes/Admin.tsx): write a notice and send it, see
+-- who has opened each one, take one back, and see who has an account and who
+-- is in the app now. It does from a phone what `npm run notify` does from the
+-- Mac, through the same send_notice().
+--
+-- Who is an admin is a row in `account_roles`, checked by is_admin() at the
+-- top of every function here, on every call. Not a claim in the sign-in
+-- token: a token is good for an hour after it is issued, and taking the role
+-- away should take effect on the next request, not the next refresh.
+--
+-- Rows are written by hand — the SQL editor, or the Management API — and
+-- there is deliberately no function that grants a role. Nothing a signed-in
+-- account can call adds to this table, so the only way to become an admin is
+-- to already administer the project.
+--
+-- The second role, `internal`, marks an account as one of ours: the e2e and
+-- demo accounts the check scripts and screenshots sign in as. The admin
+-- screen leaves those out of "everyone", for the reason the script does — a
+-- notice waiting on the e2e account is a sheet over whatever a check taps
+-- next. The script takes the same two accounts from its .local files, so a
+-- new account of ours wants a row here as well as a line there.
+--
+-- What an admin can read is the account list — address, when it was made,
+-- whether it is confirmed, when it was last in the app — and the notices
+-- with their receipts. Nothing here reads anybody's brews, coffees or
+-- photos: the privacy page says nobody else can, and being an admin is not
+-- an exception to it. A function that needs more than this should be argued
+-- for there first.
+--
+-- Everything is a security definer function because the tables it reads have
+-- no policies (and auth.users is not readable by the signed-in role at all).
+-- Each begins with the same check and raises 42501, which the API turns into
+-- a 403, so the app can tell "you are not an admin" from a fault.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.account_roles (
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  role        text not null check (role in ('admin', 'internal')),
+  created_at  timestamptz not null default now(),
+  primary key (user_id, role)
+);
+
+alter table public.account_roles enable row level security;
+
+revoke all on public.account_roles from anon, authenticated;
+grant select, insert, delete on public.account_roles to service_role;
+
+-- Whether the caller is an admin. Also what the app asks before it shows the
+-- way in, which is a courtesy and not the lock: the lock is this same
+-- question asked again inside each function below.
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.account_roles r
+     where r.user_id = auth.uid() and r.role = 'admin'
+  )
+$$;
+
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+
+-- Every account, oldest first. `online` is decided here, by the same window
+-- send_notice() uses, so the screen and a send cannot disagree about it by
+-- more than the seconds between them.
+create or replace function public.admin_people()
+returns table (
+  id            uuid,
+  email         text,
+  confirmed     boolean,
+  joined_at     timestamptz,
+  last_seen_at  timestamptz,
+  online        boolean,
+  internal      boolean,
+  admin         boolean
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+
+  return query
+    select u.id,
+           u.email::text,
+           u.email_confirmed_at is not null,
+           u.created_at,
+           p.seen_at,
+           coalesce(p.seen_at > now() - public.presence_window(), false),
+           exists (select 1 from public.account_roles r where r.user_id = u.id and r.role = 'internal'),
+           exists (select 1 from public.account_roles r where r.user_id = u.id and r.role = 'admin')
+      from auth.users u
+      left join public.presence p on p.user_id = u.id
+     order by u.created_at;
+end;
+$$;
+
+revoke all on function public.admin_people() from public, anon;
+grant execute on function public.admin_people() to authenticated;
+
+-- The last thirty notices, newest first, each with who it went to and
+-- whether they have opened it. The address is null for an account deleted
+-- since: its receipts went with it, so in practice it is not seen here.
+create or replace function public.admin_notices()
+returns table (
+  id          uuid,
+  title       text,
+  body        text,
+  link        text,
+  link_label  text,
+  reach       text,
+  audience    text,
+  expires_at  timestamptz,
+  sent_at     timestamptz,
+  receipts    jsonb
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+
+  return query
+    select n.id, n.title, n.body, n.link, n.link_label, n.reach, n.audience, n.expires_at, n.created_at,
+           coalesce(
+             (
+               select jsonb_agg(
+                        jsonb_build_object('user_id', r.user_id, 'email', u.email, 'seen_at', r.seen_at)
+                        order by u.email
+                      )
+                 from public.notice_receipts r
+                 left join auth.users u on u.id = r.user_id
+                where r.notice_id = n.id
+             ),
+             '[]'::jsonb
+           )
+      from public.notices n
+     order by n.created_at desc
+     limit 30;
+end;
+$$;
+
+revoke all on function public.admin_notices() from public, anon;
+grant execute on function public.admin_notices() to authenticated;
+
+-- Take one back. The receipts go with it (on delete cascade), so whoever has
+-- not opened it never will. A phone showing it at this moment keeps showing
+-- it until it is dismissed.
+create or replace function public.admin_recall_notice(p_notice uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  delete from public.notices n where n.id = p_notice;
+end;
+$$;
+
+revoke all on function public.admin_recall_notice(uuid) from public, anon;
+grant execute on function public.admin_recall_notice(uuid) to authenticated;
 
 notify pgrst, 'reload schema';
