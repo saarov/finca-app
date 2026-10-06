@@ -636,3 +636,241 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- Notices — a message from the owner that pops up inside the app
+--
+-- Not the email (`npm run announce`); this is a sheet the app itself shows.
+-- It is sent from this Mac by `npm run notify`, to everyone or to named
+-- people, and with one of two reaches:
+--
+--   all     everyone chosen gets it, and someone who is not in the app sees
+--           it the next time they open it;
+--   online  only the people in the app at the moment it is sent. Someone who
+--           was away never sees it, however soon afterwards they come back.
+--
+-- Both are the same mechanism. Sending writes one `notice_receipts` row per
+-- person who is to see the notice, and that row is the whole of their claim
+-- on it: the app shows what it has an unseen receipt for and nothing else.
+-- So "online only" is not a rule the app applies when somebody signs in, and
+-- cannot be got wrong there. The people who were away simply have no row.
+--
+-- "In the app" is `presence`: the app calls check_in() when it opens, when it
+-- comes back to the front, and every 30 seconds while it is on screen
+-- (src/lib/notices.ts), and each call stamps the caller's row. Online means
+-- stamped within the last 75 seconds — two check-ins and some slack, so one
+-- lost request does not drop somebody who is standing at the kettle. It is a
+-- table of its own rather than a column on profiles because it is written
+-- twice a minute, and profiles carries an updated_at that means something.
+--
+-- A brewing phone keeps checking in, so the brewer counts as online; it is
+-- the app that holds the sheet back until the brew is saved or discarded.
+--
+-- `expires_at` is for the row that outlives its moment. Someone can be online
+-- when a notice goes out and close the app before the next check-in picks it
+-- up, and without an end that receipt would surface whenever they next opened
+-- the app — exactly what "online only" promises not to do. The script gives
+-- an online notice an hour unless told otherwise, and an `all` notice none.
+--
+-- Nobody reads or writes these tables directly, for the same reason as
+-- label_scans: RLS is on with no policies, and the app's only ways in are the
+-- two functions below, which take the person from auth.uid() and so can only
+-- ever stamp, read or mark the caller's own rows. Sending is a third
+-- function that the signed-in role cannot execute at all.
+--
+-- `link` is a path inside the app and nothing else — the pattern has no room
+-- for a scheme, a dot, or the empty segment that makes `//host` an address —
+-- so a notice can open /whats-new and cannot send anyone off to another site. The body is plain text; the app sets it as text.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.notices (
+  id          uuid primary key default gen_random_uuid(),
+  title       text not null check (char_length(btrim(title)) between 1 and 80),
+  body        text not null check (char_length(btrim(body)) between 1 and 600),
+  link        text check (link is null or link ~ '^/([A-Za-z0-9_-]+/?)*(#[A-Za-z0-9_-]+)?$'),
+  link_label  text check (link_label is null or char_length(btrim(link_label)) between 1 and 30),
+  reach       text not null check (reach in ('online', 'all')),
+  -- What was asked for, kept so `npm run notify -- --list` can say so. Who
+  -- actually got it is the receipts, not this.
+  audience    text not null check (audience in ('everyone', 'selected')),
+  expires_at  timestamptz,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.notice_receipts (
+  notice_id   uuid not null references public.notices (id) on delete cascade,
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  seen_at     timestamptz,
+  created_at  timestamptz not null default now(),
+  primary key (notice_id, user_id)
+);
+
+-- The only question the app ever asks: what has this person not seen yet.
+create index if not exists notice_receipts_unseen_idx
+  on public.notice_receipts (user_id) where seen_at is null;
+
+create table if not exists public.presence (
+  user_id  uuid primary key references auth.users (id) on delete cascade,
+  seen_at  timestamptz not null default now()
+);
+
+alter table public.notices         enable row level security;
+alter table public.notice_receipts enable row level security;
+alter table public.presence        enable row level security;
+
+-- No policies, and no table privileges for the roles a browser can hold
+-- either: a project can be set to grant those on every new table, and RLS
+-- alone would then be the only thing in the way. The script reads and recalls
+-- with the service role, which is granted here rather than assumed.
+revoke all on public.notices, public.notice_receipts, public.presence from anon, authenticated;
+grant select, insert, update, delete on public.notices, public.notice_receipts, public.presence to service_role;
+
+-- "I am here", and what is waiting for me. One call does both, so being
+-- counted as online and being handed a notice cannot drift apart: whoever is
+-- online by this function's stamp is, by the same request, about to be given
+-- whatever was sent to them.
+--
+-- security definer because the tables have no policies; no arguments, so
+-- auth.uid() is the only person it can stamp or read for.
+create or replace function public.check_in()
+returns table (
+  id          uuid,
+  title       text,
+  body        text,
+  link        text,
+  link_label  text,
+  expires_at  timestamptz,
+  sent_at     timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid;
+begin
+  uid := auth.uid();
+  if uid is null then
+    raise exception 'not authenticated';
+  end if;
+
+  insert into public.presence (user_id, seen_at) values (uid, now())
+  on conflict (user_id) do update set seen_at = excluded.seen_at;
+
+  return query
+    select n.id, n.title, n.body, n.link, n.link_label, n.expires_at, n.created_at
+      from public.notice_receipts r
+      join public.notices n on n.id = r.notice_id
+     where r.user_id = uid
+       and r.seen_at is null
+       and (n.expires_at is null or n.expires_at > now())
+     order by n.created_at;
+end;
+$$;
+
+revoke all on function public.check_in() from public, anon;
+grant execute on function public.check_in() to authenticated;
+
+-- Dismissed. The one argument names a notice, not a person: the row marked is
+-- the caller's own receipt for it, and a notice they were never sent matches
+-- nothing.
+create or replace function public.mark_notice_seen(p_notice uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid;
+begin
+  uid := auth.uid();
+  if uid is null then
+    raise exception 'not authenticated';
+  end if;
+  update public.notice_receipts r
+     set seen_at = now()
+   where r.notice_id = p_notice and r.user_id = uid and r.seen_at is null;
+end;
+$$;
+
+revoke all on function public.mark_notice_seen(uuid) from public, anon;
+grant execute on function public.mark_notice_seen(uuid) to authenticated;
+
+-- Sending. `p_recipients` is everyone the notice may go to, as the script
+-- worked it out (every confirmed account, or the named ones); `p_reach` then
+-- narrows it here, in the same statement that writes the receipts, so who
+-- counts as online is decided at one instant and not between two requests.
+--
+-- A dry run is the default and returns who would get it without writing
+-- anything, from the very query a send uses — the preview cannot disagree
+-- with the send about who is online. A send that reaches nobody writes
+-- nothing either: a notice with no receipts is only clutter in the list.
+--
+-- Returns one row per recipient; `notice` is null on a dry run.
+--
+-- Not for the signed-in role. Supabase grants execute on new functions to
+-- every API role by default, so `from public` alone would leave this open to
+-- anybody with an account; it is revoked from each by name, and the body
+-- checks the caller's role as well, in case a later grant undoes that.
+create or replace function public.send_notice(
+  p_title       text,
+  p_body        text,
+  p_recipients  uuid[],
+  p_reach       text,
+  p_audience    text,
+  p_link        text default null,
+  p_link_label  text default null,
+  p_expires_at  timestamptz default null,
+  p_dry_run     boolean default true
+)
+returns table (notice uuid, recipient uuid)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  chosen uuid[];
+  nid    uuid;
+begin
+  -- No claims at all is the SQL editor or the Management API, which is the
+  -- owner by another door.
+  if coalesce(auth.jwt() ->> 'role', 'service_role') <> 'service_role' then
+    raise exception 'not allowed';
+  end if;
+  if p_reach is null or p_reach not in ('online', 'all') then
+    raise exception 'reach must be online or all';
+  end if;
+
+  select coalesce(array_agg(u.id), '{}') into chosen
+    from auth.users u
+   where u.id = any (p_recipients)
+     and (
+       p_reach = 'all'
+       or exists (
+         select 1 from public.presence p
+          where p.user_id = u.id and p.seen_at > now() - interval '75 seconds'
+       )
+     );
+
+  if p_dry_run or cardinality(chosen) = 0 then
+    return query select null::uuid, c from unnest(chosen) as c;
+    return;
+  end if;
+
+  insert into public.notices as n (title, body, link, link_label, reach, audience, expires_at)
+  values (btrim(p_title), btrim(p_body), p_link, p_link_label, p_reach, p_audience, p_expires_at)
+  returning n.id into nid;
+
+  insert into public.notice_receipts (notice_id, user_id)
+  select nid, c from unnest(chosen) as c;
+
+  return query select nid, c from unnest(chosen) as c;
+end;
+$$;
+
+revoke all on function public.send_notice(text, text, uuid[], text, text, text, text, timestamptz, boolean)
+  from public, anon, authenticated;
+grant execute on function public.send_notice(text, text, uuid[], text, text, text, text, timestamptz, boolean)
+  to service_role;
+
+notify pgrst, 'reload schema';
