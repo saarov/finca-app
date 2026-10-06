@@ -30,14 +30,47 @@ import { signedPhotoUrl } from './storage'
  * can hold, and a stage plan that does not add up dropped rather than
  * repaired, because a plan the steppers would refuse to produce is a plan
  * the timer would run badly. Nothing is set until the person says so.
+ *
+ * A pour-over asked for without saying what kind of cup is wanted comes back
+ * as more than one recipe: the same coffee brewed for clarity, for sweetness
+ * and for body, each checked the same way, for the sheet to offer (see
+ * `readCups`, and suggest-brew/cups.ts for when and why).
  */
 
-export interface Suggestion {
+/**
+ * Where a pour-over can be taken, in the order they are offered. The ids are
+ * the function's own (`CUPS` in suggest-brew/cups.ts); a cup it names that is
+ * not here is not shown.
+ */
+export type Cup = 'clarity' | 'sweetness' | 'body'
+export const CUPS: { id: Cup; label: string }[] = [
+  { id: 'clarity', label: 'Clarity' },
+  { id: 'sweetness', label: 'Sweetness' },
+  { id: 'body', label: 'Body' },
+]
+
+/** One recipe, as the sheet shows it and the tab takes it. */
+export interface SuggestedRecipe {
   name: string
   summary: string
   /** Where the grind came from: the brew it moves from, or a starting point. */
   grindNote: string
   setup: BrewSetup
+}
+
+export interface CupRecipe extends SuggestedRecipe {
+  cup: Cup
+}
+
+/**
+ * What came back. The recipe on it is the one Claude would brew; when there
+ * is a choice of cups it is also one of `cups`, the one named by `cup`.
+ */
+export interface Suggestion extends SuggestedRecipe {
+  /** Which cup the recipe above is, or null when no choice is offered. */
+  cup: Cup | null
+  /** Every cup on offer, the one above included. Empty when there is one recipe. */
+  cups: CupRecipe[]
   /** What the bag's label says, when a photo was read. */
   label: LabelFields | null
   /** The coffee on the shelf this was recognised as, or was chosen from. */
@@ -144,15 +177,8 @@ export async function suggestBrew({
   if (error) throw new SuggestError(messageFor(await errorBody(error), coffee ? 'coffee' : file ? 'photo' : 'text'))
 
   const raw = (data?.suggestion ?? {}) as Record<string, unknown>
-  const text_ = (value: unknown, max: number) =>
-    typeof value === 'string' ? value.trim().slice(0, max) : ''
-
-  const recipe = {
-    name: text_(raw.name, 40) || `${METHODS[method].label} recipe`,
-    summary: text_(raw.summary, 400),
-    grindNote: text_(raw.grind_note, 200),
-    setup: toSetup(method, raw),
-  }
+  const main = readRecipe(method, raw)
+  const recipe = { ...main, ...readCups(method, raw, main) }
   // Chosen by hand, so there is nothing to recognise and nothing to offer to
   // add: the brew goes to the coffee that was picked.
   if (coffee) return { ...recipe, label: null, shelfCoffee: coffee, chosen: true }
@@ -165,6 +191,62 @@ export async function suggestBrew({
     shelfCoffee: claimed && namesTheCoffee(claimed, [text, label?.name, label?.roaster]) ? claimed : null,
     chosen: false,
   }
+}
+
+const short = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+
+/** One recipe out of an answer: the words trimmed, the figures held to the tab's. */
+function readRecipe(method: MethodId, raw: Record<string, unknown>): SuggestedRecipe {
+  return {
+    name: short(raw.name, 40) || `${METHODS[method].label} recipe`,
+    summary: short(raw.summary, 400),
+    grindNote: short(raw.grind_note, 200),
+    setup: toSetup(method, raw),
+  }
+}
+
+/**
+ * The choice of cups, when the answer holds one.
+ *
+ * The function sends `cup`, which of the three the main recipe is, and
+ * `other_cups`, the rest as whole recipes of their own. It only sends them
+ * for a pour-over nobody asked a particular cup of, and an older function
+ * never does, which reads here as no choice and the one recipe.
+ *
+ * Each other cup goes through `toSetup` like the first, so its figures are
+ * clamped and a plan that does not add up is dropped, not repaired. Ice is
+ * the exception: it is decided once, for the request ("make it iced"), and
+ * laid over every cup, since a choice between a hot cup and two iced ones is
+ * not the choice being offered. A cup the function named twice is taken the
+ * first time, the same rule it applies itself.
+ *
+ * Fewer than two is not a choice, so it is not offered as one.
+ */
+function readCups(
+  method: MethodId,
+  raw: Record<string, unknown>,
+  main: SuggestedRecipe,
+): Pick<Suggestion, 'cup' | 'cups'> {
+  const none = { cup: null, cups: [] }
+  const cupOf = (value: unknown) => CUPS.find((cup) => cup.id === value)?.id ?? null
+  const mainCup = cupOf(raw.cup)
+  if (method !== 'pourover' || !mainCup || !Array.isArray(raw.other_cups)) return none
+
+  const found = new Map<Cup, CupRecipe>([[mainCup, { ...main, cup: mainCup }]])
+  for (const other of raw.other_cups as unknown[]) {
+    if (!other || typeof other !== 'object') continue
+    const given = other as Record<string, unknown>
+    const cup = cupOf(given.cup)
+    if (!cup || found.has(cup)) continue
+    found.set(cup, { ...readRecipe(method, { ...given, iced: raw.iced, ice_pct: raw.ice_pct }), cup })
+  }
+  if (found.size < 2) return none
+  return { cup: mainCup, cups: CUPS.flatMap((cup) => found.get(cup.id) ?? []) }
+}
+
+/** The recipe for the cup chosen in the sheet: the one Claude would brew until another is. */
+export function recipeForCup(suggestion: Suggestion, cup: Cup | null): SuggestedRecipe {
+  return suggestion.cups.find((recipe) => recipe.cup === cup) ?? suggestion
 }
 
 /**
