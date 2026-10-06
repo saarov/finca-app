@@ -26,6 +26,10 @@ const RECIPE_FIELDS = [
   'iced',
   'icePct',
   'stages',
+  // Claude's notes on a suggested recipe, so that saving one keeps what it
+  // says about itself. Absent on every recipe saved before, and on any that
+  // was built by hand.
+  'guide',
 ] as const satisfies readonly (keyof BrewSetup)[]
 
 type RecipeSetup = Pick<BrewSetup, (typeof RECIPE_FIELDS)[number]>

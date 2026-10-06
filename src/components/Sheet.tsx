@@ -211,6 +211,8 @@ export function Sheet({
       className="fixed inset-0 z-50 flex flex-col justify-end"
       role="dialog"
       aria-modal="true"
+      // Named by its title, so a screen reader announces which sheet opened.
+      aria-label={title}
       // With a keyboard up, the overlay is the part of the screen the
       // keyboard has left, rather than the whole screen: see
       // `useKeyboardViewport`.

@@ -18,6 +18,7 @@ import { clamp, daysOffRoast, round } from './format'
 import { LIMIT_MESSAGE, cleanLabel, errorBody, photoPayload, type LabelFields } from './labelScan'
 import { newestBag, type CoffeeWithBags, type Grinder } from './types'
 import { signedPhotoUrl } from './storage'
+import { guideFrom, offersOverview } from './brewGuide'
 
 /**
  * A recipe for the Brew tab, designed by Claude from a bag photo, a coffee
@@ -124,6 +125,9 @@ export async function suggestBrew({
       text: text.trim(),
       saved_coffee: coffee ? savedCoffee(coffee) : null,
       cup: offersCups(method) ? cup : null,
+      // What each step is for, to show when the brew is gone over before it
+      // is started. Asked for only where there is somewhere to show it.
+      explain: offersOverview(method),
       context: {
         // The function reads both from the profile itself and only falls
         // back to these when it cannot; see `callerProfile` there.
@@ -175,11 +179,14 @@ export async function suggestBrew({
   const text_ = (value: unknown, max: number) =>
     typeof value === 'string' ? value.trim().slice(0, max) : ''
 
+  const name = text_(raw.name, 40) || `${METHODS[method].label} recipe`
+  const summary = text_(raw.summary, 400)
+  const setup = toSetup(method, raw)
   const recipe = {
-    name: text_(raw.name, 40) || `${METHODS[method].label} recipe`,
-    summary: text_(raw.summary, 400),
+    name,
+    summary,
     grindNote: text_(raw.grind_note, 200),
-    setup: toSetup(method, raw),
+    setup: { ...setup, guide: guideFrom(raw, setup, { name, summary }) },
     cup: CUPS.find((known) => known.id === raw.cup)?.id ?? null,
   }
   // Chosen by hand, so there is nothing to recognise and nothing to offer to

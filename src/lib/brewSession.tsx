@@ -10,6 +10,7 @@ import {
 } from './methods'
 import { IDLE_TIMER, useTimer, type Timer, type TimerState } from './useTimer'
 import type { Brew } from './types'
+import type { BrewGuide } from './brewGuide'
 
 /**
  * The brew in progress.
@@ -80,6 +81,14 @@ export interface BrewSetup {
    * another method, goes back to the usual one.
    */
   grinderId?: string | null
+  /**
+   * What each step of a suggested recipe is for, in Claude's words, for the
+   * overview to show (lib/brewGuide.ts). It is written about the recipe as
+   * suggested and is only shown while the setup is still that recipe; it is
+   * kept through an edit all the same, so putting the figure back brings the
+   * notes back with it.
+   */
+  guide?: BrewGuide | null
 }
 
 const STORAGE_KEY = 'brew:session'

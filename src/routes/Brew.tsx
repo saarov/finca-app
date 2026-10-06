@@ -53,6 +53,8 @@ import {
 import { cueCount, cueStage, cueTarget, primeAudio } from '../lib/cue'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
+import { BrewOverview } from '../components/BrewOverview'
+import { hasOverview } from '../lib/brewGuide'
 
 /**
  * The last grind note read for each method, for the life of the page.
@@ -81,6 +83,7 @@ export function Brew() {
   const { setup, timer, patchSetup, selectMethod } = useBrewSession()
   const [finishing, setFinishing] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
+  const [overviewing, setOverviewing] = useState(false)
   // Mounted from the first open on, so later openings do not wait on Suspense.
   const [suggestWanted, setSuggestWanted] = useState(false)
   if (suggesting && !suggestWanted) setSuggestWanted(true)
@@ -119,6 +122,13 @@ export function Brew() {
 
   const def = METHODS[setup.method]
   const elapsedS = timer.elapsedMs / 1000
+  // One Start, for the button on the tab and the one at the foot of the
+  // overview.
+  const start = () => {
+    primeAudio()
+    if (startsOnPour) scale.arm()
+    else leadIn.begin()
+  }
 
   // `recipeWater` is the whole recipe. `brewWater` is what actually goes
   // through the grounds — the two differ once ice is waiting in the vessel,
@@ -326,11 +336,9 @@ export function Brew() {
           timer={timer}
           leadIn={leadIn}
           waitingForPour={scale.waiting}
-          onStart={() => {
-            primeAudio()
-            if (startsOnPour) scale.arm()
-            else leadIn.begin()
-          }}
+          onStart={start}
+          // Only where there is a plan of pours to go over (lib/brewGuide.ts).
+          onOverview={hasOverview(setup) ? () => setOverviewing(true) : undefined}
           onStopWaiting={(startNow) => {
             scale.disarm()
             if (startNow) timer.start()
@@ -462,6 +470,15 @@ export function Brew() {
       </Screen>
 
       <GrinderHint grinders={grinders} brewing={timer.started} />
+
+      <BrewOverview
+        open={overviewing && hasOverview(setup) && !timer.started}
+        onClose={() => setOverviewing(false)}
+        onStart={() => {
+          setOverviewing(false)
+          start()
+        }}
+      />
 
       <BrewFinish
         open={finishing}
@@ -1032,7 +1049,10 @@ function Controls({
   onStart,
   onStopWaiting,
   onFinish,
+  onOverview,
 }: {
+  /** Opens the overview of the plan; absent when there is no plan to go over. */
+  onOverview?: () => void
   timer: ReturnType<typeof useBrewSession>['timer']
   leadIn: { remaining: number | null; cancel: () => void }
   /** Start was pressed with a scale connected; the first pour starts the clock. */
@@ -1077,6 +1097,17 @@ function Controls({
         <Button variant="primary" full onClick={onStart} className="py-3.5">
           Start
         </Button>
+        {/* Under Start, because it is for the moment before it: a link, not
+            a second button, so there is still one thing to press. */}
+        {onOverview && (
+          <button
+            type="button"
+            onClick={onOverview}
+            className="press mx-auto mt-1 flex min-h-11 items-center px-3 text-caption font-medium text-accent"
+          >
+            Go over the steps first
+          </button>
+        )}
       </div>
     )
   }

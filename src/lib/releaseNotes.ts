@@ -43,6 +43,7 @@ export const RELEASES: Release[] = [
     date: '2026-10-07',
     notes: [
       'Asking for a pour-over recipe? You can now say which cup you’re after: clarity, sweetness or body. Skip it and you get what suits the coffee best.',
+      'New under Start on a staged pour-over: go over the steps first. Every pour, when it comes and what the scale should read. On a recipe from Claude, each step also says what it’s doing for your cup.',
     ],
   },
   {
