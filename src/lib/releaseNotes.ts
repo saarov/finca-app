@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.19',
+    date: '2026-10-07',
+    notes: [
+      'Suggest a recipe now offers a pour-over three ways: brewed for clarity, for sweetness or for body. Say which cup you’re after and it goes straight to that one.',
+    ],
+  },
+  {
     version: 'v1.18',
     date: '2026-10-06',
     notes: [
