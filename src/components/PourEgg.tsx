@@ -82,8 +82,14 @@ export function usePourEgg() {
       aria-label="Finca"
       className="-m-2 shrink-0 p-2"
     >
+      {/* Inline, standing on the baseline, so the button has a baseline of
+          its own for the heading to line up: the foot of the jug. As a block
+          it had none, and the heading's `items-baseline` was left to make
+          one up, which browsers do differently. Safari took the jug's foot
+          and it sat right; Chrome took the button's padded edge and the jug
+          hung eight pixels high. */}
       <FincaMark
-        className={`h-[0.83em] shrink-0 translate-y-[0.04em] ${pouring ? 'mark-pour' : ''}`}
+        className={`inline-block h-[0.83em] shrink-0 translate-y-[0.04em] align-baseline ${pouring ? 'mark-pour' : ''}`}
       />
     </button>
   )
