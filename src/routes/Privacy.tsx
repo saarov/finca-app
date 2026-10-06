@@ -43,6 +43,12 @@ export function Privacy() {
             be a daily limit on them. Not the photo, not what you wrote, and not what came back —
             only that it happened.
           </P>
+          <P>
+            The last time you had the app open: a single time, overwritten rather than added to,
+            so there is no history of when you use it. It is there so that a message I send to
+            whoever is using Finca right now reaches the right phones. And for each message sent
+            to you that way, whether you have closed it.
+          </P>
           <P>That is the whole list. There is nothing else, and nothing is inferred about you.</P>
         </Section>
 
