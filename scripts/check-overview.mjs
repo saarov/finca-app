@@ -131,11 +131,11 @@ for (const theme of ['light', 'dark']) {
   const tile = await link.evaluate((el) => {
     const start = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Start').getBoundingClientRect()
     const box = el.getBoundingClientRect()
-    const bars = [...el.querySelectorAll('span.bg-water')].map((b) => Math.round(b.getBoundingClientRect().height))
-    return { under: box.top >= start.bottom, wide: Math.abs(box.width - start.width) < 1, tall: Math.round(box.height), bars, onScreen: box.bottom <= innerHeight - 69 }
+    const icon = el.querySelector('svg').parentElement.getBoundingClientRect()
+    return { under: box.top >= start.bottom, wide: Math.abs(box.width - start.width) < 1, tall: Math.round(box.height), icon: `${Math.round(icon.width)}×${Math.round(icon.height)}`, onScreen: box.bottom <= innerHeight - 69 }
   })
   check(tile.under && tile.wide && tile.tall >= 56, `a tile as wide as Start and ${tile.tall} px tall, not a line of text`)
-  check(tile.bars.length === 3 && tile.bars[0] < tile.bars[1] && tile.bars[1] < tile.bars[2], `drawn with this plan's own pours, rising (${tile.bars.join(', ')} px)`)
+  check(tile.icon === '36×36', `with its icon in a circle the size of the suggester's (${tile.icon})`)
   check(tile.onScreen, 'in view without scrolling, clear of the tab bar')
   check(/With Claude’s notes on each step/.test(await link.innerText()), 'on a recipe from Claude it says the notes are inside')
   if (shots) {

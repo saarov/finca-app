@@ -249,6 +249,16 @@ export function IconScan(props: IconProps) {
  * "something will be worked out for you", so it is used for that and nothing
  * else.
  */
+/** A drop of water, with the glint that makes it a drop and not a pin. */
+export function IconDrop(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3.8c3 3.6 5.3 6.5 5.3 9.6a5.3 5.3 0 0 1-10.6 0c0-3.1 2.3-6 5.3-9.6z" />
+      <path d="M9.5 13.7a2.5 2.5 0 0 0 2.1 2.4" />
+    </Svg>
+  )
+}
+
 export function IconSuggest(props: IconProps) {
   return (
     <Svg {...props}>
