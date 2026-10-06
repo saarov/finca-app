@@ -1,17 +1,19 @@
 /**
- * The choice of cups on a suggested pour-over: clarity, sweetness or body.
+ * Choosing the cup for a pour-over before it is suggested: clarity,
+ * sweetness, body, or none.
  *
  * The suggester is never called. Every request to `suggest-brew` is answered
- * here with the recipe the test wants, so nothing is spent from the daily
- * allowance and the sheet can be shown answers the real function would be
- * unlikely to give twice: a cup named two times, a plan that does not add up,
- * a summary three lines longer than its neighbours'.
+ * here, so nothing is spent from the daily allowance, and what the app sent
+ * is kept to look at, which is the half worth checking: the cup that was on
+ * when Suggest was tapped is the cup that goes, none goes when none was
+ * chosen, and none ever goes with another method.
  *
- * What it checks is the app's half: that the choice is offered when the
- * answer holds one and not otherwise, that tapping a cup changes the recipe
- * without moving the chips, and that the cup on show is the one "Use this
- * recipe" sets. The function's half, which decides whether to offer a choice
- * at all, is scripts/check-cups-fn.mjs. Neither says what Claude answers.
+ * The answer says which cup the recipe was designed for, the way the real
+ * function does, or leaves it out, the way the function from before cups
+ * does. The sheet must only claim "for sweetness" in the first case.
+ *
+ * What the function does with a cup is scripts/check-cups-fn.mjs. Neither
+ * says what Claude makes of it.
  *
  * Nothing is saved, so there is nothing to tidy up. `--shots <dir>` saves
  * the sheet, light and dark.
@@ -34,7 +36,7 @@ const check = (ok, msg) => {
 }
 
 /** A recipe as the function sends one, after it has settled the grind. */
-const recipe = (over = {}) => ({
+const RECIPE = {
   name: 'Sweet Guji V60',
   summary: 'A rounder cup: a little less water and a slower finish bring the peach forward.',
   dose_g: 15,
@@ -43,67 +45,33 @@ const recipe = (over = {}) => ({
   temp_c: 93,
   grind: 'Medium-fine',
   grind_note: 'No grinder is set in Settings, so this is a general grind: medium-fine, like table salt.',
+  iced: false,
+  ice_pct: null,
   pours: [
     { at_s: 0, water_g: 45 },
     { at_s: 45, water_g: 140 },
     { at_s: 90, water_g: 240 },
   ],
   drawdown_at_s: 125,
-  ...over,
-})
-const CLARITY = {
-  cup: 'clarity',
-  ...recipe({
-    name: 'Clean Guji V60',
-    summary: 'Coarser and quicker, with more water, so the jasmine reads clearly.',
-    ratio: 17,
-    target_s: 165,
-    temp_c: 95,
-    grind: 'Medium',
-    pours: [
-      { at_s: 0, water_g: 45 },
-      { at_s: 40, water_g: 150 },
-      { at_s: 80, water_g: 255 },
-    ],
-    drawdown_at_s: 110,
-  }),
-}
-const BODY = {
-  cup: 'body',
-  ...recipe({
-    name: 'Round Guji V60',
-    // Longer than the others on purpose: the sheet must not grow and shrink
-    // with whichever cup is on show.
-    summary:
-      'Finer, with less water and two big pours that stir the bed, for a heavier, syrupy cup. You lose some of the florals and get more of the fruit as jam. Worth it on a cold morning, less so if the jasmine is why you bought the bag.',
-    ratio: 15,
-    target_s: 195,
-    temp_c: 91,
-    grind: 'Fine',
-    pours: [
-      { at_s: 0, water_g: 45 },
-      { at_s: 50, water_g: 225 },
-    ],
-    drawdown_at_s: 120,
-  }),
-}
-const main = (over = {}) => ({
-  ...recipe(),
-  iced: false,
-  ice_pct: null,
   stage_starts: null,
   shelf_coffee_id: null,
   label: null,
-  cup: 'sweetness',
-  other_cups: [CLARITY, BODY],
-  ...over,
-})
+}
+
+/** What a function that designed for the cup would call it, so the pictures read true. */
+const FOR_CUP = {
+  clarity: { name: 'Clean Guji V60', summary: 'Coarser and quicker, with more water, so the jasmine reads clearly.', ratio: 17, temp_c: 95 },
+  sweetness: { name: 'Sweet Guji V60' },
+  body: { name: 'Round Guji V60', summary: 'Finer, with less water and two big pours, for a heavier, syrupy cup.', ratio: 15, temp_c: 91 },
+}
 
 const browser = await chromium.launch()
 
 for (const theme of ['light', 'dark']) {
   console.log(`\n${theme[0].toUpperCase()}${theme.slice(1)}`)
-  const context = await browser.newContext({ ...devices['iPhone 15 Pro'] })
+  // The installed app's height, not Safari's with its toolbars: that is where
+  // this is used, and where the whole first step fits without scrolling.
+  const context = await browser.newContext({ ...devices['iPhone 15 Pro'], viewport: { width: 393, height: 852 } })
   const page = await context.newPage()
   page.on('pageerror', (e) => console.log('  pageerror: ' + e.message))
   await fakeRealtime(page)
@@ -113,16 +81,34 @@ for (const theme of ['light', 'dark']) {
     localStorage.setItem('brew:theme', t)
   }, theme)
 
-  // What the function is made to answer next, and how often it was asked.
-  let answer = main()
-  let asked = 0
+  // Every request the app made, and how the function answers: `echo` says
+  // which cup it designed for, as the real one does; `holdNext()` keeps the
+  // next answer back until it is released, to look at the sheet while it is
+  // busy. The gate is made before the tap, since the app reads the journal
+  // first and the request arrives here some time after.
+  const sent = []
+  let echo = true
+  let gate = null
+  const holdNext = () => {
+    let release
+    gate = new Promise((resolve) => (release = resolve))
+    return release
+  }
   await page.route('**/functions/v1/suggest-brew', async (route) => {
-    asked++
+    const body = route.request().postDataJSON()
+    sent.push(body)
+    if (gate) {
+      await gate
+      gate = null
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ suggestion: answer, grinder_scale: null }),
+      body: JSON.stringify({
+        suggestion: echo && body.cup ? { ...RECIPE, ...FOR_CUP[body.cup], cup: body.cup } : RECIPE,
+        grinder_scale: null,
+      }),
     })
   })
 
@@ -137,110 +123,113 @@ for (const theme of ['light', 'dark']) {
   const sheet = page.getByRole('dialog')
   const chooser = sheet.getByRole('group', { name: 'Which cup?' })
   const chip = (name) => chooser.getByRole('button', { name, exact: true })
-  const heading = sheet.locator('h3:visible')
-  const facts = () => sheet.locator('p.tnum:visible').innerText()
-
-  /** Open the sheet, describe a coffee, and get `next` back as the answer. */
-  const suggest = async (next, words = 'A washed Guji, light roast, peach and jasmine.') => {
-    answer = next
-    if (!(await sheet.isVisible().catch(() => false))) {
-      await page.getByRole('button', { name: /Suggest a recipe/ }).first().click()
-    } else if (await sheet.getByRole('button', { name: 'Back', exact: true }).isVisible().catch(() => false)) {
-      await sheet.getByRole('button', { name: 'Back', exact: true }).click()
+  const on = async () => {
+    const pressed = []
+    for (const name of ['Clarity', 'Sweetness', 'Body']) {
+      if ((await chip(name).getAttribute('aria-pressed')) === 'true') pressed.push(name)
     }
-    await sheet.locator('textarea').fill(words)
+    return pressed.join()
+  }
+  // The sheet slides up; anything measured or photographed before it lands
+  // is measured mid-slide.
+  const open = async () => {
+    await page.getByRole('button', { name: /Suggest a recipe/ }).first().click()
+    await page.waitForTimeout(700)
+  }
+  const send = async () => {
     await sheet.getByRole('button', { name: /Suggest a recipe/ }).click()
     await sheet.getByRole('button', { name: 'Use this recipe' }).waitFor({ timeout: 8000 })
-    await page.waitForTimeout(500)
+    await page.waitForTimeout(400)
   }
+  const back = () => sheet.getByRole('button', { name: 'Back', exact: true }).click()
+  const forLine = () => sheet.locator('span.label').first().innerText()
 
-  await suggest(main())
-  check(asked === 1, 'one request, answered here and not by Claude')
+  await open()
+  await sheet.locator('textarea').fill('A washed Guji, light roast, peach and jasmine.')
   check(
     (await chooser.getByRole('button').allInnerTexts()).join() === 'Clarity,Sweetness,Body',
-    'three cups are offered, in their own order whichever came first',
+    'the first step asks which cup: Clarity, Sweetness, Body',
   )
-  check(
-    (await chip('Sweetness').getAttribute('aria-pressed')) === 'true' &&
-      (await chip('Clarity').getAttribute('aria-pressed')) === 'false',
-    'the one Claude would brew is the one selected',
-  )
-  check(/Sweetness suits it best/.test(await chooser.innerText()), 'and it is named as the pick')
-  check((await heading.innerText()) === 'Sweet Guji V60' && /1:16\b/.test(await facts()), `its recipe is the one on show (${await facts()})`)
-  check((await sheet.locator('h3').count()) === 3 && (await heading.count()) === 1, 'the other two are laid out under it, unseen')
+  check((await on()) === '' && /Up to Claude/.test(await chooser.innerText()), 'with none chosen, and saying that leaves it to Claude')
+  const seen = await chooser.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const scroller = el.closest('.overflow-y-auto').getBoundingClientRect()
+    return box.top >= scroller.top && box.bottom <= scroller.bottom
+  })
+  check(seen, 'in view without scrolling the sheet, at the installed app\'s height')
+  if (shots) await page.screenshot({ path: `${shots}/ask-${theme}.png` })
 
-  const before = { chips: await chooser.boundingBox(), sheet: await sheet.boundingBox(), use: await sheet.getByRole('button', { name: 'Use this recipe' }).boundingBox() }
-  if (shots) await page.screenshot({ path: `${shots}/cups-${theme}.png` })
+  await send()
+  check(sent.length === 1 && sent[0].cup === null && sent[0].method === 'pourover', 'suggesting like that sends no cup')
+  check(!/for /i.test(await forLine()), `and the recipe is not said to be for one ("${await forLine()}")`)
 
+  await back()
+  await chooser.scrollIntoViewIfNeeded()
+  const before = await chooser.boundingBox()
+  await chip('Sweetness').click()
+  check((await on()) === 'Sweetness' && /Round and sweet/.test(await chooser.innerText()), 'tapping Sweetness chooses it and says what it means')
   await chip('Body').click()
-  await page.waitForTimeout(450)
-  check((await heading.innerText()) === 'Round Guji V60', 'tapping Body brings its recipe up')
-  check(/1:15\b/.test(await facts()) && /91 °C/.test(await facts()) && /3 stages/.test(await facts()), `with its own figures, two pours and the drawdown (${await facts()})`)
-  check(/Fine/.test(await sheet.locator('div:visible > span.tnum').innerText()), 'and its own grind')
-  check(/Sweetness suits it best/.test(await chooser.innerText()), 'the pick is still named after tapping away from it')
-  const after = { chips: await chooser.boundingBox(), sheet: await sheet.boundingBox(), use: await sheet.getByRole('button', { name: 'Use this recipe' }).boundingBox() }
-  check(
-    Math.abs(after.chips.y - before.chips.y) < 1 && Math.abs(after.sheet.height - before.sheet.height) < 1 && Math.abs(after.use.y - before.use.y) < 1,
-    `the chips and the sheet stay where they were, though this summary is the long one (chips at ${Math.round(before.chips.y)} → ${Math.round(after.chips.y)})`,
-  )
-  if (shots) await page.screenshot({ path: `${shots}/cups-body-${theme}.png` })
-
+  check((await on()) === 'Body' && /Heavy and full/.test(await chooser.innerText()), 'tapping Body moves the choice: one at a time')
+  await chip('Body').click()
+  check((await on()) === '' && /Up to Claude/.test(await chooser.innerText()), 'tapping it again takes it back')
   await chip('Clarity').click()
-  await page.waitForTimeout(450)
-  check((await heading.innerText()) === 'Clean Guji V60' && /1:17\b/.test(await facts()), 'Clarity the same')
-  await sheet.getByRole('button', { name: 'Use this recipe' }).click()
-  await page.getByText('“Clean Guji V60” is set').waitFor({ timeout: 4000 }).then(
-    () => check(true, 'using it says which recipe was set'),
-    () => check(false, 'using it says which recipe was set'),
+  const after = await chooser.boundingBox()
+  check(
+    Math.abs(after.y - before.y) < 1 && Math.abs(after.height - before.height) < 1,
+    `the chips hold still through all of it (${Math.round(before.y)} → ${Math.round(after.y)}, ${Math.round(after.height)} px tall)`,
   )
-  await sheet.waitFor({ state: 'hidden', timeout: 4000 }).catch(() => {})
-  const tab = await page.locator('main').innerText()
-  check(/1:17\b/.test(tab) && /95\s*°C/.test(tab), 'and the Brew tab holds the cup that was on show, not the first one')
+  const fits = await chooser.evaluate((el) => {
+    const chips = [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect())
+    return { rows: new Set(chips.map((r) => Math.round(r.top))).size, height: Math.round(chips[0].height) }
+  })
+  check(fits.rows === 1 && fits.height >= 44, `three chips on one row, each a full ${fits.height} px to tap`)
+  // The chip's colour is a transition; photographed at once it is caught halfway.
+  await page.waitForTimeout(400)
+  if (shots) await page.screenshot({ path: `${shots}/chosen-${theme}.png` })
+
+  // Busy: the request is held, so the sheet can be looked at while it waits.
+  const release = holdNext()
+  await sheet.getByRole('button', { name: /Suggest a recipe/ }).click()
+  await sheet.getByRole('status').waitFor({ timeout: 5000 })
+  await chip('Body').dispatchEvent('click')
+  check((await on()) === 'Clarity', 'while it is working the choice cannot be changed under it')
+  release()
+  await sheet.getByRole('button', { name: 'Use this recipe' }).waitFor({ timeout: 8000 })
+  await page.waitForTimeout(400)
+  check(sent.at(-1).cup === 'clarity', 'the cup that was on is the cup that was sent')
+  check(/for clarity/i.test(await forLine()), `and the recipe says it is for it ("${await forLine()}")`)
+  if (shots) await page.screenshot({ path: `${shots}/recipe-${theme}.png` })
 
   if (theme === 'light') {
-    await suggest(main({ iced: true, ice_pct: 35 }), 'A washed Guji. Make it iced.')
+    await back()
+    check((await on()) === 'Clarity', 'going back keeps the choice, so another cup is a tap away')
     await chip('Body').click()
-    await page.waitForTimeout(450)
-    check(/iced 35%/.test(await facts()), `ice is decided once and holds for every cup (${await facts()})`)
+    await send()
+    check(sent.at(-1).cup === 'body' && /for body/i.test(await forLine()), 'and suggesting again asks for the new one')
 
-    await suggest(main({ other_cups: [CLARITY, { ...BODY, pours: [{ at_s: 0, water_g: 200 }, { at_s: 20, water_g: 190 }] }] }))
-    await chip('Body').click()
-    await page.waitForTimeout(450)
-    check(!/stages/.test(await facts()) && /1:15\b/.test(await facts()), `a cup whose pours do not add up keeps its figures and loses the plan (${await facts()})`)
-    await chip('Clarity').click()
-    await page.waitForTimeout(450)
-    check(/4 stages/.test(await facts()), 'and the others keep theirs')
+    // The function from before cups takes no notice of the choice and does
+    // not say it designed for one.
+    echo = false
+    await back()
+    await send()
+    check(sent.at(-1).cup === 'body' && !/for /i.test(await forLine()), 'a function that does not say it designed for the cup is not credited with it')
+    echo = true
 
-    await suggest(main({ other_cups: [{ ...CLARITY, cup: 'sweetness' }, { ...BODY, cup: 'strength' }, BODY, { ...CLARITY, cup: 'body' }, null] }))
-    check(
-      (await chooser.getByRole('button').allInnerTexts()).join() === 'Sweetness,Body',
-      'a cup named twice, the main one given again and a cup that is not one are left out',
-    )
-    await chip('Body').click()
-    await page.waitForTimeout(450)
-    check((await heading.innerText()) === 'Round Guji V60', 'and a cup named twice is the first of the two')
-
-    await suggest(main({ other_cups: [{ ...CLARITY, cup: 'sweetness' }] }))
-    check((await chooser.count()) === 0 && (await heading.innerText()) === 'Sweet Guji V60', 'one cup is not a choice: the recipe alone')
-
-    const { cup: _cup, other_cups: _others, ...single } = main()
-    await suggest(single, 'Something sweet and heavy.')
-    check(
-      (await chooser.count()) === 0 && (await sheet.locator('h3').count()) === 1 && (await heading.innerText()) === 'Sweet Guji V60',
-      'an answer with no cups, as when a cup was asked for or the function is the old one, is the one recipe',
-    )
-    if (shots) await page.screenshot({ path: `${shots}/one-recipe-${theme}.png` })
     await sheet.getByRole('button', { name: 'Use this recipe' }).click()
     await sheet.waitFor({ state: 'hidden', timeout: 4000 }).catch(() => {})
+    await open()
+    check((await on()) === '' && (await sheet.locator('textarea').inputValue()) === '', 'the sheet opens fresh the next time: no cup, no words')
+    await page.keyboard.press('Escape')
+    await sheet.waitFor({ state: 'hidden', timeout: 4000 }).catch(() => {})
 
-    // Another method: the function never sends cups for one, and the app
-    // would not show them if it did.
+    // Another method has no cups to ask about, and sends none.
     await page.getByRole('button', { name: 'French press', exact: true }).click()
     await page.waitForTimeout(400)
-    await suggest(main({ ratio: 15, target_s: 240, pours: null, drawdown_at_s: null, stage_starts: [0, 30, 210] }))
-    check((await chooser.count()) === 0 && (await sheet.locator('h3').count()) === 1, 'no cups on a French press, even from an answer that names them')
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Pour over', exact: true }).click().catch(() => {})
+    await open()
+    await sheet.locator('textarea').fill('A natural Brazil, medium roast.')
+    check((await chooser.count()) === 0, 'French press is not asked which cup')
+    await send()
+    check(sent.at(-1).method === 'frenchpress' && sent.at(-1).cup === null, 'and sends none')
   }
   await context.close()
 }

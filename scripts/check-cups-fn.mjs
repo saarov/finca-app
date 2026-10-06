@@ -9,10 +9,11 @@
  * nothing is spent.
  *
  * What it can say: what the function sends (the tool's schema, the prompt)
- * and what it does with an answer (which cups it passes on, and that each
- * one's grind is held to the grinder like the first). What it cannot: whether
- * the API accepts the schema, or what Claude actually answers. Only a deploy
- * and a real call say that.
+ * and what it sends back. The point of asking for the cup first is that
+ * nothing else changes, so most of this is checking exactly that: the tool
+ * is the same with a cup or without, and a request with no cup is the same
+ * request it always was. What it cannot say is what Claude does with the
+ * line about the cup. Only a deploy and a real call say that.
  *
  * The count of nullable fields is the one to watch. Anthropic allows sixteen
  * across a request and the recipe tool is at sixteen (see cups.ts); this
@@ -58,8 +59,7 @@ globalThis.fetch = async (url, init) => {
 await import('../supabase/functions/suggest-brew/index.ts')
 
 // A click grinder already looked up, sent the way a phone from before
-// grinders were rows sends it, so no search is made and a setting has a scale
-// to be held to: a whole number of clicks.
+// grinders were rows sends it, so no search is made.
 const SCALE = {
   grinder: 'Comandante C40',
   found: true,
@@ -70,45 +70,33 @@ const SCALE = {
   checked: new Date().toISOString().slice(0, 10),
 }
 const COFFEE = { name: 'Ethiopia Guji', roaster: 'Nahat', process: 'Washed', roast_level: 'Light', notes: 'Peach, jasmine' }
-
-const recipe = (over = {}) => ({
-  name: 'Bright Guji V60',
-  summary: 'A clean cup that keeps the florals up front.',
+const RECIPE = {
+  photo_shows: 'no_photo',
+  verdict: 'ok',
+  name: 'Sweet Guji V60',
+  summary: 'A rounder cup that brings the peach forward.',
   dose_g: 15,
-  ratio: 16.5,
-  target_s: 170,
-  temp_c: 94,
+  ratio: 16,
+  target_s: 180,
+  temp_c: 93,
   grind: '24',
   grind_general: 'Medium-fine',
   grind_texture: 'like table salt',
   grind_note: 'A usual V60 starting point on the Comandante C40.',
-  pours: [
-    { at_s: 0, water_g: 45 },
-    { at_s: 40, water_g: 150 },
-    { at_s: 80, water_g: 248 },
-  ],
-  drawdown_at_s: 115,
-  ...over,
-})
-const main = (over = {}) => ({
-  photo_shows: 'no_photo',
-  verdict: 'ok',
-  cup_asked: false,
-  cup: 'clarity',
-  ...recipe(),
   iced: false,
   ice_pct: null,
+  pours: [
+    { at_s: 0, water_g: 45 },
+    { at_s: 45, water_g: 140 },
+    { at_s: 90, water_g: 240 },
+  ],
+  drawdown_at_s: 125,
   stage_starts: null,
   shelf_coffee_id: null,
   label: null,
-  other_cups: [
-    { cup: 'sweetness', ...recipe({ name: 'Sweet Guji V60', ratio: 15.5, temp_c: 92, grind: '22' }) },
-    { cup: 'body', ...recipe({ name: 'Round Guji V60', ratio: 15, temp_c: 91, grind: '20' }) },
-  ],
-  ...over,
-})
+}
 
-async function suggest(body, claude) {
+async function suggest(body, claude = RECIPE) {
   answer = claude
   sent = null
   const res = await handler(
@@ -118,116 +106,68 @@ async function suggest(body, claude) {
       body: JSON.stringify({ context: { grinder: 'Comandante C40', grinder_scale: SCALE }, ...body }),
     }),
   )
-  return { status: res.status, ...(await res.json()) }
+  return { status: res.status, ...(await res.json()), asked: sent && JSON.stringify(sent) }
+}
+const promptOf = (request) => JSON.parse(request).messages[0].content.at(-1).text
+const toolOf = (request) => JSON.stringify(JSON.parse(request).tools)
+
+/** How many fields of a schema may be null, the way the API counts them. */
+function unions(schema) {
+  if (!schema || typeof schema !== 'object') return 0
+  return (Array.isArray(schema.anyOf) ? 1 : 0) + Object.values(schema).reduce((n, value) => n + unions(value), 0)
 }
 
-/** Every node in a schema, the root included. */
-function* nodes(schema) {
-  if (!schema || typeof schema !== 'object') return
-  yield schema
-  for (const value of Object.values(schema)) yield* nodes(value)
-}
-const unions = (schema) => [...nodes(schema)].filter((node) => Array.isArray(node.anyOf)).length
-const looseObjects = (schema) =>
-  [...nodes(schema)].filter(
-    (node) =>
-      node.type === 'object' &&
-      node.properties &&
-      (node.additionalProperties !== false ||
-        Object.keys(node.properties).some((key) => !node.required?.includes(key))),
-  ).length
+console.log('\nNo cup chosen')
+const plain = await suggest({ method: 'pourover', saved_coffee: COFFEE })
+check(plain.status === 200 && !('cup' in plain.suggestion), 'a recipe, and nothing said about a cup')
+check(!/The cup they want/.test(promptOf(plain.asked)), 'the request does not mention one')
+check(unions(JSON.parse(plain.asked).tools.at(-1).input_schema) === 16, 'the tool has sixteen nullable fields, the most the API allows')
 
-console.log('\nWhat is sent for a pour-over')
-let out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, main())
-let tool = sent.tools.at(-1)
-let fields = Object.keys(tool.input_schema.properties)
-check(tool.strict === true && tool.name === 'suggest_recipe', 'the recipe tool, strict')
-check(
-  fields.indexOf('cup_asked') === fields.indexOf('verdict') + 1 && fields.indexOf('cup') === fields.indexOf('cup_asked') + 1,
-  'whether a cup was asked for, and which this is, come straight after the verdict',
-)
-check(fields.at(-1) === 'other_cups', 'and the other cups after everything else')
-check(unions(tool.input_schema) === 16, `sixteen nullable fields, the most the API allows (${unions(tool.input_schema)})`)
-check(looseObjects(tool.input_schema) === 0, 'every field of every object required, none left open')
-const other = tool.input_schema.properties.other_cups.items
-check(
-  unions(other) === 0 && JSON.stringify(other.properties.cup.enum) === '["clarity","sweetness","body"]',
-  'another cup is one of the three, with nothing nullable in it',
-)
-const prompt = sent.messages[0].content.at(-1).text
-check(prompt.includes('Which cup?') && !prompt.includes('{cups}'), 'the prompt says what the three cups are and when to offer them')
-
-console.log('\nNothing said about the cup')
-check(out.status === 200 && out.suggestion.cup === 'clarity', 'the recipe says which cup it is')
-check(
-  out.suggestion.other_cups?.map((cup) => cup.cup).join() === 'sweetness,body',
-  'and the other two go to the phone with it',
-)
-check(!('cup_asked' in out.suggestion) && !('verdict' in out.suggestion), 'the question itself is not passed on')
-check(
-  out.suggestion.other_cups.every((cup) => !('grind_general' in cup) && !('grind_texture' in cup) && /^\d+$/.test(cup.grind)),
-  'each with a setting on the grinder, settled like the first',
-)
-
-out = await suggest(
-  { method: 'pourover', saved_coffee: COFFEE },
-  main({ other_cups: [{ cup: 'sweetness', ...recipe({ grind: '1.6.1' }) }, { cup: 'body', ...recipe({ grind: '' }) }] }),
-)
-check(
-  out.suggestion.other_cups.every((cup) => cup.grind === 'Medium-fine' && /general grind/.test(cup.grind_note)),
-  'a setting that is not one on this grinder, or none at all, comes back in words there too',
-)
-
-console.log('\nA cup asked for')
-out = await suggest({ method: 'pourover', text: 'A washed Guji. Something sweet and heavy.' }, main({ cup_asked: true, cup: 'sweetness' }))
-check(out.status === 200 && !('cup' in out.suggestion) && !('other_cups' in out.suggestion), 'one recipe, whatever else came with the answer')
-check(out.suggestion.name === 'Bright Guji V60' && out.suggestion.grind === '24', 'and that recipe untouched')
-
-out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, main({ cup_asked: true }))
-check(out.suggestion.other_cups?.length === 2, 'with nothing written, nobody asked: the choice is offered whatever the answer says')
-
-out = await suggest({ method: 'pourover', saved_coffee: COFFEE, text: 'Make it iced.' }, main({ iced: true, ice_pct: 35 }))
-check(out.suggestion.other_cups?.length === 2 && out.suggestion.iced === true, 'something practical ("make it iced") is not asking for a cup')
-
-console.log('\nAn answer that does not add up')
-out = await suggest(
-  { method: 'pourover', saved_coffee: COFFEE },
-  main({
-    other_cups: [
-      { cup: 'clarity', ...recipe() },
-      { cup: 'body', ...recipe({ name: 'First body' }) },
-      { cup: 'body', ...recipe({ name: 'Second body' }) },
-      { cup: 'strength', ...recipe() },
-      null,
-    ],
-  }),
-)
-check(
-  out.suggestion.other_cups?.length === 1 && out.suggestion.other_cups[0].name === 'First body',
-  'the main cup given again, a cup given twice and a cup that is not one are dropped',
-)
-out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, main({ other_cups: [{ cup: 'clarity', ...recipe() }] }))
-check(!('cup' in out.suggestion) && !('other_cups' in out.suggestion), 'with nothing left beside it, it is one recipe and no chooser')
-out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, main({ other_cups: [] }))
-check(out.status === 200 && !('cup' in out.suggestion), 'the same when none were given')
-out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, main({ verdict: 'too_little' }))
-check(out.status === 422 && out.reason === 'too_little', 'a refusal is still a refusal')
-
-console.log('\nThe other methods')
-const { cup_asked: _asked, cup: _cup, other_cups: _others, ...plain } = main()
-for (const method of ['espresso', 'aeropress', 'frenchpress']) {
-  out = await suggest({ method, saved_coffee: COFFEE }, { ...plain, pours: null, drawdown_at_s: null })
-  tool = sent.tools.at(-1)
-  fields = Object.keys(tool.input_schema.properties)
+console.log('\nA cup chosen')
+for (const cup of ['clarity', 'sweetness', 'body']) {
+  const out = await suggest({ method: 'pourover', saved_coffee: COFFEE, cup })
+  const prompt = promptOf(out.asked)
   check(
-    !fields.some((field) => /cup/.test(field)) &&
-      unions(tool.input_schema) === 16 &&
-      !sent.messages[0].content.at(-1).text.includes('Which cup?') &&
-      out.status === 200 &&
-      !('other_cups' in out.suggestion),
-    `${method}: the tool and the prompt it always had, and one recipe`,
+    out.status === 200 && prompt.includes(`chosen with a button: ${cup}, which is`) && out.suggestion.cup === cup,
+    `${cup}: the request asks for that cup, and the recipe comes back saying it was designed for it`,
+  )
+  check(
+    toolOf(out.asked) === toolOf(plain.asked) && prompt.replace(/\n\nThe cup they want[^\n]*/, '') === promptOf(plain.asked),
+    `${cup}: one paragraph is all that was added; the tool is the same one`,
   )
 }
+let out = await suggest({ method: 'pourover', saved_coffee: COFFEE, text: 'Make it iced.', cup: 'body' })
+check(
+  /What they wrote: """Make it iced\."""\n\nThe cup they want/.test(promptOf(out.asked)),
+  'with words as well, both go along, the words first',
+)
+check(out.suggestion.name === 'Sweet Guji V60' && out.suggestion.grind === '24', 'and the recipe itself is passed on as it always was')
+
+console.log('\nA cup that is not one, or not for this method')
+for (const cup of ['strength', '', 7, { cup: 'body' }, 'toString']) {
+  out = await suggest({ method: 'pourover', saved_coffee: COFFEE, cup })
+  check(out.status === 200 && out.asked === plain.asked && !('cup' in out.suggestion), `${JSON.stringify(cup)} is ignored: the same request as with none`)
+}
+for (const method of ['espresso', 'aeropress', 'frenchpress']) {
+  const answerFor = { ...RECIPE, pours: null, drawdown_at_s: null }
+  const without = await suggest({ method, saved_coffee: COFFEE }, answerFor)
+  out = await suggest({ method, saved_coffee: COFFEE, cup: 'body' }, answerFor)
+  check(out.status === 200 && out.asked === without.asked && !('cup' in out.suggestion), `${method} has no cups: one sent with it changes nothing`)
+}
+
+console.log('\nA cup is not a coffee')
+out = await suggest(
+  { method: 'pourover', image: 'aGVsbG8=', cup: 'sweetness' },
+  { ...RECIPE, photo_shows: 'other', verdict: 'ok' },
+)
+check(out.status === 422 && out.reason === 'not_coffee', 'a photo that is not of a bag is still refused, chip or no chip')
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE, cup: 'sweetness' }, { ...RECIPE, verdict: 'too_little' })
+check(out.status === 422 && out.reason === 'too_little' && !('suggestion' in out), 'and a refusal is still a refusal')
+check(/does not count towards whether there is enough to go on/.test(promptOf(out.asked)), 'the request says so itself')
+const bare = await handler(
+  new Request('http://fn.test/suggest-brew', { method: 'POST', headers: { Authorization: 'Bearer test' }, body: JSON.stringify({ method: 'pourover', cup: 'body' }) }),
+)
+check(bare.status === 400, 'a cup with no photo, coffee or words is not a request')
 
 console.log(failures ? `\n${failures} failed` : '\nAll good')
 process.exit(failures ? 1 : 0)

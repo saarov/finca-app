@@ -13,11 +13,10 @@ import { useBrewSession } from '../lib/brewSession'
 import {
   CUPS,
   SuggestError,
-  recipeForCup,
+  offersCups,
   suggestBrew,
   willLookUpGrinder,
   type Cup,
-  type SuggestedRecipe,
   type Suggestion,
 } from '../lib/brewSuggest'
 import { setupFacts } from '../lib/recipes'
@@ -47,10 +46,11 @@ import { activeBags, newestBag, type CoffeeWithBags } from '../lib/types'
  * on the tab the way a saved recipe does, whole, and every figure can still
  * be adjusted there.
  *
- * A pour-over asked for without saying what kind of cup is wanted comes back
- * as a choice: the same coffee for clarity, for sweetness or for body, with
- * the one Claude would brew already selected. Each is a whole recipe, and the
- * one on show when "Use this recipe" is tapped is the one that is set.
+ * For a pour-over the first step also asks which cup is wanted: clarity,
+ * sweetness or body, or none, which leaves it to what suits the coffee. It
+ * is asked before anything is sent so that one recipe is designed, not three
+ * to choose between. Going back from the recipe keeps the choice, so trying
+ * another cup is a tap and Suggest again.
  *
  * A photo of a bag that is not on the shelf yet ends with an offer to add
  * it, photo and all, from what the label said. Whoever photographed the bag
@@ -64,14 +64,12 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   // The list of coffees to choose from, shown in place of the form.
   const [picking, setPicking] = useState(false)
   const [text, setText] = useState('')
+  const [cup, setCup] = useState<Cup | null>(null)
   const [busy, setBusy] = useState(false)
   // Decided as the request goes, since that is when the kept answer is read.
   const [lookingUp, setLookingUp] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
-  // The cup picked from a choice of them; null until one is tapped, which
-  // leaves the one Claude would brew on show.
-  const [cup, setCup] = useState<Cup | null>(null)
   // Both of the working state's animations load on demand; asking as the
   // sheet opens means they are here by the time anything is sent.
   useEffect(() => {
@@ -94,9 +92,9 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
     setCoffee(null)
     setPicking(false)
     setText('')
+    setCup(null)
     setError(null)
     setSuggestion(null)
-    setCup(null)
     setAdded(null)
     setUnmatched(false)
   }, [open])
@@ -129,11 +127,11 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
           file,
           coffee,
           text,
+          cup,
           grinder,
           grinderCount: activeGrinders(grinders).length,
         }),
       )
-      setCup(null)
       setUnmatched(false)
       // A first suggestion on a grinder looked it up and kept what it found
       // on the grinder's row; re-read, so Settings and the next wait know.
@@ -150,14 +148,13 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const use = () => {
     if (!suggestion) return
     const matched = unmatched ? null : suggestion.shelfCoffee
-    const recipe = recipeForCup(suggestion, cup)
     applyRecipe({
-      ...recipe.setup,
+      ...suggestion.setup,
       coffeeId: added ?? matched?.id ?? null,
       // Designed for the grinder this brew was on, so it stays on it.
       grinderId: setup.grinderId,
     })
-    toast(`“${recipe.name}” is set`)
+    toast(`“${suggestion.name}” is set`)
     onClose()
   }
 
@@ -217,8 +214,6 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
       {suggestion ? (
         <Result
           suggestion={unmatched ? { ...suggestion, shelfCoffee: null } : suggestion}
-          cup={cup}
-          onCup={setCup}
           onUnmatch={() => setUnmatched(true)}
           method={method}
           file={file}
@@ -248,6 +243,8 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
           onClearCoffee={() => setCoffee(null)}
           text={text}
           onText={setText}
+          cup={offersCups(setup.method) ? cup : undefined}
+          onCup={setCup}
           busy={busy}
           lookingUp={lookingUp}
           noGrinder={grinders !== null && grindersKnown() && grinder === null}
@@ -273,6 +270,8 @@ function Compose({
   onClearCoffee,
   text,
   onText,
+  cup,
+  onCup,
   busy,
   lookingUp,
   noGrinder,
@@ -289,6 +288,9 @@ function Compose({
   onClearCoffee: () => void
   text: string
   onText: (text: string) => void
+  /** The cup chosen, null for none; undefined when this method has no cups to choose from. */
+  cup: Cup | null | undefined
+  onCup: (cup: Cup | null) => void
   busy: boolean
   lookingUp: boolean
   /** No grinder set up: the grind can only come back in words. */
@@ -351,6 +353,8 @@ function Compose({
         </ThinkingBeam>
       </Field>
 
+      {cup !== undefined && <CupChoice cup={cup} onCup={onCup} busy={busy} />}
+
       {/* The explanation and the status share one space, stacked, so the
           sheet stays the height it was when the one gives way to the other. */}
       <div className="grid">
@@ -381,6 +385,56 @@ function Compose({
       )}
 
       {error && <ErrorNote>{error}</ErrorNote>}
+    </div>
+  )
+}
+
+/**
+ * Which cup the recipe should go for, for whoever has a view.
+ *
+ * Three chips and none of them on: saying nothing is an answer too, and it is
+ * the one the sheet gave before this was here, a recipe for what suits the
+ * coffee. Tapping the chosen one again takes it back. Filled when on, like
+ * the method pills, since at most one can be.
+ *
+ * What a cup means is said beside the heading, for the one chosen, where a
+ * line under the chips would have made the sheet a row taller for something
+ * read once. The chips hold still as it changes.
+ */
+function CupChoice({
+  cup,
+  onCup,
+  busy,
+}: {
+  cup: Cup | null
+  onCup: (cup: Cup | null) => void
+  busy: boolean
+}) {
+  const heading = useId()
+  return (
+    <div role="group" aria-labelledby={heading}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span id={heading} className="label">
+          Which cup?
+        </span>
+        <span className="text-caption text-muted" aria-live="polite">
+          {CUPS.find((known) => known.id === cup)?.hint ?? 'Up to Claude'}
+        </span>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {CUPS.map((known) => (
+          <Chip
+            key={known.id}
+            choice
+            selected={known.id === cup}
+            // Not while a request is out: the recipe coming back was asked
+            // for with the cup as it stood, and the chips should still say so.
+            onClick={() => !busy && onCup(known.id === cup ? null : known.id)}
+          >
+            {known.label}
+          </Chip>
+        ))}
+      </div>
     </div>
   )
 }
@@ -662,8 +716,6 @@ function BeansList({
 
 function Result({
   suggestion,
-  cup,
-  onCup,
   onUnmatch,
   method,
   file,
@@ -672,9 +724,6 @@ function Result({
   onAdding,
 }: {
   suggestion: Suggestion
-  /** The cup tapped, or null for the one Claude would brew. */
-  cup: Cup | null
-  onCup: (cup: Cup) => void
   onUnmatch: () => void
   method: string
   file: File | null
@@ -682,38 +731,48 @@ function Result({
   onAdded: (coffeeId: string) => void
   onAdding: (adding: boolean) => void
 }) {
-  const shown = cup ?? suggestion.cup
   return (
     <div className="note-in space-y-4">
-      {suggestion.cups.length > 0 && suggestion.cup ? (
-        <>
-          <CupChoice cups={suggestion.cups} suggested={suggestion.cup} selected={shown} onSelect={onCup} />
-          {/* Every cup's recipe is laid in the one cell and only the chosen
-              one shown, so the sheet is as tall as the tallest of them
-              whichever is up. A sheet grows from the bottom: let its height
-              follow the recipe on show and a summary one line longer moves
-              the chips out from under the thumb that is choosing between
-              them. */}
-          <div className="grid">
-            {suggestion.cups.map((recipe) => {
-              const on = recipe.cup === shown
-              return (
-                <div
-                  key={recipe.cup}
-                  aria-hidden={!on}
-                  // The entrance only once a cup has been tapped: on arrival
-                  // the whole result is already rising in.
-                  className={`[grid-area:1/1] ${on ? (cup ? 'note-in' : '') : 'invisible'}`}
-                >
-                  <RecipeCard recipe={recipe} method={method} />
-                </div>
-              )
-            })}
+      <div>
+        <span className="label">
+          {method}
+          {/* Only when the function says it designed for it; see `Suggestion.cup`. */}
+          {suggestion.cup && ` · for ${CUPS.find((known) => known.id === suggestion.cup)?.label.toLowerCase()}`}
+        </span>
+        <h3 className="mt-1 text-title font-semibold leading-tight text-ink">{suggestion.name}</h3>
+        {suggestion.summary && (
+          <p className="mt-2 text-body leading-relaxed text-muted">{suggestion.summary}</p>
+        )}
+      </div>
+
+      <div className="rounded-lg bg-surface shadow-xs">
+        <div className="p-4">
+          <span className="label">The recipe</span>
+          <Facts
+            facts={setupFacts(suggestion.setup, true).filter(
+              // Said once, in its own row below, when there is one.
+              (fact) => !(fact.key === 'grind' && suggestion.setup.grind),
+            )}
+            className="mt-1.5 text-body"
+          />
+        </div>
+        {/* The grind set apart from the other figures, with where it came
+            from: it is the one number that means nothing without knowing
+            which grinder and which brew it was worked out from. */}
+        {suggestion.setup.grind && (
+          <div className="border-t border-hairline px-4 py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="label">Grind</span>
+              <span className="tnum text-body font-medium text-ink">
+                {grindText(suggestion.setup.grind)}
+              </span>
+            </div>
+            {suggestion.grindNote && (
+              <p className="mt-1 text-caption leading-relaxed text-muted">{suggestion.grindNote}</p>
+            )}
           </div>
-        </>
-      ) : (
-        <RecipeCard recipe={suggestion} method={method} />
-      )}
+        )}
+      </div>
 
       {suggestion.shelfCoffee && suggestion.chosen ? (
         <div className="flex items-start gap-2 text-caption leading-relaxed text-muted">
@@ -750,86 +809,6 @@ function Result({
           />
         )
       )}
-    </div>
-  )
-}
-
-/**
- * Which cup to brew for, above the recipe it changes.
- *
- * Chips in the app's own choice style, because it is the same kind of choice
- * as the method on the Brew tab: one of a few, always one on. The cup Claude
- * would brew is the one selected on arrival and stays named beside the
- * heading, so it can still be found after tapping away from it.
- */
-function CupChoice({
-  cups,
-  suggested,
-  selected,
-  onSelect,
-}: {
-  cups: { cup: Cup }[]
-  suggested: Cup
-  selected: Cup | null
-  onSelect: (cup: Cup) => void
-}) {
-  const heading = useId()
-  const labelOf = (cup: Cup) => CUPS.find((known) => known.id === cup)?.label ?? cup
-  return (
-    <div role="group" aria-labelledby={heading}>
-      <div className="flex items-baseline justify-between gap-3">
-        <span id={heading} className="label">
-          Which cup?
-        </span>
-        <span className="text-caption text-muted">{labelOf(suggested)} suits it best</span>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {cups.map(({ cup }) => (
-          <Chip key={cup} choice selected={cup === selected} onClick={() => cup !== selected && onSelect(cup)}>
-            {labelOf(cup)}
-          </Chip>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/** One recipe: what it is called and why, then its figures, the grind apart. */
-function RecipeCard({ recipe, method }: { recipe: SuggestedRecipe; method: string }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <span className="label">{method}</span>
-        <h3 className="mt-1 text-title font-semibold leading-tight text-ink">{recipe.name}</h3>
-        {recipe.summary && <p className="mt-2 text-body leading-relaxed text-muted">{recipe.summary}</p>}
-      </div>
-
-      <div className="rounded-lg bg-surface shadow-xs">
-        <div className="p-4">
-          <span className="label">The recipe</span>
-          <Facts
-            facts={setupFacts(recipe.setup, true).filter(
-              // Said once, in its own row below, when there is one.
-              (fact) => !(fact.key === 'grind' && recipe.setup.grind),
-            )}
-            className="mt-1.5 text-body"
-          />
-        </div>
-        {/* The grind set apart from the other figures, with where it came
-            from: it is the one number that means nothing without knowing
-            which grinder and which brew it was worked out from. */}
-        {recipe.setup.grind && (
-          <div className="border-t border-hairline px-4 py-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="label">Grind</span>
-              <span className="tnum text-body font-medium text-ink">{grindText(recipe.setup.grind)}</span>
-            </div>
-            {recipe.grindNote && (
-              <p className="mt-1 text-caption leading-relaxed text-muted">{recipe.grindNote}</p>
-            )}
-          </div>
-        )}
-      </div>
     </div>
   )
 }

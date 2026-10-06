@@ -42,7 +42,7 @@ export const RELEASES: Release[] = [
     version: 'v1.19',
     date: '2026-10-07',
     notes: [
-      'Suggest a recipe now offers a pour-over three ways: brewed for clarity, for sweetness or for body. Say which cup you’re after and it goes straight to that one.',
+      'Asking for a pour-over recipe? You can now say which cup you’re after: clarity, sweetness or body. Skip it and you get what suits the coffee best.',
     ],
   },
   {
