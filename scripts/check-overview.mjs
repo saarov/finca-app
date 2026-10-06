@@ -101,7 +101,7 @@ for (const theme of ['light', 'dark']) {
   }
   await page.waitForSelector('text=Target time')
 
-  const link = page.getByRole('button', { name: 'Go over the steps first' })
+  const link = page.getByRole('button', { name: /Go over the steps/ })
   const sheet = page.getByRole('dialog', { name: 'Brew overview' })
   const rows = sheet.locator('ol > li')
   const row = (label) => rows.filter({ has: page.getByText(label, { exact: true }) })
@@ -128,6 +128,21 @@ for (const theme of ['light', 'dark']) {
   check(sent.at(-1).explain === true, 'a pour-over suggestion asks for the reasons')
 
   check(await link.isVisible(), 'with a plan on the tab, the way in is under Start')
+  const tile = await link.evaluate((el) => {
+    const start = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Start').getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    const bars = [...el.querySelectorAll('span.bg-water')].map((b) => Math.round(b.getBoundingClientRect().height))
+    return { under: box.top >= start.bottom, wide: Math.abs(box.width - start.width) < 1, tall: Math.round(box.height), bars, onScreen: box.bottom <= innerHeight - 69 }
+  })
+  check(tile.under && tile.wide && tile.tall >= 56, `a tile as wide as Start and ${tile.tall} px tall, not a line of text`)
+  check(tile.bars.length === 3 && tile.bars[0] < tile.bars[1] && tile.bars[1] < tile.bars[2], `drawn with this plan's own pours, rising (${tile.bars.join(', ')} px)`)
+  check(tile.onScreen, 'in view without scrolling, clear of the tab bar')
+  check(/With Claude’s notes on each step/.test(await link.innerText()), 'on a recipe from Claude it says the notes are inside')
+  if (shots) {
+    // The toast from "Use this recipe" sits over the tile for a few seconds.
+    await page.waitForTimeout(3500)
+    await page.screenshot({ path: `${shots}/tab-${theme}.png` })
+  }
   await open()
   const text = await sheet.innerText()
   check(/Clean Guji V60/.test(text) && /keeps the peach and jasmine apart/.test(text), 'it opens on what Claude called the recipe and said of it')
@@ -173,6 +188,7 @@ for (const theme of ['light', 'dark']) {
     let now = await sheet.innerText()
     check(!/lets the gas out/.test(now) && !/Claude’s notes draw on/.test(now) && !/Clean Guji V60/.test(now), 'with the ratio changed, the notes are put away')
     check(/You’ve changed this recipe since Claude suggested it/.test(now), 'and the sheet says why')
+    check(/3 pours · 225 g · 2:50/.test(await link.innerText()), `the tile stops promising notes and says what the plan is (${(await link.innerText()).replace(/\s+/g, ' ')})`)
     check(/to 42 g/.test(now) && (await rows.count()) === 4, 'the steps themselves follow the new recipe')
     await close()
     await ratio.fill('16')
@@ -200,6 +216,11 @@ for (const theme of ['light', 'dark']) {
     await page.waitForTimeout(300)
     await page.getByRole('switch', { name: 'Staged pours' }).click()
     await page.waitForTimeout(500)
+    if (shots) {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: `${shots}/tab-by-hand-${theme}.png` })
+    }
     await open()
     now = await sheet.innerText()
     check((await rows.count()) >= 3 && /Bloom/.test(now) && /Drawdown/.test(now), `a plan set up by hand is gone over the same way (${await rows.count()} steps)`)

@@ -53,7 +53,7 @@ import {
 import { cueCount, cueStage, cueTarget, primeAudio } from '../lib/cue'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
-import { BrewOverview } from '../components/BrewOverview'
+import { BrewOverview, OverviewTile } from '../components/BrewOverview'
 import { hasOverview } from '../lib/brewGuide'
 
 /**
@@ -1097,17 +1097,9 @@ function Controls({
         <Button variant="primary" full onClick={onStart} className="py-3.5">
           Start
         </Button>
-        {/* Under Start, because it is for the moment before it: a link, not
-            a second button, so there is still one thing to press. */}
-        {onOverview && (
-          <button
-            type="button"
-            onClick={onOverview}
-            className="press mx-auto mt-1 flex min-h-11 items-center px-3 text-caption font-medium text-accent"
-          >
-            Go over the steps first
-          </button>
-        )}
+        {/* Under Start, because it is for the moment before it; see the
+            tile for why it is a tile. */}
+        {onOverview && <OverviewTile onOpen={onOverview} />}
       </div>
     )
   }

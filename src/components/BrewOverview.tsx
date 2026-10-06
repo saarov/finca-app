@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
-import { IconSuggest } from './Icons'
+import { IconChevron, IconSuggest } from './Icons'
 import { useBrewSession } from '../lib/brewSession'
 import { guideSources, liveGuide, overviewOf, type GuideNote, type OverviewStep } from '../lib/brewGuide'
 import { formatClock, round } from '../lib/format'
@@ -129,6 +129,77 @@ export function BrewOverview({
         )}
       </div>
     </Sheet>
+  )
+}
+
+/**
+ * The way in, under Start.
+ *
+ * It began as a line of text there, "Go over the steps first", and was easy
+ * to miss: a link under the one big button reads as small print. So it is a
+ * tile now, in the family of "Suggest a recipe" at the top of the tab, but in
+ * the water's blue, not the accent, so the two do not read as one thing
+ * said twice and Start is still the only filled control.
+ *
+ * What makes it worth tapping is that it already shows the thing it opens:
+ * the little bars are this plan's own pours, each as tall as the water has
+ * risen by then, so a small bloom and two big pours can be told from five
+ * even ones before the sheet is open. The second line says what is inside:
+ * the count, the water and the time, or, on a recipe Claude suggested, that
+ * its notes are there, which is the reason most worth opening it for.
+ *
+ * Under Start and not above it: above, it pushed the button down the screen
+ * on a short phone, and the button is what the tab is for.
+ */
+export function OverviewTile({ onOpen }: { onOpen: () => void }) {
+  const { setup } = useBrewSession()
+  const overview = overviewOf(setup)
+  const { guide } = liveGuide(setup)
+  const pours = overview.steps.filter((step) => step.pourTo !== null)
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="press mt-3 flex w-full items-center gap-3 rounded-lg bg-water-soft px-4 py-3 text-left"
+    >
+      <span
+        aria-hidden="true"
+        className="flex h-9 w-11 shrink-0 items-end gap-[3px] rounded-sm bg-surface px-2 py-2 shadow-xs"
+      >
+        {pours.map((step) => (
+          <span
+            key={step.id}
+            className="flex-1 rounded-full bg-water"
+            // Never so short it reads as a gap: a first pour of a tenth of
+            // the water is still a pour.
+            style={{ height: `${Math.max(22, step.to * 100)}%` }}
+          />
+        ))}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body font-semibold leading-snug text-water">Go over the steps</span>
+        <span className="flex items-center gap-1 text-caption leading-snug text-muted">
+          {guide ? (
+            <>
+              <IconSuggest className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} aria-hidden="true" />
+              <span className="truncate">With Claude’s notes on each step</span>
+            </>
+          ) : (
+            <span className="tnum truncate">
+              {[
+                `${pours.length} ${pours.length === 1 ? 'pour' : 'pours'}`,
+                `${overview.brewWaterG} g`,
+                overview.totalS !== null && formatClock(overview.totalS),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          )}
+        </span>
+      </span>
+      <IconChevron className="h-4 w-4 shrink-0 text-water" strokeWidth={2} />
+    </button>
   )
 }
 
