@@ -1,0 +1,175 @@
+/**
+ * Why each step of a suggested pour-over is there, and what the answer is
+ * allowed to rest on.
+ *
+ * The Brew tab can go over a pour-over before it is started: every pour, when
+ * it comes and how much water it adds. For a recipe Claude designed, each
+ * step also says what it is doing for the cup ("a longer bloom, so the rest
+ * extracts evenly"). Those sentences are asked for here, and only when the
+ * phone asks (`explain`), so a phone from before the overview gets the tool
+ * and the prompt it always had.
+ *
+ * ## Where a reason may come from
+ *
+ * Asked simply to explain a recipe, a model writes fluent coffee folklore:
+ * confident, plausible, and partly wrong. "Hotter water for more sweetness"
+ * is the kind of thing it says, and the best study on it found that
+ * temperature has no taste of its own once strength and extraction are held
+ * still. So the reasons are not left to memory. `REFERENCE` below is what is
+ * actually known about each lever, a line per lever, each line naming where
+ * it comes from, and a reason has to name the line it rests on (`basis`).
+ * One that names none is thrown away by `settleReasons`, whatever it says.
+ * That is the same arrangement as `photo_shows`: a narrow question asked
+ * beside the answer, and acted on here.
+ *
+ * Looked up once, by hand, rather than searched on each suggestion (which is
+ * how a grinder is found, grinder.ts): what a bloom does is not different
+ * from one bag to the next, a search adds seconds to every wait, and a
+ * reference that is written down can be read and corrected.
+ *
+ * ## The sources, and how far each was read
+ *
+ * - UC Davis Coffee Center, with the Specialty Coffee Association. Frost,
+ *   Ristenpart and Guinard, "Effects of brew strength, brew yield, and roast
+ *   on the sensory quality of drip brewed coffee", Journal of Food Science
+ *   85(8), 2020: the work behind the SCA's sensory brewing control chart.
+ *   And Batali, Ristenpart and Guinard, "Brew temperature, at fixed brew
+ *   strength and extraction, has little impact on the sensory profile of
+ *   drip brew coffee", Scientific Reports, 2020. Both read through the SCA's
+ *   and the trade press's summaries of them, not the papers themselves.
+ * - James Hoffmann, "The Ultimate V60 Technique", as written up by Hario.
+ * - Tetsu Kasuya's 4:6 method, which won the 2016 World Brewers Cup, as
+ *   documented by others; not in his own words.
+ * - Barista Hustle on blooming, agitation, and grind and contact time. Its
+ *   lessons are behind a paywall and were read as far as search shows them.
+ *
+ * A line added here needs a source of the same kind, and its name added to
+ * `SOURCES` in src/lib/brewGuide.ts, which is what the overview credits.
+ */
+
+/**
+ * The levers, by the name a reason gives for the line it rests on. Kept in
+ * step with `SOURCES` in src/lib/brewGuide.ts: a basis the phone does not
+ * know is a reason it does not show.
+ */
+const BASES = ['bloom', 'split', 'pours', 'strength', 'temperature', 'grind', 'drawdown']
+
+const REFERENCE = `What each step does. This is the only ground for a reason; nothing goes in a reason that a line here does not support.
+- bloom (Barista Hustle; James Hoffmann's V60 technique): a first pour of two to three times the coffee's weight wets all the grounds and lets the gas left from roasting escape, so the water that follows passes through evenly instead of finding channels. Thirty to forty-five seconds is usual. Fresher and lighter-roasted coffee holds more gas and gains from the longer end; a swirl helps wet everything.
+- split (Tetsu Kasuya's 4:6 method): how the first two fifths of the water is divided leans the cup. A smaller first pour brings out sweetness; a larger one, acidity.
+- pours (Kasuya's 4:6 method; Barista Hustle on agitation): each separate pour stirs the bed and brings fresh water to it, which raises extraction and strength. More, smaller pours make a stronger, heavier cup; fewer, larger ones a lighter, cleaner one.
+- strength (UC Davis Coffee Center for the Specialty Coffee Association, Frost, Ristenpart and Guinard, 2020): the ratio of water to coffee sets the strength, and strength is what tasters notice most. A weaker brew, with more water to the gram, tastes sweeter and more tea-like and floral. A stronger one tastes more bitter, roasted and heavy, and a strong brew that is under-extracted tastes sour and citrus.
+- temperature (UC Davis Coffee Center, Batali, Ristenpart and Guinard, 2020; Hoffmann): temperature has no taste of its own. Brewed to the same strength and extraction, coffee made at 87, 90 and 93 °C could not be told apart. It is a lever on extraction: hotter water extracts more, and faster, which a light roast needs ("the hotter, the better"); a darker roast gives up its flavour more easily and can take cooler water.
+- grind (Barista Hustle on extraction): finer grounds have more surface and slow the water, so more is extracted; coarser grounds, less. Grind and contact time move together.
+- drawdown (Barista Hustle on the phases of a percolation brew; Hoffmann): the bed draining is the last of the contact time. A gentle swirl levels the bed so it drains evenly, and a flat bed at the end is the sign that it did. Running well past the target means more was extracted than planned; finishing early, less.`
+
+const RULES = `Why each step:
+- For every pour, for the drawdown, for the ratio and for the temperature, give "why": one plain sentence, at most 120 characters, on what it does for this cup of this coffee. In "basis", name the line of "What each step does" it rests on.
+- Only what those lines support, said for this recipe: why this bloom is the length it is, why the water is divided this way. If no line supports a reason, "basis" is "none" and "why" is empty. Do not reach for one.
+- No figures in it (no grams, seconds or degrees, which are shown beside it), and no sources named. Talk to them directly, as in the summary.`
+
+/** Appended to the prompt when reasons are asked for. */
+export const REASONS_PROMPT = `\n\n${REFERENCE}\n\n${RULES}`
+
+const reason = (what: string) => ({
+  type: 'object',
+  properties: {
+    why: { type: 'string', description: `Why ${what}; see "Why each step". Empty when basis is "none".` },
+    basis: { type: 'string', enum: [...BASES, 'none'] },
+  },
+  required: ['why', 'basis'],
+})
+
+/**
+ * The pour-over tool with the reasons in it: each pour gains its own, and
+ * the three that belong to no pour go in one object after the plan.
+ *
+ * None of it is nullable, for the reason cups.ts gives: the tool is at the
+ * API's limit of sixteen fields that may be null, and "nothing to say" is an
+ * empty string with `basis: "none"` instead.
+ */
+export function withReasons<
+  T extends {
+    input_schema: {
+      properties: { pours: { items: { properties: Record<string, unknown>; required: string[] } } }
+    }
+  },
+>(tool: T) {
+  const fields = tool.input_schema.properties
+  const pour = fields.pours.items
+  const each = reason('this pour is the size it is and comes when it does')
+  const properties: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(fields)) {
+    properties[key] =
+      key === 'pours'
+        ? {
+            ...fields.pours,
+            items: {
+              ...pour,
+              properties: { ...pour.properties, ...each.properties },
+              required: [...pour.required, ...each.required],
+            },
+          }
+        : value
+    // Straight after the plan they explain: a strict tool is answered in the
+    // order its schema is written.
+    if (key === 'drawdown_at_s') {
+      properties.reasons = {
+        type: 'object',
+        description: 'Why the recipe is set the way it is; see "Why each step".',
+        properties: {
+          ratio: reason('this ratio'),
+          temp: reason('this water temperature'),
+          drawdown: reason('the drawdown is as long as it is'),
+        },
+        required: ['ratio', 'temp', 'drawdown'],
+      }
+    }
+  }
+  return {
+    ...tool,
+    input_schema: { ...tool.input_schema, properties, required: Object.keys(properties) },
+  }
+}
+
+/** A reason worth passing on: it says something, and it names a line it rests on. */
+function kept(raw: unknown): { why: string; basis: string } | null {
+  if (!raw || typeof raw !== 'object') return null
+  const { why, basis } = raw as Record<string, unknown>
+  if (typeof why !== 'string' || typeof basis !== 'string') return null
+  const text = why.trim().slice(0, 200)
+  return text && BASES.includes(basis) ? { why: text, basis } : null
+}
+
+/**
+ * The reasons as they go to the phone: each pour keeps its `why` and `basis`
+ * only if it has both, and `reasons` holds whichever of the other three do.
+ *
+ * Decided here because the prompt asking nicely is not a guarantee. A reason
+ * with nothing under it is exactly the folklore this file exists to keep out,
+ * and one the phone never receives is one it cannot show.
+ */
+export function settleReasons(suggestion: Record<string, unknown>) {
+  if (Array.isArray(suggestion.pours)) {
+    for (const pour of suggestion.pours) {
+      if (!pour || typeof pour !== 'object') continue
+      const step = pour as Record<string, unknown>
+      const good = kept(step)
+      delete step.why
+      delete step.basis
+      if (good) Object.assign(step, good)
+    }
+  }
+  const given = (suggestion.reasons && typeof suggestion.reasons === 'object' ? suggestion.reasons : {}) as Record<
+    string,
+    unknown
+  >
+  const reasons = Object.fromEntries(
+    ['ratio', 'temp', 'drawdown'].flatMap((key) => {
+      const good = kept(given[key])
+      return good ? [[key, good]] : []
+    }),
+  )
+  delete suggestion.reasons
+  if (Object.keys(reasons).length > 0) suggestion.reasons = reasons
+}

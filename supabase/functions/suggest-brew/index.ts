@@ -39,6 +39,11 @@
  * request, and it is sent back with the recipe so the phone can say what the
  * recipe was designed for only when it really was.
  *
+ * A pour-over can also be asked for with its reasons (`explain`): what each
+ * pour, the ratio and the temperature are doing for the cup, for the Brew
+ * tab's overview to show. They are written from a short reference with its
+ * sources named, never from memory (see brewing.ts).
+ *
  * The key, the JWT check and the daily allowance are the same as scan-bag's;
  * see _shared/common.ts. The two share one allowance.
  */
@@ -62,6 +67,7 @@ import {
 } from './grinder.ts'
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
 import { chosenCup, cupRequest } from './cups.ts'
+import { REASONS_PROMPT, settleReasons, withReasons } from './brewing.ts'
 
 /**
  * What Claude needs to know about each method to fill the Brew tab in —
@@ -191,6 +197,9 @@ const TOOL = {
   },
 }
 
+/** Pour-over's tool when the phone asks for the reasons too; see brewing.ts. */
+const EXPLAINED_TOOL = withReasons(TOOL)
+
 const PROMPT = `You are an experienced barista helping someone set up their next brew in a coffee app. Design one recipe for the method below, for the coffee in the photo and/or description, and fill it in with the suggest_recipe tool.
 
 Method: {method}
@@ -305,6 +314,7 @@ Deno.serve(async (req) => {
     text?: unknown
     saved_coffee?: unknown
     cup?: unknown
+    explain?: unknown
     context?: {
       grinder?: unknown
       grind_format?: unknown
@@ -332,6 +342,9 @@ Deno.serve(async (req) => {
   const savedCoffee = cleanSavedCoffee(body.saved_coffee)
   if (!image && !text && !savedCoffee) return reply(400, { error: 'bad_request' })
   const cup = chosenCup(method, body.cup)
+  // Only a phone that can show them asks, and only pour-over has an overview
+  // to show them in. Anything else gets the tool and prompt it always had.
+  const explain = method === 'pourover' && body.explain === true
 
   const context = (body.context ?? {}) as NonNullable<typeof body.context> & { grind_examples?: unknown }
   if (JSON.stringify(context).length > MAX_CONTEXT_CHARS) return reply(400, { error: 'bad_request' })
@@ -400,6 +413,7 @@ Deno.serve(async (req) => {
     .replace('{shelf}', shelf.length ? shelf.map((c) => JSON.stringify(c)).join('\n') : 'empty')
     .replace('{request}', request)
     .replace('{grind_rule}', grindRule(grinder, scale, words, hasGrinds))
+    .concat(explain ? REASONS_PROMPT : '')
 
   const content: unknown[] = []
   if (image) {
@@ -409,7 +423,10 @@ Deno.serve(async (req) => {
 
   // Medium effort: a recipe is a judgement across the coffee, the method and
   // their own history, more than extraction and less than a hard problem.
-  const answer = await callTool(apiKey, TOOL, content, { maxTokens: 8000, effort: 'medium' })
+  const answer = await callTool(apiKey, explain ? EXPLAINED_TOOL : TOOL, content, {
+    maxTokens: 8000,
+    effort: 'medium',
+  })
   if ('failed' in answer) return answer.failed
 
   const { verdict, photo_shows, ...suggestion } = answer.input
@@ -427,5 +444,6 @@ Deno.serve(async (req) => {
     return reply(422, { error: 'unusable', reason, grinder_scale: scale })
   }
   settleGrind(suggestion, { grinder, scale, words, lookupFailed })
+  if (explain) settleReasons(suggestion)
   return reply(200, { suggestion: cup ? { ...suggestion, cup } : suggestion, grinder_scale: scale })
 })
