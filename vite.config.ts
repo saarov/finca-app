@@ -118,5 +118,22 @@ export default defineConfig({
   ],
   server: {
     host: true,
+    fs: {
+      /*
+       * The dev server answers for any file under the project root that this
+       * list does not name, so local credentials files are refused by name.
+       *
+       * Setting `deny` replaces Vite's own list rather than adding to it, so
+       * the first four entries are its defaults, restated. `*.local` is the
+       * one that matters: every credentials file here ends that way (§7,
+       * Accounts), and so does the announcement's send log, which is a list
+       * of people's addresses. Vite still reads .env.local itself; this is
+       * only about what it will hand to a request.
+       *
+       * A deny list fails open, so a secret under any other name would be
+       * served. Keep to `*.local`.
+       */
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '*.local', '**/.vercel/**', '**/.claude/**'],
+    },
   },
 })
