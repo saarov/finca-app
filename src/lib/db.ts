@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { looksOffline, reportReachable, reportUnreachable } from './connection'
 import { recall, remember } from './readCache'
+import { forgetPending } from './queue'
 import type {
   Bag,
   BagInput,
@@ -137,11 +138,21 @@ export async function createCoffee(input: CoffeeInput & { id?: string }): Promis
   return unwrap(await supabase.from('coffees').insert({ ...input, user_id }).select('*').single())
 }
 
-/** See the queue: replay must not duplicate a coffee that already arrived. */
+/**
+ * See the queue: replay must not duplicate a coffee that already arrived.
+ *
+ * These three take the account the record was queued under and write that,
+ * where every other write here stamps whoever is signed in. That is the
+ * point: a queued brew belongs to the account that saved it, and stamping the
+ * current one is how it used to land in somebody else's journal. If the
+ * session is not that account's the policy refuses the row
+ * (`auth.uid() = user_id`), so the database holds the line even if the app's
+ * own check upstream were somehow got round.
+ */
 export async function upsertCoffeeIgnoringDuplicate(
   input: CoffeeInput & { id: string },
+  user_id: string,
 ): Promise<void> {
-  const user_id = await requireUserId()
   const { error } = await supabase
     .from('coffees')
     .upsert({ ...input, user_id }, { onConflict: 'id', ignoreDuplicates: true })
@@ -164,8 +175,10 @@ export async function createBag(input: BagInput & { id?: string }): Promise<Bag>
   return unwrap(await supabase.from('bags').insert({ ...input, user_id }).select('*').single())
 }
 
-export async function upsertBagIgnoringDuplicate(input: BagInput & { id: string }): Promise<void> {
-  const user_id = await requireUserId()
+export async function upsertBagIgnoringDuplicate(
+  input: BagInput & { id: string },
+  user_id: string,
+): Promise<void> {
   const { error } = await supabase
     .from('bags')
     .upsert({ ...input, user_id }, { onConflict: 'id', ignoreDuplicates: true })
@@ -249,8 +262,10 @@ export async function createBrew(input: BrewInput & { id?: string }): Promise<Br
   return unwrap(await supabase.from('brews').insert({ ...input, user_id }).select('*').single())
 }
 
-export async function upsertBrewIgnoringDuplicate(input: BrewInput & { id: string }): Promise<void> {
-  const user_id = await requireUserId()
+export async function upsertBrewIgnoringDuplicate(
+  input: BrewInput & { id: string },
+  user_id: string,
+): Promise<void> {
   const { error } = await supabase
     .from('brews')
     .upsert({ ...input, user_id }, { onConflict: 'id', ignoreDuplicates: true })
@@ -465,6 +480,10 @@ export async function deleteAccount(): Promise<void> {
 
   const { error } = await supabase.rpc('delete_account')
   if (error) throw new Error(error.message)
+
+  // A brew still waiting to be sent has nowhere left to go. Left in the
+  // queue it would sit on this phone for good, counted by nobody.
+  await forgetPending(user_id)
 }
 
 // --- the pour ---------------------------------------------------------------

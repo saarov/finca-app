@@ -1,4 +1,5 @@
 import { randomUUID } from './id'
+import { cacheOwner } from './readCache'
 import type { BagInput, BrewInput, CoffeeInput } from './types'
 
 /**
@@ -15,6 +16,15 @@ import type { BagInput, BrewInput, CoffeeInput } from './types'
  * inserts with that id and ignores duplicates. So a save that actually
  * reached the server but failed on the way back is replayed harmlessly
  * instead of producing a second copy of the same brew.
+ *
+ * Every record also carries the account it was saved under, and that is the
+ * only account it is ever sent to. The queue outlives a sign-out on purpose
+ * (the brew is not on the server yet, so this phone is the only place it
+ * exists), which means it can be sitting here when somebody else signs in.
+ * It used to be replayed for whoever that was: one person's brew, notes and
+ * photo written into the next person's journal, and gone from its owner's.
+ * Now a record waits for its own account, however many others come and go,
+ * and everything that reads the queue asks for one account's part of it.
  */
 
 const DB_NAME = 'brew-journal'
@@ -24,6 +34,11 @@ const STORE = 'pending'
 export interface PendingBrew {
   /** Also the brew's primary key, which is what makes replay idempotent. */
   id: string
+  /**
+   * The account that saved it. Missing only on a record queued by a version
+   * from before records had owners; see `adoptUnowned`.
+   */
+  userId?: string
   brew: BrewInput & { id: string }
   /** A coffee created inline during the same save, queued with its brew. */
   coffee?: CoffeeInput & { id: string }
@@ -70,21 +85,92 @@ export function newBrewId(): string {
   return randomUUID()
 }
 
-export async function enqueue(item: Omit<PendingBrew, 'queuedAt'>): Promise<void> {
-  await withStore('readwrite', (store) => store.put({ ...item, queuedAt: Date.now() }))
+/**
+ * The owner comes from the same place the read cache takes it: set from the
+ * session before anything renders, known without a request, and so still
+ * known in the one situation the queue exists for.
+ */
+export async function enqueue(item: Omit<PendingBrew, 'queuedAt' | 'userId'>): Promise<void> {
+  const userId = cacheOwner()
+  if (!userId) throw new Error('You are signed out. Sign in and try again.')
+  await withStore('readwrite', (store) => store.put({ ...item, userId, queuedAt: Date.now() }))
 }
 
-export async function listPending(): Promise<PendingBrew[]> {
+/** One account's queued brews, oldest first. */
+export async function listPending(userId: string): Promise<PendingBrew[]> {
   const all = await withStore<PendingBrew[]>('readonly', (store) => store.getAll())
-  return all.sort((a, b) => a.queuedAt - b.queuedAt)
+  return all.filter((item) => item.userId === userId).sort((a, b) => a.queuedAt - b.queuedAt)
 }
 
-export async function countPending(): Promise<number> {
+/**
+ * How many of the queued brews are this account's.
+ *
+ * Read in full and counted, rather than `store.count()`, because the store
+ * may hold someone else's and "2 brews still to send" about another person's
+ * brews is both wrong and none of this one's business. The queue is empty
+ * nearly always and a handful of records at its fullest.
+ */
+export async function countPending(userId: string | null): Promise<number> {
+  if (!userId) return 0
   try {
-    return await withStore<number>('readonly', (store) => store.count())
+    return (await listPending(userId)).length
   } catch {
     // Private browsing can refuse IndexedDB outright.
     return 0
+  }
+}
+
+/** Runs `visit` over every queued record in one transaction. */
+async function eachPending(visit: (cursor: IDBCursorWithValue) => void): Promise<void> {
+  const db = await openDb()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite')
+      const request = tx.objectStore(STORE).openCursor()
+      request.onsuccess = () => {
+        const cursor = request.result
+        if (!cursor) return
+        visit(cursor)
+        cursor.continue()
+      }
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+      tx.onabort = () => reject(tx.error)
+    })
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * Gives the records nobody owns to the account that is signed in.
+ *
+ * A brew queued by a version from before records had owners says nothing
+ * about whose it is. On a phone one person uses, which is nearly every phone
+ * this runs on, it is theirs, and the other choice — never sending it — loses
+ * a real brew for certain to guard against a mix-up that needs two accounts
+ * on one phone and a save that was still waiting when the first signed out.
+ * So the first account to open the app after the update takes them, once;
+ * from then on every record has an owner and this finds nothing to do.
+ */
+export async function adoptUnowned(userId: string): Promise<void> {
+  await eachPending((cursor) => {
+    const record = cursor.value as PendingBrew
+    if (!record.userId) cursor.update({ ...record, userId })
+  })
+}
+
+/**
+ * Drops one account's queued brews: for an account that has just been
+ * deleted, whose brews have nowhere left to go.
+ */
+export async function forgetPending(userId: string): Promise<void> {
+  try {
+    await eachPending((cursor) => {
+      if ((cursor.value as PendingBrew).userId === userId) cursor.delete()
+    })
+  } catch {
+    // Nothing to be done, and nothing that should stop an account being closed.
   }
 }
 

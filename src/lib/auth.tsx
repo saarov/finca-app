@@ -1,10 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase, isConfigured } from './supabase'
-import { forgetAll, setCacheOwner } from './readCache'
-import { forgetPhotoUrls } from './storage'
+import { cacheOwner, forgetAll, setCacheOwner } from './readCache'
+import { forgetCachedPhotos, forgetPhotoUrls } from './storage'
 import { forgetGrinderScale } from './brewSuggest'
 import { publishGrinders } from './grinders'
+import { forgetBrewSession } from './brewSession'
+import { forgetScaleCurve } from './scaleSession'
+import { countPending } from './queue'
+import { flushQueue } from './sync'
 
 interface AuthValue {
   session: Session | null
@@ -29,6 +33,52 @@ interface AuthValue {
 }
 
 const AuthContext = createContext<AuthValue | null>(null)
+
+/**
+ * What this phone holds of the person who was signed in, beyond the session
+ * itself: the kept reads, the signed photo URLs, the photos the service
+ * worker cached, the grinder lookup. All of it is a copy of what the server
+ * has, so all of it can go, and the next person to sign in here is not them.
+ *
+ * It runs when someone signs out and also when a session simply ends (it
+ * expired, or was ended from another tab), which never passes through
+ * `signOut()` below and used to leave every one of these behind.
+ *
+ * Two things are deliberately not here. The queue of unsent brews, because
+ * it is the only copy of them: it stays, and waits for its owner (queue.ts).
+ * And the brew on the Brew tab, because a session that expires mid-pour
+ * should give the timer back to the same person when they sign in again;
+ * that one is cleared only by an actual sign-out, and is marked with its
+ * account so that nobody else is shown it meanwhile (brewSession.tsx).
+ */
+async function forgetDevice(): Promise<void> {
+  forgetPhotoUrls()
+  forgetGrinderScale()
+  await forgetAll()
+  await forgetCachedPhotos()
+}
+
+/** How long a sign-out will wait for unsent brews before leaving them queued. */
+const FLUSH_PATIENCE_MS = 4000
+
+/**
+ * One go at sending what is waiting, before the session that could send it is
+ * gone. Nothing is lost if it does not make it: the brews stay queued under
+ * this account and go the next time it signs in on this phone. But that may
+ * be never, on a phone that was borrowed, so the try is worth a few seconds.
+ * Not when the phone says it is offline, where the attempt takes its seven
+ * seconds to fail and tells nobody anything.
+ */
+async function sendWhatIsWaiting(): Promise<void> {
+  const owner = cacheOwner()
+  if (!owner) return
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+  if ((await countPending(owner)) === 0) return
+  await Promise.race([
+    flushQueue().catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, FLUSH_PATIENCE_MS)),
+  ])
+}
 
 /**
  * Read at module load, before anything renders.
@@ -67,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
       setCacheOwner(next?.user?.id ?? null)
+      if (event === 'SIGNED_OUT') void forgetDevice()
       setSession(next)
       setLoading(false)
     })
@@ -138,13 +189,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
 
       async signOut() {
+        await sendWhatIsWaiting()
         await supabase.auth.signOut()
         // The kept reads and the signed photo URLs both belong to whoever is
         // leaving, and the next person to sign in on this phone is not them.
         setCacheOwner(null)
-        await forgetAll()
-        forgetPhotoUrls()
-        forgetGrinderScale()
+        await forgetDevice()
+        forgetBrewSession()
+        forgetScaleCurve()
         publishGrinders(null)
         setSession(null)
         setRecovering(false)

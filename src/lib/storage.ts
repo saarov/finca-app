@@ -110,12 +110,14 @@ export function uploadBrewPhoto(file: File): Promise<string> {
  * Uploads an already-compressed Blob, for photos coming back off the queue.
  * They were compressed before being stored, so re-encoding them would only
  * lose quality.
+ *
+ * Into the folder of the account the brew was queued under, not of whoever is
+ * signed in now: see the upserts in db.ts. The bucket's policy only lets an
+ * account write to its own folder, so a session that is not the owner's is
+ * refused here too.
  */
-async function uploadBlob(blob: Blob, subfolder = ''): Promise<string> {
-  const { data: userData, error: userError } = await supabase.auth.getUser()
-  if (userError || !userData.user) throw new Error('You are signed out. Sign in and try again.')
-
-  const path = `${userData.user.id}/${subfolder}${randomUUID()}.jpg`
+async function uploadBlob(blob: Blob, owner: string, subfolder = ''): Promise<string> {
+  const path = `${owner}/${subfolder}${randomUUID()}.jpg`
   const { error } = await supabase.storage
     .from(BUCKET)
     .upload(path, blob, { contentType: 'image/jpeg', upsert: false })
@@ -123,12 +125,12 @@ async function uploadBlob(blob: Blob, subfolder = ''): Promise<string> {
   return path
 }
 
-export function uploadBagPhotoBlob(blob: Blob): Promise<string> {
-  return uploadBlob(blob)
+export function uploadBagPhotoBlob(blob: Blob, owner: string): Promise<string> {
+  return uploadBlob(blob, owner)
 }
 
-export function uploadBrewPhotoBlob(blob: Blob): Promise<string> {
-  return uploadBlob(blob, 'brews/')
+export function uploadBrewPhotoBlob(blob: Blob, owner: string): Promise<string> {
+  return uploadBlob(blob, owner, 'brews/')
 }
 
 /** On the way out: a signed URL is a bearer token and outlives the session. */
@@ -136,6 +138,26 @@ export function forgetPhotoUrls(): void {
   urlCache.clear()
   try {
     localStorage.removeItem(CACHE_KEY)
+  } catch {
+    // Nothing to be done, and nothing that should stop a sign-out.
+  }
+}
+
+/**
+ * And the photos themselves, which the service worker keeps under their path
+ * (vite.config.ts, the `photos` cache) for up to ninety days, where they can
+ * be read back with no signature at all. The app never shows the next person
+ * a path it was not given, so they could not be reached through it, but on a
+ * shared computer they were a click away in the browser's own tools.
+ *
+ * The cost is one download of each photo the next time the same person signs
+ * in, which is what the cache was for; signing out is rare enough to pay it.
+ * `caches` is missing outside a secure context, which is how the dev server
+ * is opened on a phone, and there is no worker there to have kept anything.
+ */
+export async function forgetCachedPhotos(): Promise<void> {
+  try {
+    if (typeof caches !== 'undefined') await caches.delete('photos')
   } catch {
     // Nothing to be done, and nothing that should stop a sign-out.
   }

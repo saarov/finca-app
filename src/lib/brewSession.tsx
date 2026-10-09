@@ -9,6 +9,7 @@ import {
   type Stage,
 } from './methods'
 import { IDLE_TIMER, useTimer, type Timer, type TimerState } from './useTimer'
+import { cacheOwner } from './readCache'
 import type { Brew } from './types'
 import type { BrewGuide } from './brewGuide'
 
@@ -119,6 +120,8 @@ interface Persisted {
   setup: BrewSetup
   timer: TimerState
   savedAt: number
+  /** Whose brew this is. Absent on a session stored before it was recorded. */
+  user?: string | null
 }
 
 function load(): Persisted | null {
@@ -128,6 +131,15 @@ function load(): Persisted | null {
     const parsed = JSON.parse(raw) as Persisted
     if (!parsed?.setup || !isMethodId(parsed.setup.method)) return null
     if (Date.now() - (parsed.savedAt ?? 0) > MAX_RESTORE_AGE_MS) return null
+    // Somebody else's. Signing out clears this, but a session can also end
+    // without anyone signing out (it expires, or is ended from another tab),
+    // and the next person in should not open the Brew tab on the last one's
+    // recipe. Only when both names are known: the update check asks
+    // `brewInProgress()` in the first moments of a launch, possibly before
+    // the session has been read, and "not known yet" must never be taken for
+    // "nobody is brewing", or the app reloads under a running timer.
+    const owner = cacheOwner()
+    if (parsed.user && owner && parsed.user !== owner) return null
     // A session written before stage timing could be switched off has no
     // opinion about it. Absent has to mean timed, or every plan already saved
     // would come back stripped of its clock.
@@ -135,6 +147,15 @@ function load(): Persisted | null {
     return parsed
   } catch {
     return null
+  }
+}
+
+/** On the way out: the brew on the Brew tab belongs to whoever is leaving. */
+export function forgetBrewSession(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Nothing to be done, and nothing that should stop a sign-out.
   }
 }
 
@@ -194,7 +215,7 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    const payload: Persisted = { setup, timer: timerState, savedAt: Date.now() }
+    const payload: Persisted = { setup, timer: timerState, savedAt: Date.now(), user: cacheOwner() }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
     } catch {

@@ -103,6 +103,14 @@ function bluetoothHere(): boolean {
 
 const loadLink = () => import('./scale/link')
 
+/**
+ * On the way out: the weight curve of the brew that was running. Which scale
+ * this phone pairs with stays; that is about the phone, not the person.
+ */
+export function forgetScaleCurve(): void {
+  writeJSON(CURVE_KEY, null)
+}
+
 function readJSON<T>(key: string): T | null {
   try {
     const raw = localStorage.getItem(key)
