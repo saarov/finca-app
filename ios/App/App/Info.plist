@@ -31,6 +31,8 @@
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Finca connects to your coffee scale to show its weight while you brew.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Finca uses the camera to photograph a bag of coffee, so it can read the label or keep the picture with the bag.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
