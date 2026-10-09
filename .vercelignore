@@ -1,42 +1,28 @@
-# Vercel builds from source, so only what the build reads needs uploading.
-# .gitignore is honoured too, which is what keeps .env.local and .e2e.local out.
-
-betapics
-shots
-scripts
-supabase
-appguidelines.pages
-furtherfixes.md
-refinements.md
-CLAUDE.md
-
-# The product and design record, and the backlog. Read by whoever works on the
-# app; the build has no use for any of it.
-PRODUCT.md
-DESIGN.md
-todo.md
-
-# Agent tooling and its state.
-.claude
-.impeccable
-
-# Promo material: reads the app, never ships with it.
-promo
-
-# The Claude Design export: the authored previews, the converter's config and
-# notes, its staged scripts with their own node_modules (27MB), and the built
-# bundle. The durable half is committed and belongs on GitHub; the build reads
-# none of it.
+# What `npm run deploy` uploads to Vercel: nothing, except what is let through
+# below.
 #
-# Named here rather than left to .gitignore, because the committed half is not
-# gitignored at all — and the deploy uploads the working tree, so tracked files
-# reach the server unless something says otherwise.
-.design-sync
-ds-bundle
-.ds-sync
+# It is that way round on purpose. The deploy uploads the working tree, and the
+# Vercel CLI does NOT read .gitignore: it skips a short list of its own
+# (.git, node_modules, .env.local, .vercel and a few more) and whatever this
+# file names, and uploads the rest. So this file is a list
+# of what to send.
+#
+# A list of what to leave out fails the same way again with the next new
+# folder or key file. A list of what to send does not: something new stays
+# home until it is named here.
+#
+# So: a new top-level file or folder that the BUILD reads (`tsc -b`, then
+# `vite build`) needs a line below, or the build on Vercel fails without it,
+# which is the loud way to find out. Nothing else belongs here. Old
+# deployments keep the source they were uploaded with.
 
-# The iOS app: an Xcode project and the placeholder page Capacitor bundles.
-# Built on this Mac and installed from Xcode, never by Vercel.
-ios
-native
-capacitor.config.ts
+/*
+
+!/src
+!/public
+!/index.html
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/vite.config.ts
+!/vercel.json
