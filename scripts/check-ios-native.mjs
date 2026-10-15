@@ -59,8 +59,8 @@ await page.addInitScript((pearl) => {
   const DOT = '0000fff0-0000-1000-8000-00805f9b34fb'
   const NOTIFY = '0000fff1-0000-1000-8000-00805f9b34fb'
   const COMMAND = '0000fff2-0000-1000-8000-00805f9b34fb'
-  const TARE = 'a55a020400009a00'
-  const POLL = 'a55a030d000064d1'
+  // The tare, the one frame Timemore's protocol gives for it.
+  const TARE = 'a55a030d000064d1'
   const hex = (bytes) => bytes.map((b) => b.toString(16).padStart(2, '0')).join('')
   const weightFrame = (grams) => {
     const raw = Math.round(grams * 10) | 0
@@ -71,7 +71,6 @@ await page.addInitScript((pearl) => {
   // Listeners registered through `addListener`, by event name.
   const listeners = new Map()
   let nextCallback = 1
-  let tarePending = false
 
   const ble = {
     initialize: async () => ({}),
@@ -92,7 +91,7 @@ await page.addInitScript((pearl) => {
           uuid: DOT,
           characteristics: [
             { uuid: NOTIFY, properties: { notify: true } },
-            { uuid: COMMAND, properties: { write: true, writeWithoutResponse: true } },
+            { uuid: COMMAND, properties: { write: false, writeWithoutResponse: true } },
           ],
         },
       ],
@@ -109,15 +108,20 @@ await page.addInitScript((pearl) => {
       clearInterval(scale.emitting)
       return {}
     },
+    // The Dot's command characteristic takes writes without a response and
+    // nothing else; Core Bluetooth refuses the other kind before it leaves
+    // the phone, and so does this.
     write: async (o) => {
-      if (o.value === TARE) tarePending = true
-      if (o.value === POLL && tarePending) {
-        tarePending = false
-        scale.offset = scale.grams
+      if (o.characteristic === COMMAND) {
+        scale.refused = (scale.refused ?? 0) + 1
+        throw new Error('Writing is not permitted.')
       }
       return {}
     },
-    writeWithoutResponse: async () => ({}),
+    writeWithoutResponse: async (o) => {
+      if (o.value === TARE) scale.offset = scale.grams
+      return {}
+    },
     removeListener: async () => ({}),
   }
 

@@ -104,8 +104,8 @@ func dotWeight(_ grams: Double) -> [UInt8] {
 
 func dotBattery(_ percent: Int) -> [UInt8] { dotFrame(0x01, 0x05, [0x02, UInt8(percent)]) }
 
-let DOT_TARE: [UInt8] = [0xA5, 0x5A, 0x02, 0x04, 0x00, 0x00, 0x9A, 0x00]
-let DOT_POLL: [UInt8] = [0xA5, 0x5A, 0x03, 0x0D, 0x00, 0x00, 0x64, 0xD1]
+/// Timemore's published protocol: opcode 03 (write), command 0D (tare), no payload.
+let DOT_TARE: [UInt8] = [0xA5, 0x5A, 0x03, 0x0D, 0x00, 0x00, 0x64, 0xD1]
 
 /// Acaia: EF DD | type | payload (first byte is its own length) | two sums.
 func acaiaMessage(_ type: UInt8, _ payload: [UInt8]) -> [UInt8] {
@@ -139,8 +139,6 @@ final class Scale: NSObject, CBPeripheralManagerDelegate {
     var battery = 82
     var quiet = false
 
-    // The Dot's tare waits for the poll after it.
-    var tarePending = false
     // The Lunar talks only once identified and asked, and only while it hears heartbeats.
     var identified = false
     var asked = false
@@ -189,7 +187,11 @@ final class Scale: NSObject, CBPeripheralManagerDelegate {
         if shared {
             service.characteristics = [notifyCharacteristic]
         } else {
-            let command = CBMutableCharacteristic(type: model.command, properties: [.write, .writeWithoutResponse], value: nil, permissions: [.writeable])
+            // The Dot's command characteristic is write-without-response only,
+            // by Timemore's own table, so a write that asks for a response is
+            // refused here as it is by the real scale.
+            let commandProperties: CBCharacteristicProperties = acaia ? [.write, .writeWithoutResponse] : [.writeWithoutResponse]
+            let command = CBMutableCharacteristic(type: model.command, properties: commandProperties, value: nil, permissions: [.writeable])
             service.characteristics = [notifyCharacteristic, command]
         }
         manager.add(service)
@@ -270,10 +272,9 @@ final class Scale: NSObject, CBPeripheralManagerDelegate {
                 break
             }
         } else {
-            if bytes == DOT_TARE { tarePending = true }
-            if bytes == DOT_POLL && tarePending {
-                tarePending = false
+            if bytes == DOT_TARE {
                 offset = onPlatform
+                send(dotFrame(0x03, 0x0D, [0x01]))
                 say("Tared from the phone.")
             }
         }

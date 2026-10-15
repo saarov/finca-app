@@ -171,14 +171,17 @@ await page.addInitScript((model) => {
     }
   } else {
     /*
-     * The Dot: weight frames as signed big-endian tenths of a gram as soon as
-     * notifications start, a battery frame now and then, and a tare that only
-     * takes once the poll after it arrives.
+     * The Dot, as Timemore's published protocol describes it: weight frames as
+     * signed big-endian tenths of a gram as soon as notifications start, a
+     * battery frame now and then, a tare that is one `03 0D` frame answered
+     * with a success frame, and a command characteristic that takes writes
+     * without a response and refuses the other kind, as Chrome does for a
+     * characteristic that does not list it. That refusal is the point: the
+     * fake used to take both, and so never noticed Tare asking for a response
+     * the real scale cannot give.
      */
     name = 'TIMEMORE_Dot_TEST'
     service.uuid = '0000fff0-0000-1000-8000-00805f9b34fb'
-    const TARE = [0xa5, 0x5a, 0x02, 0x04, 0x00, 0x00, 0x9a, 0x00].join()
-    const POLL = [0xa5, 0x5a, 0x03, 0x0d, 0x00, 0x00, 0x64, 0xd1].join()
     const frame = (cls, type, payload) => [
       0xa5, 0x5a, cls, type, payload.length >> 8, payload.length & 0xff, ...payload, 0x00, 0x00,
     ]
@@ -186,7 +189,6 @@ await page.addInitScript((model) => {
       const raw = Math.round(grams * 10) | 0
       return frame(0x01, 0x01, [(raw >>> 24) & 255, (raw >>> 16) & 255, (raw >>> 8) & 255, raw & 255, 0, 0, 0, 0, 0])
     }
-    let tarePending = false
     notify = characteristic('0000fff1-0000-1000-8000-00805f9b34fb', { notify: true })
     Object.assign(notify, {
       startNotifications: async () => {
@@ -196,18 +198,23 @@ await page.addInitScript((model) => {
       stopNotifications: async () => clearInterval(state.emitting),
     })
     const write = async (dv) => {
-      const bytes = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)).join()
-      state.writes.push(bytes)
-      if (bytes === TARE) tarePending = true
-      if (bytes === POLL && tarePending) {
-        tarePending = false
+      const bytes = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength))
+      state.writes.push(bytes.join())
+      const [, , opcode, cmd] = bytes
+      if (opcode === 0x03 && cmd === 0x0d) {
         state.offset = state.grams
+        send(frame(0x03, 0x0d, [0x01]))
       }
+      if (opcode === 0x03 && cmd === 0x06) state.unit = bytes[6]
+    }
+    const refuse = async () => {
+      state.refused = (state.refused ?? 0) + 1
+      throw new DOMException('GATT operation not permitted.', 'NotSupportedError')
     }
     commandCharacteristic = characteristic(
       '0000fff2-0000-1000-8000-00805f9b34fb',
-      { write: true, writeWithoutResponse: true },
-      { writeValueWithResponse: write, writeValueWithoutResponse: write },
+      { write: false, writeWithoutResponse: true },
+      { writeValueWithResponse: refuse, writeValueWithoutResponse: write },
     )
   }
 
@@ -290,8 +297,8 @@ const writes = await page.evaluate(() => window.__scale.writes)
 check(
   acaia
     ? writes.some((w) => w.split(',')[2] === '11') && writes.some((w) => w.split(',')[2] === '12')
-    : writes.length >= 1,
-  acaia ? 'it identifies itself and asks for weights' : 'the poll goes out on connect',
+    : writes.length === 1 && writes[0] === [0xa5, 0x5a, 0x03, 0x06, 0x00, 0x01, 0x00, 0xe8, 0xa7].join(),
+  acaia ? 'it identifies itself and asks for weights' : 'it asks for grams on connect, and does not tare',
 )
 if (model.startsWith('pearl')) {
   const asked = requested?.filters?.map((f) => f.namePrefix).join(', ')
@@ -337,6 +344,13 @@ await page.waitForTimeout(500)
 await page.getByRole('button', { name: 'Tare' }).click()
 await page.waitForTimeout(700)
 check(Math.abs(await shown()) < 0.05, `Tare zeros it (${await shown()})`)
+if (!acaia) {
+  const { writes, refused } = await page.evaluate(() => window.__scale)
+  check(
+    !refused && writes.at(-1) === [0xa5, 0x5a, 0x03, 0x0d, 0x00, 0x00, 0x64, 0xd1].join(),
+    `as one 03 0D frame, written without a response (${refused ?? 0} refused)`,
+  )
+}
 
 console.log('\nStart, and the first pour')
 await page.getByRole('button', { name: 'Start', exact: true }).click()

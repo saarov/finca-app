@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.19.2',
+    date: '2026-10-15',
+    notes: [
+      'Tare works on the Timemore Dot now, from the button and from Start. And connecting it no longer zeroes it by itself.',
+    ],
+  },
+  {
     version: 'v1.19.1',
     date: '2026-10-10',
     notes: [GENERIC_FIX],

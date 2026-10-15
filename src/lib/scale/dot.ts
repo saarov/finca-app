@@ -7,11 +7,16 @@ import type { ScaleReading } from './reading'
  * so it can be read, and checked by hand against a capture, without a scale
  * or a phone in the loop. `link.ts` is what moves these bytes.
  *
- * Timemore does not publish any of this. It is taken from the GaggiMate
- * project's driver for the same scale (github.com/gaggimate/esp-arduino-ble-scales,
- * src/scales/dot.cpp, MIT), which was worked out from iOS PacketLogger
- * captures of Timemore's own app and confirmed against real hardware. Where
- * that driver says it is guessing, this file says so too.
+ * Timemore publishes it now: the Black Mirror scale BLE protocol, v1.0.3
+ * (github.com/TIMEMORE-COFFEE/open-scale-protocol). This file was first
+ * written before that existed, from the GaggiMate project's driver for the
+ * same scale (github.com/gaggimate/esp-arduino-ble-scales, src/scales/dot.cpp,
+ * MIT), which was worked out from packet captures of Timemore's own app. The
+ * capture was read correctly and labelled wrongly — the frame it called the
+ * tare is a query, and the one it called a status poll is the tare — and
+ * GaggiMate has since fixed its driver to match the published document. The
+ * weight and battery frames were right all along. Where Timemore's document
+ * and anything older disagree, the document wins.
  *
  * The Dot has no screen. Whatever reads it — Timemore's app, or this one — is
  * the display, which is the whole reason it is worth integrating: without a
@@ -24,7 +29,13 @@ const uuid16 = (short: string) => `0000${short}-0000-1000-8000-00805f9b34fb`
 export const DOT_SERVICE = uuid16('fff0')
 /** Weight and battery frames arrive here, as notifications. */
 export const DOT_NOTIFY = uuid16('fff1')
-/** Commands go here. */
+/**
+ * Commands go here, and only without a response: by Timemore's own table the
+ * characteristic is write-without-response and nothing else. A write that asks
+ * for a response is refused by the phone before it leaves, on iOS and in
+ * Chrome alike, which is how Tare once did nothing at all — the app asked for
+ * a response, the phone said no, and the scale never heard.
+ */
 export const DOT_COMMAND = uuid16('fff2')
 
 /**
@@ -38,11 +49,15 @@ export const NAME_PREFIX = 'TIMEMORE'
 /*
  * Every frame, both directions:
  *
- *   A5 5A | class | type | len (2, big-endian) | payload (len) | crc (2)
+ *   A5 5A | opcode | cmd | len (2, big-endian) | payload (len) | crc (2, big-endian)
  *
- * so a frame is `len + 8` bytes. The two commands below are copied whole from
- * the capture, trailer included — the driver never worked out the checksum,
- * and nothing here needs to, because these are the only two frames sent.
+ * so a frame is `len + 8` bytes. The opcode is 01 for something the scale
+ * reports by itself, 02 to read a setting and 03 to change one. The checksum
+ * is CRC-16 (Timemore names it IBM, polynomial 8005, starting at FFFF, which
+ * with the bits reflected as here is the variant usually called MODBUS) over
+ * everything before it. Building frames rather than copying them is checked
+ * by reproducing both frames from the original capture byte for byte:
+ * `03 0D` → `64 D1`, `02 04` → `9A 00`.
  */
 const MAGIC_0 = 0xa5
 const MAGIC_1 = 0x5a
@@ -56,17 +71,35 @@ const HEADER_AND_TRAILER = 8
  */
 const MAX_PAYLOAD = 64
 
-/** Zero the scale. It only takes effect once `POLL` follows it. */
-export const TARE = Uint8Array.of(0xa5, 0x5a, 0x02, 0x04, 0x00, 0x00, 0x9a, 0x00)
+function crc16(bytes: ArrayLike<number>): number {
+  let crc = 0xffff
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i]
+    for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xa001 : crc >>> 1
+  }
+  return crc
+}
+
+function frame(opcode: number, cmd: number, payload: number[] = []): Uint8Array {
+  const head = [MAGIC_0, MAGIC_1, opcode, cmd, payload.length >> 8, payload.length & 0xff, ...payload]
+  const crc = crc16(head)
+  return Uint8Array.of(...head, crc >> 8, crc & 0xff)
+}
+
+const WRITE = 0x03
+
+/** Zero the scale. One frame; the scale answers it with success or failure. */
+export const TARE = frame(WRITE, 0x0d)
 
 /**
- * Sent once after subscribing, and again straight after `TARE`. The driver
- * calls it the handshake; what it does as far as anyone can tell is ask for
- * status, and the scale acknowledges a tare without acting on it until it
- * arrives.
+ * Weigh in grams. Sent once after subscribing. The Dot has no screen and so
+ * no button for its unit: whichever app last set it decides, and a Dot left
+ * in ounces by Timemore's app would otherwise report ounces here, read as
+ * grams, a twenty-eighth of the water. This replaced a frame sent at the same
+ * moment that, it turned out, was the tare — so connecting used to zero the
+ * scale as a side effect, and no longer does.
  */
-export const POLL = Uint8Array.of(0xa5, 0x5a, 0x03, 0x0d, 0x00, 0x00, 0x64, 0xd1)
-
+export const GRAMS = frame(WRITE, 0x06, [0x00])
 
 /**
  * Turns the notification stream into readings.

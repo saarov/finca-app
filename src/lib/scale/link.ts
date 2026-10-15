@@ -307,19 +307,18 @@ async function startDot(deviceId: string, services: Services, handlers: ScaleHan
     },
     { timeout: 30_000 },
   )
-  await BleClient.writeWithoutResponse(deviceId, Dot.DOT_SERVICE, Dot.DOT_COMMAND, view(Dot.POLL)).catch(() => {})
+  const send = (bytes: Uint8Array) =>
+    BleClient.writeWithoutResponse(deviceId, Dot.DOT_SERVICE, Dot.DOT_COMMAND, view(bytes))
+  await send(Dot.GRAMS).catch(() => {})
 
   return {
     service: Dot.DOT_SERVICE,
     notify: Dot.DOT_NOTIFY,
-    tare: async () => {
-      // With a response, both of them, so a write that never landed is an
-      // error here rather than a scale that quietly did not zero. The poll is
-      // not optional: the Dot acknowledges a tare and does nothing until it
-      // arrives.
-      await BleClient.write(deviceId, Dot.DOT_SERVICE, Dot.DOT_COMMAND, view(Dot.TARE))
-      await BleClient.write(deviceId, Dot.DOT_SERVICE, Dot.DOT_COMMAND, view(Dot.POLL))
-    },
+    // Without a response, because the Dot takes nothing else (see
+    // DOT_COMMAND). That gives up hearing from the phone that the write
+    // landed; whether the scale zeroed is still seen, in the readings that
+    // follow, which is what Start's arming waits for anyway.
+    tare: () => send(Dot.TARE),
     stop: () => {},
   }
 }
