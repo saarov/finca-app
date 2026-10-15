@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { interruptedTimer, useBrewSession } from './brewSession'
 import { nativeApp } from './native'
-import { cueStart } from './cue'
+import { cueStart, cueTare, primeAudio } from './cue'
 import { elapsedMsOf, type TimerState } from './useTimer'
 import { CurveRecorder, type WeightCurve } from './scale/curve'
 import type { ScaleReading } from './scale/reading'
@@ -89,6 +89,13 @@ const POUR_THRESHOLD_G = 1
 const POUR_CONFIRMATIONS = 2
 /** Within this of zero, a tare has taken. */
 const ZEROED_G = 0.5
+/**
+ * How long after a tare is sent a zero reading still counts as the tare
+ * taking, and earns the cue. The Dot reports ten times a second and zeroes
+ * within a few of them; past this, a zero is somebody lifting the brewer off,
+ * not the tare, and stays quiet.
+ */
+const TARE_CONFIRM_MS = 3000
 /** The window flow is measured over. */
 const FLOW_WINDOW_MS = 1200
 
@@ -177,6 +184,10 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   // React should hear about them.
   const arming = useRef<{ phase: 'taring' | 'zeroing' | 'ready'; firstAt: number | null; count: number } | null>(null)
 
+  // A tare that has been sent and not yet seen to take, as the moment past
+  // which it no longer counts (TARE_CONFIRM_MS).
+  const tareUntil = useRef<number | null>(null)
+
   /* ---------------------------------------------------------------------- */
   /* The curve follows the timer                                             */
   /* ---------------------------------------------------------------------- */
@@ -236,6 +247,15 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     // Same tenth, same state: React skips the render, so a scale sitting
     // still costs nothing however often it reports.
     setGrams(g)
+
+    if (tareUntil.current !== null) {
+      if (now > tareUntil.current) {
+        tareUntil.current = null
+      } else if (Math.abs(g) < ZEROED_G) {
+        tareUntil.current = null
+        cueTare()
+      }
+    }
 
     const arm = arming.current
     if (arm?.phase === 'zeroing' && Math.abs(g) < ZEROED_G) {
@@ -402,8 +422,13 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   const tare = useCallback(async () => {
     const current = link.current
     if (!current) return false
+    // Still inside the tap, so iOS lets the confirming beep sound when the
+    // zero arrives a moment later. Start primes it too; the Tare button is
+    // the other way in.
+    primeAudio()
     try {
       await current.tare()
+      tareUntil.current = Date.now() + TARE_CONFIRM_MS
       return true
     } catch (e: unknown) {
       console.warn('scale tare:', e)

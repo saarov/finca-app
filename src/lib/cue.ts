@@ -77,6 +77,20 @@ export function cueStart(): void {
   haptic({ impact: 'heavy' }, 30)
 }
 
+/**
+ * The scale has read zero after a tare. The Dot cannot make a sound of its
+ * own — Timemore's protocol has no command for one, and the scale has no
+ * speaker to speak of — so the phone is the beep a kitchen scale would give.
+ * Higher and shorter than the stage tone so the two are not mistaken for each
+ * other, and a crisp tap rather than a firm one: it confirms, it does not
+ * announce. Played on the zero reading rather than on the button, so it means
+ * the tare took, not that the button was pressed.
+ */
+export function cueTare(): void {
+  tone(1320, 0.08, 0.07)
+  haptic({ impact: 'rigid' }, 10)
+}
+
 /** The target time has just been reached; the counter is now running over. */
 export function cueTarget(): void {
   tone(880, 0.16)

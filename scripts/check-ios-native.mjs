@@ -298,6 +298,22 @@ await setGrams(380)
 await page.waitForTimeout(500)
 check(await page.getByText('380.0').first().isVisible().catch(() => false), 'the reading arrives as hex and reaches the screen')
 
+console.log('\nTare, and the beep the Dot cannot make')
+const rigid = async () => (await calls('FincaHaptics', 'impact')).filter((c) => c.options.style === 'rigid').length
+await page.getByRole('button', { name: 'Tare' }).click()
+await page.waitForTimeout(600)
+check(
+  await page.locator('section[aria-label="Scale"] .font-display').first().innerText().then((t) => /^0\.0/.test(t)),
+  'Tare zeros it',
+)
+check((await rigid()) === 1, `and the phone confirms it with one crisp tap once it reads zero (${await rigid()})`)
+await page.waitForTimeout(3200)
+await setGrams(0) // the brewer lifted off: a zero of sorts, long after the tare
+await page.waitForTimeout(400)
+await setGrams(380)
+await page.waitForTimeout(400)
+check((await rigid()) === 1, `and nothing for the brewer going back on later (${await rigid()})`)
+
 // Staged pours on, so there is a stage to put on the Lock Screen.
 await page.getByRole('switch', { name: 'Staged pours' }).click()
 await page.waitForTimeout(400)
