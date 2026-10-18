@@ -4,7 +4,8 @@ import { compressImage } from './storage'
 import { PROCESSES, ROAST_LEVELS } from './tastingNotes'
 
 /**
- * Reading a bag's label from its photo.
+ * Reading a bag's label from its photo — or from a screenshot of the
+ * roaster's page for the coffee, which the function reads as its label.
  *
  * The photo goes to the `scan-bag` Edge Function (supabase/functions), which
  * holds the Anthropic key and sends it on to Claude; what comes back is the
@@ -64,7 +65,10 @@ export async function errorBody(error: unknown): Promise<{ error?: string; reaso
 function messageFor(code: string | undefined): string {
   switch (code) {
     case 'unreadable':
-      return 'No coffee label in that photo. A straight-on shot of the front works best.'
+      // The card holds two short lines, so this names both ways in and no
+      // more: the front of the bag, or a screenshot of the roaster's page,
+      // which the reader takes as the label.
+      return 'No coffee label in that photo. Try the front of the bag, or the roaster’s page for it.'
     case 'limit':
       return LIMIT_MESSAGE
     case 'not_configured':

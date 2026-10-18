@@ -1,5 +1,6 @@
 /**
- * scan-bag — reads a coffee bag's label from a photo.
+ * scan-bag — reads a coffee bag's label from a photo, or the same details
+ * from a screenshot of the roaster's or shop's page for the coffee.
  *
  * The browser sends a photo it has already shrunk (the same 1200px JPEG the
  * bag photo is uploaded as); this sends it to Claude and hands back the
@@ -32,15 +33,29 @@ import {
 } from '../_shared/common.ts'
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
 
+// A roaster's page for one coffee is read as its label. It says in writing
+// everything a label does and usually more (origin, farm, variety, process,
+// notes), and refusing it sent someone holding a full product page off to
+// find the bag, which is how suggest-brew used to behave too. The bar is the
+// one a label has to clear, not a looser one: a page or a screenshot that
+// only names a coffee is still refused, because a name alone would fill one
+// field and leave the form looking read when it was not.
+//
+// The field keeps its name, `is_coffee_label`, though it now answers for a
+// page as well. Renaming it would change nothing the phone sees (only the
+// 422 does) and the shared label fields, which are the rest of the tool, are
+// deliberately untouched: suggest-brew carries the same eight in a tool that
+// is at the strict-tool limit on nullable fields.
 const TOOL = {
   name: 'record_label',
-  description: 'Record what the coffee bag label says.',
+  description: "Record what the coffee bag's label, or the coffee's page, says about the coffee.",
   input_schema: {
     type: 'object',
     properties: {
       is_coffee_label: {
         type: 'boolean',
-        description: 'False if the photo is not a coffee bag or its label cannot be read at all.',
+        description:
+          "True for a photo of a bag, box or tin of coffee beans, or a screenshot or photo of a roaster's or shop's page, card or listing for one particular coffee, when it shows at least what the coffee is (its origin, farm or name) plus something about it (process, roast level, variety or tasting notes). False for anything else, for a label that cannot be read at all, and for a page or screenshot that only names a coffee.",
       },
       ...LABEL_PROPERTIES,
     },
@@ -48,7 +63,7 @@ const TOOL = {
   },
 }
 
-const PROMPT = `This is a photo of a bag of coffee beans. Read the label and record what it says with the record_label tool.
+const PROMPT = `This is a photo of a bag of coffee beans, or a screenshot of a roaster's or shop's page for one coffee. Read the label, or the page, and record what it says about the coffee with the record_label tool. Treat a page's details as its label: record what is written there about this coffee, and ignore prices, bag sizes, buttons, other coffees and the rest of the shop.
 
 ${LABEL_RULES}`
 
