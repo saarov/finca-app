@@ -349,7 +349,7 @@ function messageFor(
       case 'unrelated':
         return 'That does not say anything about a coffee. Try its origin, roast or tasting notes — or the kind of cup you want.'
       case 'not_coffee':
-        return 'That photo is not of a coffee bag. Photograph the front of the bag, label facing you.'
+        return 'That photo is not of a coffee bag. Photograph the front of the bag, or screenshot the roaster’s page for it.'
       case 'unreadable':
         return 'Not enough of the label can be read to design a recipe. Get closer to the front of the bag, or describe the coffee instead.'
       default:

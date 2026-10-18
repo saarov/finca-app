@@ -161,6 +161,10 @@ out = await suggest(
   { ...RECIPE, photo_shows: 'other', verdict: 'ok' },
 )
 check(out.status === 422 && out.reason === 'not_coffee', 'a photo that is not of a bag is still refused, chip or no chip')
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, { ...RECIPE, photo_shows: 'coffee_page', verdict: 'ok' })
+check(out.status === 200 && 'suggestion' in out, 'a roaster\'s page for the coffee goes through, as a bag does')
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, { ...RECIPE, photo_shows: 'coffee_page', verdict: 'unreadable' })
+check(out.status === 422 && out.reason === 'unreadable', 'and a page that only names the coffee is still refused')
 out = await suggest({ method: 'pourover', saved_coffee: COFFEE, cup: 'sweetness' }, { ...RECIPE, verdict: 'too_little' })
 check(out.status === 422 && out.reason === 'too_little' && !('suggestion' in out), 'and a refusal is still a refusal')
 check(/does not count towards whether there is enough to go on/.test(promptOf(out.asked)), 'the request says so itself')
