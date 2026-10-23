@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
+import { nativeApp } from '../lib/native'
 
 /**
  * Shown once, before signing in, explaining how to keep the app on the home
@@ -25,9 +26,15 @@ function detectPlatform(): Platform {
   return 'desktop'
 }
 
-/** Already installed: the page is running as its own app, not in a tab. */
+/**
+ * Already installed: the page is running as its own app, not in a tab. The
+ * iOS app counts. Its web view reports neither standalone signal, so without
+ * the bridge check it was told to tap a Share button that the app does not
+ * have, in a Safari it is not running in.
+ */
 function isStandalone(): boolean {
   return (
+    nativeApp() ||
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   )
