@@ -36,7 +36,7 @@ export function Screen({
           edge — without one, a stage name half-hidden behind the wordmark
           read as a rendering fault rather than as scrolled content. */}
       <header
-        className={`safe-t sticky top-0 z-20 border-b bg-ground/85 backdrop-blur-xl transition-colors duration-(--duration-quick) ${
+        className={`safe-bar-t sticky top-0 z-20 border-b bg-ground/85 backdrop-blur-xl transition-colors duration-(--duration-quick) ${
           scrolled ? 'border-hairline' : 'border-transparent'
         }`}
       >
@@ -62,7 +62,7 @@ export function Screen({
         </div>
       </header>
 
-      <main className={`${padded ? 'px-6' : ''} pb-[calc(env(safe-area-inset-bottom,0px)+6rem)] pt-5`}>
+      <main className={`${padded ? 'px-6' : ''} pb-[calc(var(--safe-bar-b)+6rem)] pt-5`}>
         {children}
       </main>
     </div>

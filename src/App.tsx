@@ -131,7 +131,7 @@ function Gate() {
             sat 64px up, so it was being clipped by five of them; 5rem leaves a
             gap instead. Both children are centred and neither is positioned
             itself, so a toast can never land on top of the banner. */}
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-40 flex flex-col items-center gap-2 px-6">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--safe-bar-b)+5rem)] z-40 flex flex-col items-center gap-2 px-6">
           <Toaster />
           <StatusBanner />
           {/* The carafe's fact: tapped for, so it takes taps, and asked for,

@@ -14,7 +14,7 @@ export function BottomNav() {
     // smeared into it with no edge to say where the page stopped. Drawn as an
     // inset shadow rather than a border so the bar stays 69px — everything
     // that floats above it is measured against that.
-    <nav className="safe-b fixed inset-x-0 bottom-0 z-30 bg-ground/85 shadow-[inset_0_1px_0_var(--hairline)] backdrop-blur-xl">
+    <nav className="safe-bar-b fixed inset-x-0 bottom-0 z-30 bg-ground/85 shadow-[inset_0_1px_0_var(--hairline)] backdrop-blur-xl">
       <div className="mx-auto flex max-w-[680px]">
         {TABS.map(({ to, label, Icon, end }) => (
           <NavLink

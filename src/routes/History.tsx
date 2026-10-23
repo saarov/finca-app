@@ -310,7 +310,7 @@ export function History() {
           ))}
 
       {selecting && picked.size > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-30 px-6">
+        <div className="fixed inset-x-0 bottom-[calc(var(--safe-bar-b)+5rem)] z-30 px-6">
           <div className="mx-auto max-w-[680px] rounded-lg border border-hairline bg-surface p-3 shadow-lg">
             {deleteError && (
               <div className="mb-3">

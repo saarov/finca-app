@@ -370,6 +370,17 @@
   --duration-quick: 240ms; /* small things arriving: a chip, a word */
   --duration-base: 320ms; /*  a panel opening, a toast */
   --duration-slow: 440ms; /*  the brew's own moments: waking, a stage */
+
+  /* How far the header and the tab bar keep from the phone's edges. The
+     safe-area insets are the whole of the system's zone (62px over the clock
+     and the Dynamic Island, 34px around the home indicator), and padding by
+     all of it left the header sitting low and the tabs riding high, further
+     in than any of the phone's own apps put them. Native bars tuck into part
+     of that zone, and so do these: 12px of the top, 14px of the bottom. On a
+     phone with no insets, or a desktop, both are zero and nothing moves.
+     Everything that floats above the tab bar measures from --safe-bar-b. */
+  --safe-bar-t: max(0px, calc(env(safe-area-inset-top, 0px) - 12px));
+  --safe-bar-b: max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px));
 }
 
 @layer base {
@@ -463,6 +474,15 @@
 
 @utility safe-t {
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* The header and the tab bar: see --safe-bar-t / --safe-bar-b. */
+@utility safe-bar-t {
+  padding-top: var(--safe-bar-t);
+}
+
+@utility safe-bar-b {
+  padding-bottom: var(--safe-bar-b);
 }
 
 /* A single shared focus treatment — a hairline ring, not a glow. */
