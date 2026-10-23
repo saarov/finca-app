@@ -13,6 +13,21 @@ class FincaBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(HapticsPlugin())
         bridge?.registerPluginInstance(LiveActivityPlugin())
+
+        // iOS 26 gave every scroll view a "scroll edge effect": a soft fade
+        // drawn under the status bar so content scrolling up behind it stays
+        // legible. The web view has one too, and it does not know the page
+        // already has a header there — the sticky, blurred one in
+        // `Screen.tsx`, which pads itself down with the safe-area inset. So
+        // the app wore a grey wash over the clock that neither Safari nor the
+        // Home Screen app has, lighter than the dark theme's ground and
+        // darker than the light one's. The page's own header does that job,
+        // so the system's is switched off, top and bottom (the tab bar is the
+        // page's too).
+        if #available(iOS 26.0, *), let scrollView = webView?.scrollView {
+            scrollView.topEdgeEffect.isHidden = true
+            scrollView.bottomEdgeEffect.isHidden = true
+        }
     }
 
     #if DEBUG
