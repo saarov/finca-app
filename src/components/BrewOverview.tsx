@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
-import { IconChevron, IconDrop, IconSuggest } from './Icons'
+import { IconChevron, IconDrop, IconIce, IconSuggest } from './Icons'
 import { useBrewSession } from '../lib/brewSession'
 import { guideSources, liveGuide, overviewOf, type GuideNote, type OverviewStep } from '../lib/brewGuide'
 import { formatClock, round } from '../lib/format'
@@ -79,17 +79,8 @@ export function BrewOverview({
             <Figure label="Temp" value={setup.tempC === null ? null : `${round(setup.tempC, 0)} °C`} />
             <Figure label="Time" value={overview.totalS === null ? null : formatClock(overview.totalS)} />
           </dl>
-          {(setup.grind.trim() || overview.iceG > 0) && (
-            <p className="mt-2.5 text-caption leading-relaxed text-muted">
-              {[
-                setup.grind.trim() && `Grind: ${setup.grind.trim()}`,
-                // Said here, ahead of the steps, because it has to be in the
-                // carafe before any of them.
-                overview.iceG > 0 && `${overview.iceG} g of ice in the carafe before you start`,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
+          {setup.grind.trim() && (
+            <p className="mt-2.5 text-caption leading-relaxed text-muted">Grind: {setup.grind.trim()}</p>
           )}
           {guide && (guide.ratio || guide.temp) && (
             <div className="mt-3 space-y-2">
@@ -98,6 +89,8 @@ export function BrewOverview({
             </div>
           )}
         </div>
+
+        {overview.iceG > 0 && <IceCard iceG={overview.iceG} brewWaterG={overview.brewWaterG} />}
 
         <div>
           <span className="label">The steps</span>
@@ -277,6 +270,34 @@ function instruction(step: OverviewStep, next: OverviewStep | null, endS: number
   const pour = first ? `Pour ${step.addG} g and let it sit.` : `Add ${step.addG} g.`
   if (!next || next.atS === null) return pour
   return `${pour} ${next.pourTo === null ? 'It drains' : 'Next pour'} from ${formatClock(next.atS)}.`
+}
+
+/**
+ * The ice, as a card of its own ahead of the steps, because it is the one
+ * thing that has to happen before any of them. It was a clause in the small
+ * print under the figures, after the grind, and on an iced brew it is the
+ * line most worth not missing: forget it and the cup is hot and twice as
+ * strong. The water's blue and the drop's white circle, so it reads as part
+ * of the plan; the weight at the right, where the steps keep theirs.
+ *
+ * It says what the ice is for as well as how much, since "Water 168 g" in
+ * the figures above is easy to take for a mistake on a 1:16 recipe.
+ */
+function IceCard({ iceG, brewWaterG }: { iceG: number; brewWaterG: number }) {
+  return (
+    <div className="flex items-center gap-3 rounded-sm bg-water-soft px-3.5 py-3" role="note" aria-label="Ice">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-water shadow-xs">
+        <IconIce className="h-5 w-5" strokeWidth={1.7} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-body font-medium text-ink">Ice in the carafe</div>
+        <p className="mt-0.5 text-caption leading-relaxed text-muted">
+          Before you start. It melts into the {brewWaterG} g you pour, for {brewWaterG + iceG} g in all.
+        </p>
+      </div>
+      <span className="tnum shrink-0 self-start pt-px text-body font-medium text-ink">{iceG} g</span>
+    </div>
+  )
 }
 
 /** A note of Claude's: the spark, an optional figure it is about, and the sentence. */

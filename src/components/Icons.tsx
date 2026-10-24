@@ -259,6 +259,21 @@ export function IconDrop(props: IconProps) {
   )
 }
 
+/**
+ * An ice cube, drawn as a cube seen from a little above: the top face as a
+ * rhombus and the two near edges dropped from it. A glint on the top face is
+ * what makes it ice and not a box.
+ */
+export function IconIce(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 4.5 19 8v8l-7 3.5L5 16V8z" />
+      <path d="M5 8l7 3.5L19 8M12 11.5v8" />
+      <path d="M10.2 7.6 12 6.8" />
+    </Svg>
+  )
+}
+
 export function IconSuggest(props: IconProps) {
   return (
     <Svg {...props}>
