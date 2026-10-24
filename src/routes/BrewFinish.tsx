@@ -213,6 +213,14 @@ export function BrewFinish({
       // all, so it saves whether or not the column has reached the database
       // yet — see the weight curve block in schema.sql.
       ...(weightCurve ? { weight_curve: weightCurve } : {}),
+      // The recipe as set, beside the brew as poured. With a scale connected
+      // the yield above is what the scale read, a few grams off the plan, and
+      // a repeat that took its ratio from that came back on a recipe nobody
+      // chose — every pour's weight moved with it, and Claude's notes, which
+      // are keyed on the ratio, were put away as stale. The guide goes along
+      // so the repeat can show them again.
+      ratio: setup.ratio,
+      ...(setup.guide ? { guide: setup.guide } : {}),
       brewed_at: new Date().toISOString(),
     }
 

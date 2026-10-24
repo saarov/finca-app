@@ -11,7 +11,7 @@ import {
 import { IDLE_TIMER, useTimer, type Timer, type TimerState } from './useTimer'
 import { cacheOwner } from './readCache'
 import type { Brew } from './types'
-import type { BrewGuide } from './brewGuide'
+import { asBrewGuide, type BrewGuide } from './brewGuide'
 
 /**
  * The brew in progress.
@@ -247,11 +247,14 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
       // poured. `yield_g` is what went over the grounds, so on an iced brew it
       // is short by whatever was waiting in the carafe as ice — repeating a
       // 1:16 at 30% ice would otherwise set up 1:11.2, a ratio nobody chose.
+      // A brew saved since the ratio was kept says it outright, which matters
+      // most when a scale filled in the yield: what it read is the pour, not
+      // the plan, and is never quite the plan.
       const water = recipeWaterG(brew)
       setSetup({
         method,
         doseG,
-        ratio: water && doseG ? water / doseG : base.ratio,
+        ratio: brew.ratio ?? (water && doseG ? water / doseG : base.ratio),
         targetS: brew.target_time_s ?? base.targetS,
         useTarget: brew.target_time_s !== null,
         tempC: brew.water_temp_c,
@@ -268,6 +271,11 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         // Brewing it again means grinding it on the same grinder; its
         // setting is a number on that one's scale.
         grinderId: brew.grinder_id,
+        // Claude's notes, when the brew was a suggested recipe. They are
+        // only shown while the setup still matches the one they were written
+        // for (`liveGuide`), so a brew whose temperature was changed on the
+        // finish sheet comes back with them put away, as it should.
+        guide: asBrewGuide(brew.guide),
       })
       timer.reset()
     },

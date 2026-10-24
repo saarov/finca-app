@@ -1,5 +1,6 @@
 import type { MethodId, Stage } from './methods'
 import type { WeightCurve } from './scale/curve'
+import type { BrewGuide } from './brewGuide'
 
 /**
  * A coffee is what the beans are; a bag is one purchase of it.
@@ -72,6 +73,20 @@ export interface Brew {
    * through `asWeightCurve`, never as-is.
    */
   weight_curve?: WeightCurve | null
+  /**
+   * The ratio the Brew tab was set to, ice included. Not derivable from
+   * `yield_g` once a scale has filled that in: the scale records what was
+   * poured, a few grams either side of the plan, and a repeat that read the
+   * ratio back from it came back on a recipe nobody set. Optional for the
+   * same reason as the curve; absent, the ratio is read from the yield.
+   */
+  ratio?: number | null
+  /**
+   * Claude's notes on a suggested recipe, kept with the brew so that
+   * repeating it brings the overview's reasons back. Read it through
+   * `asBrewGuide`, never as-is.
+   */
+  guide?: BrewGuide | null
   brewed_at: string
   created_at: string
 }

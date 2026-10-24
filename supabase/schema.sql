@@ -638,6 +638,41 @@ end $$;
 notify pgrst, 'reload schema';
 
 -- ---------------------------------------------------------------------------
+-- brews.ratio and brews.guide — the recipe as set, kept beside the brew
+--
+-- Repeating a brew used to read its ratio back from `yield_g`. That was the
+-- recipe's water until a scale started filling the yield in with what it
+-- actually read, a few grams either side of the plan, so a repeat came back
+-- on a ratio nobody set and every pour's weight moved with it. `ratio` is the
+-- number the Brew tab was set to, ice included; null on every brew from
+-- before, which still reads its ratio from the yield.
+--
+-- `guide` is Claude's notes on a suggested recipe (`BrewGuide` in
+-- src/lib/brewGuide.ts), so a repeat can show them in the overview again.
+-- Recipes already keep it inside their `setup`. A few kilobytes at most; the
+-- check keeps it an object and keeps it small.
+--
+-- Additive and nullable: a phone on an older version sends neither key.
+-- ---------------------------------------------------------------------------
+
+alter table public.brews add column if not exists ratio numeric(5, 2);
+alter table public.brews add column if not exists guide jsonb;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'brews_guide_shape'
+  ) then
+    alter table public.brews add constraint brews_guide_shape check (
+      guide is null
+      or (jsonb_typeof(guide) = 'object' and pg_column_size(guide) <= 16384)
+    );
+  end if;
+end $$;
+
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
 -- Notices — a message from the owner that pops up inside the app
 --
 -- Not the email (`npm run announce`); this is a sheet the app itself shows.

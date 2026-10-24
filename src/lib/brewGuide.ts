@@ -140,6 +140,20 @@ export function guideFrom(
   return { key: guideKey(setup), name: recipe.name, summary: recipe.summary, steps, ratio, temp }
 }
 
+/**
+ * A guide read back from a saved brew, or null. The column is the phone's own
+ * writing, but it is jsonb a row can hold anything in, and the overview reads
+ * `steps` by stage id without asking first; a shape this build cannot read is
+ * no notes rather than a broken sheet.
+ */
+export function asBrewGuide(raw: unknown): BrewGuide | null {
+  if (!raw || typeof raw !== 'object') return null
+  const { key, name, summary, steps } = raw as Record<string, unknown>
+  if (typeof key !== 'string' || typeof name !== 'string' || typeof summary !== 'string') return null
+  if (!steps || typeof steps !== 'object') return null
+  return raw as BrewGuide
+}
+
 /** Who to credit for the notes in a guide, each once, in the order they come up. */
 export function guideSources(guide: BrewGuide): string[] {
   const bases = [guide.ratio, guide.temp, ...Object.values(guide.steps)].flatMap((n) => (n ? [n.basis] : []))
