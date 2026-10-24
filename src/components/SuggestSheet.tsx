@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Facts } from './SetupCard'
-import { Button, Chip, ErrorNote, Field, Photo, Spinner } from './ui'
+import { Button, Chip, ErrorNote, Field, Photo, Spinner, Switch } from './ui'
 import { ThinkingStatus } from './ThinkingStatus'
 import { ThinkingBeam, prefetchBeam } from './ThinkingBeam'
 import { prefetchOrb } from './WorkingOrb'
@@ -23,7 +23,7 @@ import { setupFacts } from '../lib/recipes'
 import { createBag, listCoffees, listGrinders } from '../lib/db'
 import { activeGrinders, grinderFor, grindersKnown, publishGrinders, useGrinders } from '../lib/grinders'
 import { Link } from 'react-router-dom'
-import { methodLabel } from '../lib/methods'
+import { METHODS, methodLabel } from '../lib/methods'
 import { formatOffRoast, todayISODate } from '../lib/format'
 import { toast } from '../lib/toast'
 import { useAsync } from '../lib/useAsync'
@@ -65,6 +65,7 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [picking, setPicking] = useState(false)
   const [text, setText] = useState('')
   const [cup, setCup] = useState<Cup | null>(null)
+  const [iced, setIced] = useState(false)
   const [busy, setBusy] = useState(false)
   // Decided as the request goes, since that is when the kept answer is read.
   const [lookingUp, setLookingUp] = useState(false)
@@ -93,6 +94,9 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
     setPicking(false)
     setText('')
     setCup(null)
+    // Starts the way the tab is: someone already brewing iced is most likely
+    // asking for an iced recipe.
+    setIced(setup.iced)
     setError(null)
     setSuggestion(null)
     setAdded(null)
@@ -128,6 +132,7 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
           coffee,
           text,
           cup,
+          iced,
           grinder,
           grinderCount: activeGrinders(grinders).length,
         }),
@@ -246,6 +251,8 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
           onText={setText}
           cup={offersCups(setup.method) ? cup : undefined}
           onCup={setCup}
+          iced={METHODS[setup.method].supportsIce ? iced : undefined}
+          onIced={setIced}
           busy={busy}
           lookingUp={lookingUp}
           noGrinder={grinders !== null && grindersKnown() && grinder === null}
@@ -273,6 +280,8 @@ function Compose({
   onText,
   cup,
   onCup,
+  iced,
+  onIced,
   busy,
   lookingUp,
   noGrinder,
@@ -292,6 +301,9 @@ function Compose({
   /** The cup chosen, null for none; undefined when this method has no cups to choose from. */
   cup: Cup | null | undefined
   onCup: (cup: Cup | null) => void
+  /** The Iced button; undefined when this method is never brewed over ice. */
+  iced: boolean | undefined
+  onIced: (iced: boolean) => void
   busy: boolean
   lookingUp: boolean
   /** No grinder set up: the grind can only come back in words. */
@@ -354,7 +366,9 @@ function Compose({
         </ThinkingBeam>
       </Field>
 
-      {cup !== undefined && <CupChoice cup={cup} onCup={onCup} busy={busy} />}
+      {cup !== undefined && (
+        <CupChoice cup={cup} onCup={onCup} iced={iced} onIced={onIced} busy={busy} />
+      )}
 
       {/* The explanation and the status share one space, stacked, so the
           sheet stays the height it was when the one gives way to the other. */}
@@ -405,37 +419,57 @@ function Compose({
 function CupChoice({
   cup,
   onCup,
+  iced,
+  onIced,
   busy,
 }: {
   cup: Cup | null
   onCup: (cup: Cup | null) => void
+  iced: boolean | undefined
+  onIced: (iced: boolean) => void
   busy: boolean
 }) {
   const heading = useId()
   return (
-    <div role="group" aria-labelledby={heading}>
-      <div className="flex items-baseline justify-between gap-3">
-        <span id={heading} className="label">
-          Which cup?
-        </span>
-        <span className="text-caption text-muted" aria-live="polite">
-          {CUPS.find((known) => known.id === cup)?.hint ?? 'Up to Claude'}
-        </span>
+    <div>
+      <div role="group" aria-labelledby={heading}>
+        <div className="flex items-baseline justify-between gap-3">
+          <span id={heading} className="label">
+            Which cup?
+          </span>
+          <span className="text-caption text-muted" aria-live="polite">
+            {CUPS.find((known) => known.id === cup)?.hint ?? 'Up to Claude'}
+          </span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {CUPS.map((known) => (
+            <Chip
+              key={known.id}
+              choice
+              selected={known.id === cup}
+              // Not while a request is out: the recipe coming back was asked
+              // for with the cup as it stood, and the chips should still say so.
+              onClick={() => !busy && onCup(known.id === cup ? null : known.id)}
+            >
+              {known.label}
+            </Chip>
+          ))}
+        </div>
       </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {CUPS.map((known) => (
-          <Chip
-            key={known.id}
-            choice
-            selected={known.id === cup}
-            // Not while a request is out: the recipe coming back was asked
-            // for with the cup as it stood, and the chips should still say so.
-            onClick={() => !busy && onCup(known.id === cup ? null : known.id)}
-          >
-            {known.label}
-          </Chip>
-        ))}
-      </div>
+      {/* Iced is not a fourth cup but something any of them can be, so it is
+          a switch on a line of its own rather than a chip in their row. It
+          was a chip there first, after a hairline, and at phone width it
+          wrapped onto a line by itself with the hairline left hanging. The
+          water's blue, the colour the app gives ice everywhere. */}
+      {iced !== undefined && (
+        <div className="mt-3.5 flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-body text-ink">Iced</div>
+            <div className="text-caption text-muted">Brewed hot, straight onto ice in the carafe</div>
+          </div>
+          <Switch checked={iced} onChange={onIced} label="Iced" tone="water" disabled={busy} />
+        </div>
+      )}
     </div>
   )
 }
@@ -739,6 +773,8 @@ function Result({
           {method}
           {/* Only when the function says it designed for it; see `Suggestion.cup`. */}
           {suggestion.cup && ` · for ${CUPS.find((known) => known.id === suggestion.cup)?.label.toLowerCase()}`}
+          {/* From the recipe itself, so it says iced only when it is. */}
+          {suggestion.setup.iced && ' · iced'}
         </span>
         <h3 className="mt-1 text-title font-semibold leading-tight text-ink">{suggestion.name}</h3>
         {suggestion.summary && (

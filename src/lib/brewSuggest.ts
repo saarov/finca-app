@@ -84,12 +84,15 @@ export async function suggestBrew({
   coffee,
   text,
   cup,
+  iced,
   grinder,
   grinderCount,
 }: {
   method: MethodId
   /** The cup chosen in the sheet, or null to leave it to what suits the coffee. */
   cup: Cup | null
+  /** The Iced button in the sheet: brew it over ice. Pour-over only. */
+  iced: boolean
   /** The grinder this brew is on (see `grinderFor`), or null with none set up. */
   grinder: Grinder | null
   /** How many grinders are in use, which decides whether an unmarked brew can be trusted as this one's. */
@@ -125,6 +128,8 @@ export async function suggestBrew({
       text: text.trim(),
       saved_coffee: coffee ? savedCoffee(coffee) : null,
       cup: offersCups(method) ? cup : null,
+      // Only when on, so with it off the request is the one it always was.
+      ...(iced && METHODS[method].supportsIce ? { iced: true } : {}),
       // What each step is for, to show when the brew is gone over before it
       // is started. Asked for only where there is somewhere to show it.
       explain: offersOverview(method),

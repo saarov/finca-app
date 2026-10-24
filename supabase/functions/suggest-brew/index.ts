@@ -67,7 +67,7 @@ import {
   type GrinderScale,
 } from './grinder.ts'
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
-import { chosenCup, cupRequest } from './cups.ts'
+import { chosenCup, cupRequest, icedRequest, wantsIced } from './cups.ts'
 import { REASONS_PROMPT, settleReasons, withReasons } from './brewing.ts'
 
 /**
@@ -322,6 +322,7 @@ Deno.serve(async (req) => {
     text?: unknown
     saved_coffee?: unknown
     cup?: unknown
+    iced?: unknown
     explain?: unknown
     context?: {
       grinder?: unknown
@@ -350,6 +351,7 @@ Deno.serve(async (req) => {
   const savedCoffee = cleanSavedCoffee(body.saved_coffee)
   if (!image && !text && !savedCoffee) return reply(400, { error: 'bad_request' })
   const cup = chosenCup(method, body.cup)
+  const iced = wantsIced(method, body.iced)
   // Only a phone that can show them asks, and only pour-over has an overview
   // to show them in. Anything else gets the tool and prompt it always had.
   const explain = method === 'pourover' && body.explain === true
@@ -407,6 +409,7 @@ Deno.serve(async (req) => {
           : 'There is no photo.',
     text ? `What they wrote: """${text}"""` : '',
     cup ? cupRequest(cup) : '',
+    iced ? icedRequest() : '',
   ]
     .filter(Boolean)
     .join('\n\n')

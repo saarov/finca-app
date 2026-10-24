@@ -52,3 +52,25 @@ export function chosenCup(method: string, raw: unknown): string | null {
 export function cupRequest(cup: string): string {
   return `The cup they want, chosen with a button: ${cup}, which is ${CUPS[cup]}. Design the recipe for that cup: move what actually changes it (the ratio, the grind, the temperature, how the water is divided and how long it takes), and say in the summary what gets it there. Where their own words ask for something more particular about the cup, the words win. This choice says how to brew, not what the coffee is, so it does not count towards whether there is enough to go on.`
 }
+
+/**
+ * Iced, when they asked for it with the button beside the cups.
+ *
+ * The same shape as the cup, and for the same reasons: one paragraph of the
+ * request, only when it is on, so a phone that never sends it gets the
+ * request it always got, and the tool does not grow (the recipe already has
+ * `iced` and `ice_pct`). Pour-over only, the one method the app brews over
+ * ice. Whether it was honoured is the recipe's own `iced`, which the sheet
+ * reads, so nothing is echoed back.
+ *
+ * It asks for the Japanese method by name and restates how the tool counts
+ * the water, because that is where an iced recipe goes wrong: the ice is part
+ * of dose × ratio, and the pours add up to the hot water alone.
+ */
+export function wantsIced(method: string, raw: unknown): boolean {
+  return method === 'pourover' && raw === true
+}
+
+export function icedRequest(): string {
+  return 'They want it iced, chosen with a button: a Japanese-style iced pour-over, brewed hot straight onto ice in the carafe. Set "iced" to true and choose "ice_pct" (30–40 is usual). The dose × ratio is the whole recipe, ice included, and the pours add up to the hot water alone. Design the hot part for being poured over that ice, and say in the summary that it is iced. Where their own words ask for something more particular, the words win. This choice says how to brew, not what the coffee is, so it does not count towards whether there is enough to go on.'
+}

@@ -18,6 +18,9 @@
  * The count of nullable fields is the one to watch. Anthropic allows sixteen
  * across a request and the recipe tool is at sixteen (see cups.ts); this
  * fails the day someone adds a seventeenth.
+ *
+ * The Iced button is checked the same way, since it is built the same way:
+ * one paragraph when it is on, and nothing else.
  */
 import { registerHooks } from 'node:module'
 
@@ -172,6 +175,31 @@ const bare = await handler(
   new Request('http://fn.test/suggest-brew', { method: 'POST', headers: { Authorization: 'Bearer test' }, body: JSON.stringify({ method: 'pourover', cup: 'body' }) }),
 )
 check(bare.status === 400, 'a cup with no photo, coffee or words is not a request')
+
+console.log('\nIced, with the button')
+const ICED = { ...RECIPE, iced: true, ice_pct: 35, pours: [{ at_s: 0, water_g: 30 }, { at_s: 45, water_g: 90 }, { at_s: 90, water_g: 156 }] }
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE, iced: true }, ICED)
+let prompt = promptOf(out.asked)
+check(out.status === 200 && /They want it iced, chosen with a button/.test(prompt), 'the request asks for it iced')
+check(
+  toolOf(out.asked) === toolOf(plain.asked) && prompt.replace(/\n\nThey want it iced[^\n]*/, '') === promptOf(plain.asked),
+  'one paragraph is all that was added; the tool is the same one',
+)
+check(out.suggestion.iced === true && out.suggestion.ice_pct === 35, 'and the recipe comes back iced, as Claude gave it')
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE, cup: 'clarity', iced: true }, ICED)
+check(/The cup they want[^\n]*\n\nThey want it iced/.test(promptOf(out.asked)), 'with a cup as well, both go along, the cup first')
+for (const iced of [false, 'true', 1, null]) {
+  out = await suggest({ method: 'pourover', saved_coffee: COFFEE, iced })
+  check(out.asked === plain.asked, `iced: ${JSON.stringify(iced)} is not a yes: the same request as with none`)
+}
+for (const method of ['espresso', 'aeropress', 'frenchpress']) {
+  const answerFor = { ...RECIPE, pours: null, drawdown_at_s: null }
+  const without = await suggest({ method, saved_coffee: COFFEE }, answerFor)
+  out = await suggest({ method, saved_coffee: COFFEE, iced: true }, answerFor)
+  check(out.asked === without.asked, `${method} is never iced: the button's yes changes nothing`)
+}
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=', iced: true }, { ...ICED, photo_shows: 'other' })
+check(out.status === 422 && out.reason === 'not_coffee', 'and iced is not a coffee: a photo of something else is still refused')
 
 console.log(failures ? `\n${failures} failed` : '\nAll good')
 process.exit(failures ? 1 : 0)
