@@ -41,37 +41,35 @@ export function FincaMark({ className = 'h-6' }: { className?: string }) {
  * The mark as a tab icon, for the Brew tab: the tab the app is named after
  * wears the app's mark.
  *
- * Outlined when the tab is not chosen, filled when it is. The other tab
- * icons are thin line drawings, and the solid mark dropped among them was
- * the one heavy shape in the bar; drawn as its own outline at their weight
- * it sits with them, and filling it is the iOS way of saying "this tab",
- * on top of the lift and the accent the bar already gives the chosen one.
+ * Its outline, in both states, at the other tab icons' line weight: the
+ * chosen tab only thickens, as Beans and History do. It was filled when
+ * chosen at first, the iOS way, and a solid shape beside two line drawings
+ * looked out of place; the owner kept the logo's shape and dropped the fill.
  *
- * In a square box centred on the artwork, so it stands where the old icon
- * stood and its label lines up with its neighbours'. The stroke does not
- * scale with the box (`vectorEffect`), so `strokeWidth` is in pixels, the
- * same 1.5 and 1.9 the other icons are given in their 24-unit boxes.
+ * The box is wider than the artwork on purpose, so its ink comes out about
+ * the size of the cup and the clock beside it: in a box trimmed to the mark
+ * it filled the whole 24px and stood a size larger than its neighbours.
+ * Centred on the artwork, so the label still lines up with theirs. The stroke
+ * does not scale with the box (`vectorEffect`), so `strokeWidth` is in
+ * pixels, the same 1.5 and 1.9 the other icons get in their 24-unit boxes.
  */
 export function FincaTabIcon({
   className = 'h-6 w-6',
   strokeWidth = 1.5,
-  filled = false,
 }: {
   className?: string
   strokeWidth?: number
-  filled?: boolean
 }) {
   return (
-    <svg viewBox="3 3 58 58" className={className} aria-hidden="true">
+    <svg viewBox="-1 -1 66 66" className={className} aria-hidden="true">
       <path
         fillRule="evenodd"
         d={`${MARK_OUTER} ${MARK_HOLE}`}
-        fill={filled ? 'currentColor' : 'none'}
+        fill="none"
         stroke="currentColor"
         strokeWidth={strokeWidth}
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
-        className="transition-[fill] duration-(--duration-quick)"
       />
     </svg>
   )

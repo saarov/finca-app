@@ -2,28 +2,11 @@ import { NavLink } from 'react-router-dom'
 import { IconBeans, IconHistory } from './Icons'
 import { FincaTabIcon } from './FincaMark'
 
-// Brew wears the app's mark, filled when chosen (see FincaTabIcon); the
-// others are line icons that only thicken.
-const BrewIcon = ({ className, strokeWidth, active }: TabIconProps) => (
-  <FincaTabIcon className={className} strokeWidth={strokeWidth} filled={active} />
-)
-const BeansIcon = ({ className, strokeWidth }: TabIconProps) => (
-  <IconBeans className={className} strokeWidth={strokeWidth} />
-)
-const HistoryIcon = ({ className, strokeWidth }: TabIconProps) => (
-  <IconHistory className={className} strokeWidth={strokeWidth} />
-)
-
-interface TabIconProps {
-  className: string
-  strokeWidth: number
-  active: boolean
-}
-
 const TABS = [
-  { to: '/', label: 'Brew', Icon: BrewIcon, end: true },
-  { to: '/beans', label: 'Beans', Icon: BeansIcon, end: false },
-  { to: '/history', label: 'History', Icon: HistoryIcon, end: false },
+  // Brew wears the app's mark, as an outline like its neighbours (FincaTabIcon).
+  { to: '/', label: 'Brew', Icon: FincaTabIcon, end: true },
+  { to: '/beans', label: 'Beans', Icon: IconBeans, end: false },
+  { to: '/history', label: 'History', Icon: IconHistory, end: false },
 ]
 
 export function BottomNav() {
@@ -55,7 +38,6 @@ export function BottomNav() {
                     isActive ? '-translate-y-0.5' : ''
                   }`}
                   strokeWidth={isActive ? 1.9 : 1.5}
-                  active={isActive}
                 />
                 <span
                   className={`text-micro tracking-[0.04em] ${isActive ? 'font-semibold' : ''}`}
