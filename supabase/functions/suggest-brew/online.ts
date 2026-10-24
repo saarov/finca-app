@@ -20,6 +20,31 @@
  * but that is a column and a decision of its own. For now it is looked up
  * each time it is asked about.
  *
+ * The roaster's site is asked for as an order of searches, not a preference.
+ * Asked only to look there "first", the first real try took a shop's listing
+ * that the first search turned up and stopped: Onyx's Geometry came back from
+ * gocoffeego.com with Onyx's own page a search away. So it is: the roaster
+ * and coffee by name, taking the roaster's own page if it is in the results;
+ * then the roaster's domain with `site:`; and a shop only after both, said so.
+ *
+ * Even as an order, the second step was skipped: one search, a shop's page,
+ * done, in 12 s. A plain search for Onyx's Geometry turns up only shops; a
+ * search of onyxcoffeelab.com finds Onyx's own page at once. So it is
+ * checked, not asked for (`recheckOnline`): Claude names the roaster's
+ * domain, and an answer whose page is on another site is sent back once,
+ * with the `site:` search spelled out, while searches remain. That turn is
+ * only paid for when the first answer settled for a shop, and it is dear:
+ * the second turn re-reads the first one's pages, and Geometry took 36 s
+ * and 74k input tokens that way. So the prompt asks for the `site:` search
+ * first, when the domain is known, and the check is only a backstop. With
+ * that, Geometry came from onyxcoffeelab.com in one turn and one search:
+ * 14 s in the function, 26k tokens in. A suggestion with no search at all
+ * was five to ten seconds; the search is most of the difference, and
+ * keeping what was found on the shelf coffee is what would take it away.
+ *
+ * Each call logs one line (`suggest` in the function logs): turns, searches,
+ * tokens, time, and whether it was sent back. Counts only.
+ *
  * What is trusted: the label and what they saved win where a page disagrees,
  * and only this exact coffee counts (not a different lot or a similar one).
  * The link is the one thing that is checked rather than asked for: it is
@@ -51,18 +76,53 @@ export const ONLINE_PROPERTY = {
       type: 'string',
       description: 'The URL of the page it came from, exactly as the search returned it. "" when found is false.',
     },
+    roaster_site: {
+      type: 'string',
+      description:
+        'The roaster\'s own website, as a bare domain ("onyxcoffeelab.com"), when you know it; "" when you do not. Not a shop or marketplace that sells their coffee.',
+    },
   },
-  required: ['found', 'summary', 'source'],
+  required: ['found', 'summary', 'source', 'roaster_site'],
 }
 
 export const ONLINE_PROMPT = `
 
 Looking it up:
-- When the photo, the coffee they chose or their words name a particular coffee, search the web for it before designing: the roaster's own page for that coffee first, and a shop or importer listing for it only if the roaster has none. Look for what the label or their notes leave out — process, variety, altitude, roast level, tasting notes — and any brewing advice the roaster gives. Up to ${SEARCHES} searches. Do not search when there is no particular coffee to find (a style of cup, a bare origin).
+- When the photo, the coffee they chose or their words name a particular coffee, look it up before designing, on the roaster's own website. In this order, and stop as soon as you have the roaster's page:
+  1. If you know the roaster's website, make your first search on it: "site:" and their domain, with the coffee's name. A plain search for a well-known coffee mostly turns up shops selling it.
+  2. If you do not know their website, or it has no page for the coffee, search for the roaster and the coffee by name, and take the roaster's own page from the results if it is there (their domain, not a shop or marketplace selling their coffee).
+  3. Only if the roaster's site has no page for it, use a shop's or importer's listing for this coffee, and say in "online" that it was a shop's listing.
+- Look for what the label or their notes leave out — process, variety, altitude, roast level, tasting notes — and any brewing advice the roaster gives. Up to ${SEARCHES} searches. Do not search when there is no particular coffee to find (a style of cup, a bare origin).
 - Only this exact coffee counts. A different lot, year or roaster's version of it is not it.
 - Where a page and the label or what they saved disagree, trust the label and what they saved.
 - A coffee you could not place from what they gave counts as enough to go on once a search finds its page.
 - Use what you find in the recipe, and fill "online": what you found and how it shaped the recipe, and the page's URL.`
+
+/**
+ * Sends an answer back, once, when it rests on a page that is not on the
+ * roaster's own site and the roaster's site was never searched. Null to
+ * accept it: nothing found, the roaster's domain not known, the page already
+ * on it, or no searches left.
+ */
+export function recheckOnline(input: Record<string, unknown>, used: { searches: number }): string | null {
+  const online = input.online as { found?: unknown; source?: unknown; roaster_site?: unknown } | undefined
+  if (!online || online.found !== true || used.searches >= SEARCHES) return null
+  const site = domainOf(typeof online.roaster_site === 'string' ? online.roaster_site : '')
+  const page = domainOf(typeof online.source === 'string' ? online.source : '')
+  if (!site || !page || page === site || page.endsWith(`.${site}`)) return null
+  return `That page is on ${page}, not the roaster's own site. Before settling for it, search the roaster's site: "site:${site}" with the coffee's name. If their site has a page for this coffee, use it; if not, keep what you had and say it was a shop's listing. Then answer with the suggest_recipe tool again.`
+}
+
+/** A bare domain from a URL or a domain as written, without "www.". "" if it is neither. */
+function domainOf(value: string): string {
+  const text = value.trim().toLowerCase()
+  if (!text) return ''
+  try {
+    return new URL(text.includes('://') ? text : `https://${text}`).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
 
 /**
  * `online` as it may go to the phone: a find with its summary, and its link

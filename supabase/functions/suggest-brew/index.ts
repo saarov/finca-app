@@ -73,7 +73,7 @@ import {
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
 import { chosenCup, cupRequest, icedRequest, wantsIced } from './cups.ts'
 import { REASONS_PROMPT, settleReasons, withReasons } from './brewing.ts'
-import { ONLINE_PROMPT, ONLINE_PROPERTY, SEARCHES, settleOnline } from './online.ts'
+import { ONLINE_PROMPT, ONLINE_PROPERTY, SEARCHES, recheckOnline, settleOnline } from './online.ts'
 
 /**
  * What Claude needs to know about each method to fill the Brew tab in —
@@ -447,8 +447,12 @@ Deno.serve(async (req) => {
     maxTokens: 8000,
     effort: 'medium',
     searches: SEARCHES,
+    recheck: recheckOnline,
   })
   if ('failed' in answer) return answer.failed
+  // One line a suggestion, for reading where the wait goes (see online.ts).
+  // Counts and timings only: nothing about the coffee or the person.
+  console.log('suggest', JSON.stringify({ method, ...answer.usage, found: Boolean((answer.input.online as { found?: unknown })?.found) }))
 
   const { verdict, photo_shows, ...suggestion } = answer.input
   // A photo that is not of a bag or a coffee's page, with nothing else to go

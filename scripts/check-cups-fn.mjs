@@ -48,6 +48,10 @@ let answer = {}
 let sent = null
 // Pages the web search "returned" in the same response, for the online checks.
 let searched = []
+// When set, Claude's answers in turn, one per call to Anthropic; every call
+// it was sent is kept in `calls`.
+let queue = null
+let calls = []
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 globalThis.fetch = async (url, init) => {
@@ -56,6 +60,8 @@ globalThis.fetch = async (url, init) => {
   if (to.includes('/rest/v1/profiles')) return json([{ default_grinder: 'Comandante C40', grind_format: 'numbers' }])
   if (to.startsWith('https://api.anthropic.com/')) {
     sent = JSON.parse(init.body)
+    calls.push(sent)
+    if (queue?.length) answer = queue.shift()
     const results = searched.length
       ? [{ type: 'web_search_tool_result', content: searched.map((url) => ({ type: 'web_search_result', url, title: 'A page' })) }]
       : []
@@ -104,9 +110,11 @@ const RECIPE = {
   label: null,
 }
 
-async function suggest(body, claude = RECIPE, pages = []) {
+async function suggest(body, claude = RECIPE, pages = [], then = null) {
   answer = claude
   searched = pages
+  queue = then ? [claude, ...then] : null
+  calls = []
   sent = null
   const res = await handler(
     new Request('http://fn.test/suggest-brew', {
@@ -216,7 +224,10 @@ check(
   request.tools.some((t) => t.type?.startsWith('web_search') && t.max_uses === 3),
   'the recipe call may search the web, up to three times',
 )
-check(/the roaster's own page for that coffee first/.test(promptOf(out.asked)), 'and is asked to look on the roaster\'s site first')
+check(
+  /on the roaster's own website/.test(promptOf(out.asked)) && /"site:" and their domain/.test(promptOf(out.asked)),
+  'and is told to look on the roaster\'s own site, by name and then by its domain, before a shop',
+)
 const schema = JSON.parse(out.asked).tools.at(-1).input_schema
 check(schema.required.includes('online') && unions(schema) === 16, 'online is a required field, and the tool is still at sixteen nullable fields')
 check(!('online' in out.suggestion), 'a recipe with nothing found sends nothing about it')
@@ -235,6 +246,29 @@ out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, { ...FOUND, on
 check(!('online' in out.suggestion), 'found false is nothing, whatever the summary says')
 out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, { ...FOUND, verdict: 'too_little' }, [PAGE])
 check(out.status === 422 && !('suggestion' in out), 'a refusal stays a refusal, find or no find')
+
+console.log('\nA shop\'s page, sent back once for the roaster\'s own')
+const SHOP = 'https://www.gocoffeego.com/products/onyx-coffee-lab-geometry'
+const ONYX = 'https://onyxcoffeelab.com/products/geometry'
+const fromShop = { ...RECIPE, online: { found: true, summary: 'A shop says it is a washed blend.', source: SHOP, roaster_site: 'onyxcoffeelab.com' } }
+const fromOnyx = { ...RECIPE, online: { found: true, summary: 'Onyx says it is a washed blend.', source: ONYX, roaster_site: 'onyxcoffeelab.com' } }
+out = await suggest({ method: 'pourover', text: 'Onyx Geometry' }, fromShop, [SHOP, ONYX], [fromOnyx])
+const back = calls[1]?.messages.at(-1).content[0]
+check(calls.length === 2 && back?.type === 'tool_result' && /site:onyxcoffeelab\.com/.test(back.content), 'an answer from a shop is sent back once, with the site: search spelled out')
+check(out.suggestion.online?.source === ONYX && !('roaster_site' in out.suggestion.online), 'and the second answer, from the roaster\'s page, is the one that comes back')
+out = await suggest({ method: 'pourover', text: 'Onyx Geometry' }, fromShop, [SHOP], [fromShop])
+check(calls.length === 2 && out.suggestion.online?.source === SHOP, 'if the roaster has no page, the shop\'s answer is kept, after one try')
+out = await suggest({ method: 'pourover', text: 'Onyx Geometry' }, fromOnyx, [ONYX], [fromShop])
+check(calls.length === 1 && out.suggestion.online?.source === ONYX, 'an answer already from the roaster\'s site is not sent back')
+out = await suggest(
+  { method: 'pourover', text: 'Onyx Geometry' },
+  { ...fromOnyx, online: { ...fromOnyx.online, source: 'https://shop.onyxcoffeelab.com/geometry' } },
+  ['https://shop.onyxcoffeelab.com/geometry'],
+  [fromShop],
+)
+check(calls.length === 1, 'nor one on a part of it (shop.onyxcoffeelab.com)')
+out = await suggest({ method: 'pourover', text: 'Onyx Geometry' }, { ...fromShop, online: { ...fromShop.online, roaster_site: '' } }, [SHOP], [fromOnyx])
+check(calls.length === 1 && out.suggestion.online?.source === SHOP, 'nor when the roaster\'s site is not known')
 
 console.log(failures ? `\n${failures} failed` : '\nAll good')
 process.exit(failures ? 1 : 0)

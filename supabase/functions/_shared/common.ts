@@ -102,6 +102,15 @@ export const MAX_IMAGE_CHARS = 5_000_000
  * `sources` is every page the searches actually returned, across all the
  * turns, so a caller can hold a link Claude names to what it really saw
  * rather than to what it remembers. Empty when nothing was searched.
+ *
+ * `recheck`, when given, looks at the answer before it is accepted and may
+ * send it back once, with a reason, as the tool's result; Claude then answers
+ * again in the same conversation, searches and all. For a rule the prompt
+ * states and the model sometimes skips, checked here rather than hoped for.
+ *
+ * `usage` is what the call cost, summed over its turns: the turns, the
+ * searches, the tokens each way and the time, for a caller to log. A search
+ * brings its pages in as input, so it is the input tokens that grow with one.
  */
 export async function callTool(
   apiKey: string,
@@ -111,8 +120,14 @@ export async function callTool(
     maxTokens,
     effort,
     searches = 0,
-  }: { maxTokens: number; effort: 'low' | 'medium' | 'high'; searches?: number },
-): Promise<{ input: Record<string, unknown>; sources: string[] } | { failed: Response }> {
+    recheck,
+  }: {
+    maxTokens: number
+    effort: 'low' | 'medium' | 'high'
+    searches?: number
+    recheck?: (input: Record<string, unknown>, usage: CallUsage) => string | null
+  },
+): Promise<{ input: Record<string, unknown>; sources: string[]; usage: CallUsage } | { failed: Response }> {
   const upstream = () => ({ failed: reply(502, { error: 'upstream' }) })
   const tools: unknown[] = [{ ...tool, input_schema: strictSchema(tool.input_schema), strict: true }]
   // Called directly rather than from inside code execution (the newer
@@ -130,7 +145,10 @@ export async function callTool(
   }
   const messages: { role: string; content: unknown }[] = [{ role: 'user', content }]
   let reminded = false
+  let rechecked = false
   const sources = new Set<string>()
+  const started = Date.now()
+  const usage: CallUsage = { turns: 0, searches: 0, inputTokens: 0, outputTokens: 0, ms: 0 }
 
   for (let turn = 0; turn < 4; turn += 1) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -161,6 +179,11 @@ export async function callTool(
     }
 
     const message = await res.json()
+    usage.turns += 1
+    usage.searches += message.usage?.server_tool_use?.web_search_requests ?? 0
+    usage.inputTokens += message.usage?.input_tokens ?? 0
+    usage.outputTokens += message.usage?.output_tokens ?? 0
+    usage.ms = Date.now() - started
     for (const part of message.content ?? []) {
       if (part?.type !== 'web_search_tool_result' || !Array.isArray(part.content)) continue
       for (const result of part.content) {
@@ -170,7 +193,15 @@ export async function callTool(
     const call = message.content?.find(
       (part: { type: string; name?: string }) => part.type === 'tool_use' && part.name === tool.name,
     )
-    if (call?.input) return { input: call.input, sources: [...sources] }
+    if (call?.input) {
+      const again = !rechecked && recheck ? recheck(call.input, usage) : null
+      if (!again) return { input: call.input, sources: [...sources], usage }
+      rechecked = true
+      usage.rechecked = true
+      messages.push({ role: 'assistant', content: message.content })
+      messages.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: again, is_error: true }] })
+      continue
+    }
 
     if (message.stop_reason === 'pause_turn') {
       messages.push({ role: 'assistant', content: message.content })
@@ -187,6 +218,16 @@ export async function callTool(
   }
   console.error('anthropic', 'no tool call after resuming')
   return upstream()
+}
+
+export interface CallUsage {
+  turns: number
+  searches: number
+  inputTokens: number
+  outputTokens: number
+  ms: number
+  /** The answer was sent back once by `recheck`. */
+  rechecked?: boolean
 }
 
 /**
