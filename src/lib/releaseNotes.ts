@@ -43,6 +43,9 @@ export const RELEASES: Release[] = [
     date: '2026-10-24',
     notes: [
       'Brews you made from one of Claude’s suggestions now wear a little sparkle in History, and the brew’s page names the recipe.',
+      'Want it iced? Flip Iced when you ask for a suggestion and Claude designs it to be poured straight onto ice.',
+      'Going over the steps of an iced brew now starts with the ice: how much goes in the carafe before you pour.',
+      'Sharing a brew with no photo? You can add one right on the share screen, and it is saved with the brew too.',
     ],
   },
   {
