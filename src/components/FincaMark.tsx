@@ -46,6 +46,13 @@ export function FincaMark({ className = 'h-6' }: { className?: string }) {
  * chosen at first, the iOS way, and a solid shape beside two line drawings
  * looked out of place; the owner kept the logo's shape and dropped the fill.
  *
+ * The handle is one line, not the logo's two. In the logo it is a thin band
+ * of solid round an opening, and outlined as drawn, its outer edge and the
+ * opening's ran a pixel apart at tab size and merged into one stroke twice
+ * as thick as everything else. So the body is the logo's outline with the
+ * handle taken off, its right side following the opening's inside edge, and
+ * the handle is drawn down the middle of the band (`TAB_BODY`, `TAB_HANDLE`).
+ *
  * The box is wider than the artwork on purpose, so its ink comes out about
  * the size of the cup and the clock beside it: in a box trimmed to the mark
  * it filled the whole 24px and stood a size larger than its neighbours.
@@ -53,6 +60,11 @@ export function FincaMark({ className = 'h-6' }: { className?: string }) {
  * does not scale with the box (`vectorEffect`), so `strokeWidth` is in
  * pixels, the same 1.5 and 1.9 the other icons get in their 24-unit boxes.
  */
+const TAB_BODY =
+  'M13.7 9.7L42.6 9.7L43 10.6L41.7 14.7L41.5 21.1L47.9 40.5L48.4 43.6L46.7 51.2L42.8 54.1L12.4 54.3' +
+  'L9.8 53.4L5.7 48.6L5 44.7L13.1 20L13.1 17.8L12.2 16L8.5 13.8L7.9 12.8L11.1 10.6Z'
+const TAB_HANDLE = 'M42 17.6L50.1 17.8Q52.6 18 53.3 20.6L57.3 35.8Q57.8 38.4 55.4 39.8L48.9 43.4'
+
 export function FincaTabIcon({
   className = 'h-6 w-6',
   strokeWidth = 1.5,
@@ -63,12 +75,12 @@ export function FincaTabIcon({
   return (
     <svg viewBox="-1 -1 66 66" className={className} aria-hidden="true">
       <path
-        fillRule="evenodd"
-        d={`${MARK_OUTER} ${MARK_HOLE}`}
+        d={`${TAB_BODY} ${TAB_HANDLE}`}
         fill="none"
         stroke="currentColor"
         strokeWidth={strokeWidth}
         strokeLinejoin="round"
+        strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
       />
     </svg>
