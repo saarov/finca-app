@@ -84,8 +84,13 @@ export function ThinkingStatus({
 
 const LOOKUP_STEP = 'Looking up how your grinder is set'
 
+// Said for a bag and for a saved coffee, where there is a particular coffee
+// to look for, and not for words, which are as often a kind of cup.
+const ONLINE_STEP = 'Looking for it on the roaster’s site'
+
 const PHOTO_STEPS = [
   'Reading the label',
+  ONLINE_STEP,
   'Looking over your recent brews',
   'Working out the grind',
   'Balancing dose and ratio',
@@ -96,6 +101,7 @@ const PHOTO_STEPS = [
 // what is certain to be there is what was saved about it.
 const COFFEE_STEPS = [
   'Reading what you saved about it',
+  ONLINE_STEP,
   'Looking over your recent brews',
   'Working out the grind',
   'Balancing dose and ratio',

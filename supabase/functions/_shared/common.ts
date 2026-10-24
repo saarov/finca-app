@@ -98,6 +98,10 @@ export const MAX_IMAGE_CHARS = 5_000_000
  * resumed by sending it back as it came) and a turn that ended in words
  * instead of the tool, which gets one plain reminder. Every turn is appended,
  * never edited, so the thinking the model did carries through.
+ *
+ * `sources` is every page the searches actually returned, across all the
+ * turns, so a caller can hold a link Claude names to what it really saw
+ * rather than to what it remembers. Empty when nothing was searched.
  */
 export async function callTool(
   apiKey: string,
@@ -108,7 +112,7 @@ export async function callTool(
     effort,
     searches = 0,
   }: { maxTokens: number; effort: 'low' | 'medium' | 'high'; searches?: number },
-): Promise<{ input: Record<string, unknown> } | { failed: Response }> {
+): Promise<{ input: Record<string, unknown>; sources: string[] } | { failed: Response }> {
   const upstream = () => ({ failed: reply(502, { error: 'upstream' }) })
   const tools: unknown[] = [{ ...tool, input_schema: strictSchema(tool.input_schema), strict: true }]
   // Called directly rather than from inside code execution (the newer
@@ -126,6 +130,7 @@ export async function callTool(
   }
   const messages: { role: string; content: unknown }[] = [{ role: 'user', content }]
   let reminded = false
+  const sources = new Set<string>()
 
   for (let turn = 0; turn < 4; turn += 1) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -156,10 +161,16 @@ export async function callTool(
     }
 
     const message = await res.json()
+    for (const part of message.content ?? []) {
+      if (part?.type !== 'web_search_tool_result' || !Array.isArray(part.content)) continue
+      for (const result of part.content) {
+        if (result?.type === 'web_search_result' && typeof result.url === 'string') sources.add(result.url)
+      }
+    }
     const call = message.content?.find(
       (part: { type: string; name?: string }) => part.type === 'tool_use' && part.name === tool.name,
     )
-    if (call?.input) return { input: call.input }
+    if (call?.input) return { input: call.input, sources: [...sources] }
 
     if (message.stop_reason === 'pause_turn') {
       messages.push({ role: 'assistant', content: message.content })

@@ -63,6 +63,12 @@ export interface Suggestion {
    * the choice, and the sheet should not then claim the recipe is for it.
    */
   cup: Cup | null
+  /**
+   * What Claude found about the coffee online and used, with the page it came
+   * from when the function could match it to a search result (otherwise "").
+   * Null when nothing was found, or from a function from before the lookup.
+   */
+  online: { summary: string; source: string } | null
   /** What the bag's label says, when a photo was read. */
   label: LabelFields | null
   /** The coffee on the shelf this was recognised as, or was chosen from. */
@@ -193,6 +199,7 @@ export async function suggestBrew({
     grindNote: text_(raw.grind_note, 200),
     setup: { ...setup, guide: guideFrom(raw, setup, { name, summary }) },
     cup: CUPS.find((known) => known.id === raw.cup)?.id ?? null,
+    online: onlineOf(raw.online),
   }
   // Chosen by hand, so there is nothing to recognise and nothing to offer to
   // add: the brew goes to the coffee that was picked.
@@ -373,6 +380,27 @@ function messageFor(
     default:
       return 'Could not reach Claude. Try again in a moment.'
   }
+}
+
+/**
+ * The find as the sheet may show it. The link has to be a web page: it is
+ * checked against the searches on the server, and checked again here for
+ * being http(s), since it becomes an href.
+ */
+function onlineOf(raw: unknown): Suggestion['online'] {
+  if (!raw || typeof raw !== 'object') return null
+  const { summary, source } = raw as Record<string, unknown>
+  if (typeof summary !== 'string' || !summary.trim()) return null
+  let link = ''
+  if (typeof source === 'string') {
+    try {
+      const url = new URL(source)
+      if (url.protocol === 'https:' || url.protocol === 'http:') link = url.href
+    } catch {
+      // Not a URL: the find is still worth showing, without a link.
+    }
+  }
+  return { summary: summary.trim().slice(0, 300), source: link }
 }
 
 /** A label with nothing on it is no label; the offer to add it would be empty. */

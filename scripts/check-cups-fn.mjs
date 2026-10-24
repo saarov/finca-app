@@ -46,6 +46,8 @@ globalThis.Deno = { env: { get: (key) => env[key] }, serve: (h) => void (handler
 // What Claude is made to answer, and what it was sent to get it.
 let answer = {}
 let sent = null
+// Pages the web search "returned" in the same response, for the online checks.
+let searched = []
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 globalThis.fetch = async (url, init) => {
@@ -54,7 +56,10 @@ globalThis.fetch = async (url, init) => {
   if (to.includes('/rest/v1/profiles')) return json([{ default_grinder: 'Comandante C40', grind_format: 'numbers' }])
   if (to.startsWith('https://api.anthropic.com/')) {
     sent = JSON.parse(init.body)
-    return json({ stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'suggest_recipe', input: answer }] })
+    const results = searched.length
+      ? [{ type: 'web_search_tool_result', content: searched.map((url) => ({ type: 'web_search_result', url, title: 'A page' })) }]
+      : []
+    return json({ stop_reason: 'tool_use', content: [...results, { type: 'tool_use', name: 'suggest_recipe', input: answer }] })
   }
   throw new Error(`unexpected request to ${to}`)
 }
@@ -99,8 +104,9 @@ const RECIPE = {
   label: null,
 }
 
-async function suggest(body, claude = RECIPE) {
+async function suggest(body, claude = RECIPE, pages = []) {
   answer = claude
+  searched = pages
   sent = null
   const res = await handler(
     new Request('http://fn.test/suggest-brew', {
@@ -200,6 +206,35 @@ for (const method of ['espresso', 'aeropress', 'frenchpress']) {
 }
 out = await suggest({ method: 'pourover', image: 'aGVsbG8=', iced: true }, { ...ICED, photo_shows: 'other' })
 check(out.status === 422 && out.reason === 'not_coffee', 'and iced is not a coffee: a photo of something else is still refused')
+
+console.log('\nLooked up online')
+const PAGE = 'https://nahat.example/coffee/ethiopia-guji'
+const FOUND = { ...RECIPE, online: { found: true, summary: 'The roaster says it is a 2,200 m washed Heirloom, so it runs a touch hotter.', source: PAGE } }
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE })
+const request = JSON.parse(out.asked)
+check(
+  request.tools.some((t) => t.type?.startsWith('web_search') && t.max_uses === 3),
+  'the recipe call may search the web, up to three times',
+)
+check(/the roaster's own page for that coffee first/.test(promptOf(out.asked)), 'and is asked to look on the roaster\'s site first')
+const schema = JSON.parse(out.asked).tools.at(-1).input_schema
+check(schema.required.includes('online') && unions(schema) === 16, 'online is a required field, and the tool is still at sixteen nullable fields')
+check(!('online' in out.suggestion), 'a recipe with nothing found sends nothing about it')
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, FOUND, [PAGE, 'https://elsewhere.example/'])
+check(
+  out.suggestion.online?.summary.startsWith('The roaster says') && out.suggestion.online.source === PAGE,
+  'a find comes back with what it said and the page it came from',
+)
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, FOUND, [`${PAGE}/`])
+check(out.suggestion.online?.source === PAGE, 'the link matches its search result even with a trailing slash')
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, FOUND, ['https://elsewhere.example/'])
+check(out.suggestion.online?.summary && out.suggestion.online.source === '', 'a link the search never returned is dropped, the find kept')
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, FOUND, [])
+check(!('online' in out.suggestion), 'a find with no search behind it is not passed on')
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, { ...FOUND, online: { found: false, summary: 'Nothing.', source: '' } }, [PAGE])
+check(!('online' in out.suggestion), 'found false is nothing, whatever the summary says')
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, { ...FOUND, verdict: 'too_little' }, [PAGE])
+check(out.status === 422 && !('suggestion' in out), 'a refusal stays a refusal, find or no find')
 
 console.log(failures ? `\n${failures} failed` : '\nAll good')
 process.exit(failures ? 1 : 0)

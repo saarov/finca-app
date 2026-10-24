@@ -45,6 +45,10 @@
  * tab's overview to show. They are written from a short reference with its
  * sources named, never from memory (see brewing.ts).
  *
+ * The coffee is looked up on the roaster's own site as the recipe is designed,
+ * and what was found comes back as `online`, its link only when the search
+ * really returned it (see online.ts).
+ *
  * The key, the JWT check and the daily allowance are the same as scan-bag's;
  * see _shared/common.ts. The two share one allowance.
  */
@@ -69,6 +73,7 @@ import {
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
 import { chosenCup, cupRequest, icedRequest, wantsIced } from './cups.ts'
 import { REASONS_PROMPT, settleReasons, withReasons } from './brewing.ts'
+import { ONLINE_PROMPT, ONLINE_PROPERTY, SEARCHES, settleOnline } from './online.ts'
 
 /**
  * What Claude needs to know about each method to fill the Brew tab in —
@@ -180,6 +185,7 @@ const TOOL = {
         properties: LABEL_PROPERTIES,
         required: LABEL_KEYS,
       },
+      online: ONLINE_PROPERTY,
     },
     required: [
       'photo_shows',
@@ -201,6 +207,7 @@ const TOOL = {
       'stage_starts',
       'shelf_coffee_id',
       'label',
+      'online',
     ],
   },
 }
@@ -424,6 +431,7 @@ Deno.serve(async (req) => {
     .replace('{shelf}', shelf.length ? shelf.map((c) => JSON.stringify(c)).join('\n') : 'empty')
     .replace('{request}', request)
     .replace('{grind_rule}', grindRule(grinder, scale, words, hasGrinds))
+    .concat(ONLINE_PROMPT)
     .concat(explain ? REASONS_PROMPT : '')
 
   const content: unknown[] = []
@@ -434,9 +442,11 @@ Deno.serve(async (req) => {
 
   // Medium effort: a recipe is a judgement across the coffee, the method and
   // their own history, more than extraction and less than a hard problem.
+  // With a few searches for the coffee itself; see online.ts.
   const answer = await callTool(apiKey, explain ? EXPLAINED_TOOL : TOOL, content, {
     maxTokens: 8000,
     effort: 'medium',
+    searches: SEARCHES,
   })
   if ('failed' in answer) return answer.failed
 
@@ -457,5 +467,6 @@ Deno.serve(async (req) => {
   }
   settleGrind(suggestion, { grinder, scale, words, lookupFailed })
   if (explain) settleReasons(suggestion)
+  settleOnline(suggestion, answer.sources)
   return reply(200, { suggestion: cup ? { ...suggestion, cup } : suggestion, grinder_scale: scale })
 })

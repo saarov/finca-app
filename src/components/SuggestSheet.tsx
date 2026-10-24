@@ -5,7 +5,7 @@ import { Button, Chip, ErrorNote, Field, Photo, Spinner, Switch } from './ui'
 import { ThinkingStatus } from './ThinkingStatus'
 import { ThinkingBeam, prefetchBeam } from './ThinkingBeam'
 import { prefetchOrb } from './WorkingOrb'
-import { IconCamera, IconCheck, IconChevron, IconLibrary, IconSuggest } from './Icons'
+import { IconCamera, IconCheck, IconChevron, IconLibrary, IconSearch, IconSuggest } from './Icons'
 import { emptyCoffeeDraft, persistCoffeeDraft } from './CoffeeFields'
 import { CoffeeThumb } from './CoffeePicker'
 import { CoverArt } from './CoverArt'
@@ -749,6 +749,41 @@ function BeansList({
 
 /* -------------------------------------------------------------------------- */
 
+/**
+ * What Claude found about the coffee online, when it found something and
+ * used it. Ahead of the recipe, because it is part of why the recipe is
+ * what it is, and read before the figures it explains.
+ *
+ * Named by the site, not "the roaster's site": the function asks for the
+ * roaster's page first, but a shop's listing is allowed when there is none,
+ * and the card should say which it was. The link opens the page itself, in
+ * a new tab, so the sheet and the recipe in it stay where they are.
+ */
+function OnlineFind({ online }: { online: NonNullable<Suggestion['online']> }) {
+  const site = online.source ? new URL(online.source).hostname.replace(/^www\./, '') : null
+  return (
+    <div className="flex gap-3 rounded-lg bg-surface p-4 shadow-xs" role="note" aria-label="Found online">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+        <IconSearch className="h-[18px] w-[18px]" strokeWidth={1.8} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-body font-medium text-ink">{site ? `Found on ${site}` : 'Found online'}</div>
+        <p className="mt-0.5 text-caption leading-relaxed text-muted">{online.summary}</p>
+        {online.source && (
+          <a
+            href={online.source}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1.5 inline-flex min-h-11 items-center text-caption font-medium text-accent"
+          >
+            Read the page
+          </a>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function Result({
   suggestion,
   onUnmatch,
@@ -781,6 +816,8 @@ function Result({
           <p className="mt-2 text-body leading-relaxed text-muted">{suggestion.summary}</p>
         )}
       </div>
+
+      {suggestion.online && <OnlineFind online={suggestion.online} />}
 
       <div className="rounded-lg bg-surface shadow-xs">
         <div className="p-4">
