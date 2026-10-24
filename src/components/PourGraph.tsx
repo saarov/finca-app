@@ -9,6 +9,12 @@ import { PourChartFrame } from './pour/PourChartFrame'
  * which left the steps of a three-pour plan about thirty pixels apart.
  */
 const POUR_GRAPH_H = 176
+/**
+ * On a short screen (see `useShortScreen` in Brew.tsx): enough for the steps
+ * of a three-pour plan to stay apart, and the difference is what keeps Pause
+ * and Stop above the tab bar in Safari with its toolbars showing.
+ */
+const POUR_GRAPH_COMPACT_H = 136
 
 /**
  * The pour in progress, drawn: water against time, with the clock as the
@@ -42,7 +48,10 @@ export function PourGraph({
   currentIndex,
   actual = [],
   className = 'mt-6',
+  compact = false,
 }: {
+  /** A short screen: the graph gives up some height. */
+  compact?: boolean
   /** Spacing above, for the one caller that puts a switch there. */
   className?: string
   stages: Stage[]
@@ -60,7 +69,7 @@ export function PourGraph({
     <div className={`w-full ${className}`}>
       <PourChartFrame
         label={label}
-        height={POUR_GRAPH_H}
+        height={compact ? POUR_GRAPH_COMPACT_H : POUR_GRAPH_H}
         steps={steps}
         topG={totalWaterG}
         // An overpour is drawn as far as a little over the top and no further:

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { GrindInput } from '../components/GrindInput'
@@ -90,6 +90,8 @@ export function Brew() {
   const online = useOnline()
   const { startDelayS } = useStartDelay()
   const { planView, setPlanView } = usePlanView()
+  const compact = useShortScreen()
+
   const leadIn = useLeadIn(startDelayS, timer.start)
   const scale = useScale()
   // With a scale connected, Start tares it and waits for the water instead of
@@ -153,6 +155,25 @@ export function Brew() {
   )
 
   useStageCues(timer.running, timedStaged ? currentIndex : -1, overTarget)
+
+  // Up to the top the moment the brew begins: the count-in, the wait for the
+  // first pour, or the clock itself (which the overview sheet's Start, or the
+  // pour, can set going without the tab's button). Start sits under the
+  // setup card, so whoever pressed it was scrolled down to it, and the card
+  // folding away left them looking at the bottom of a page whose clock was
+  // above the screen. Only on the change: a brew restored after a reload or
+  // a lock is left where it is, which is already the top.
+  const beginning = timer.started || leadIn.remaining !== null || scale.waiting
+  const wasBeginning = useRef(beginning)
+  useEffect(() => {
+    if (beginning && !wasBeginning.current) {
+      window.scrollTo({
+        top: 0,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      })
+    }
+    wasBeginning.current = beginning
+  }, [beginning])
   // The graph is a chunk of its own and appears the moment the brew starts,
   // as part of the start sequence. Asked for as soon as there is a plan it
   // could draw, it is here long before anyone reaches for Start.
@@ -201,7 +222,13 @@ export function Brew() {
           </Link>
         }
       >
-        <MethodPicker value={setup.method} disabled={timer.started} onChange={selectMethod} />
+        {/* Folded away once the clock runs, with the setup under it. Every
+            other method is locked mid-brew anyway, so all the row said then
+            was the method's name, at the cost of the height that let the
+            pour's controls fit on a short screen. */}
+        <Collapse open={!timer.started} animateOnMount={false}>
+          <MethodPicker value={setup.method} disabled={timer.started} onChange={selectMethod} />
+        </Collapse>
 
         {/* The recipe, the figures it comes to, and what the last brew said
             about the grind — all decided before Start, so all retired once
@@ -298,15 +325,49 @@ export function Brew() {
             the editable bar in the setup below. Right-aligned and quiet, a
             link rather than a control, so it does not compete with the clock
             it sits under. */}
-        {staged && timer.started && setup.timedStages && (
-          <div className="mt-4 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setPlanView(planView === 'graph' ? 'list' : 'graph')}
-              className="press -my-2 flex min-h-11 items-center px-1 text-caption font-medium text-accent"
+        {/* While the brew runs, the recipe in one line, since the card that
+            holds it is folded away above and the figures are still wanted
+            mid-pour: how much coffee, how much water, how hot, what grind.
+            The graph-or-list switch shares the row, on the right, where it
+            had a row of its own; on a short screen that row was the height
+            between Pause and Stop being in reach and being under the tab bar. */}
+        {timer.started && (
+          <div className="mt-2 flex min-h-11 items-center gap-3">
+            {/* Centred like the face above it, unless the switch shares the row. */}
+            <p
+              className={`tnum min-w-0 flex-1 text-caption leading-snug text-muted ${
+                staged && setup.timedStages ? '' : 'text-center'
+              }`}
             >
-              {planView === 'graph' ? 'Show as list' : 'Show as graph'}
-            </button>
+              {/* Each figure kept whole, so a narrow line breaks between them
+                  and never leaves "grind" at the end of one line and its
+                  setting at the start of the next. The separator stays out
+                  of the unbreakable part, or there is nowhere to break. */}
+              {runningRecipe({
+                doseG: setup.doseG,
+                // The plain readout above already says the water; a staged
+                // one says only the stage's.
+                brewWater: timedStaged ? brewWater : null,
+                iceG,
+                tempC: setup.tempC,
+                grind: setup.grind,
+                yieldMode: def.yieldMode,
+              }).map((part, i) => (
+                <Fragment key={part}>
+                  {i > 0 && ' · '}
+                  <span className="whitespace-nowrap">{part}</span>
+                </Fragment>
+              ))}
+            </p>
+            {staged && setup.timedStages && (
+              <button
+                type="button"
+                onClick={() => setPlanView(planView === 'graph' ? 'list' : 'graph')}
+                className="press -my-2 flex min-h-11 shrink-0 items-center px-1 text-caption font-medium text-accent"
+              >
+                {planView === 'graph' ? 'Show as list' : 'Show as graph'}
+              </button>
+            )}
           </div>
         )}
         {staged && timer.started && setup.timedStages && planView === 'graph' && (
@@ -318,11 +379,12 @@ export function Brew() {
             currentIndex={currentIndex}
             actual={scale.liveSteps}
             className="mt-1"
+            compact={compact}
           />
         )}
         {staged && timer.started && (!setup.timedStages || planView === 'list') && (
           <StageTicker
-            className={setup.timedStages ? 'mt-1' : 'mt-6'}
+            className="mt-1"
             stages={setup.stages}
             targetS={setup.targetS}
             totalWaterG={brewWater}
@@ -618,6 +680,57 @@ function MethodPicker({
  * Seeded with the current value, so a brew restored from a locked phone
  * arrives already running rather than replaying its own start.
  */
+/**
+ * The running brew's recipe as one line: the coffee, the water (or, for a
+ * shot, what comes out) unless the readout is already saying it, the ice
+ * waiting in the carafe, the temperature and the grind. Only what is set: an unset temperature or grind is left out
+ * rather than shown as a dash, since nothing can be done about it mid-pour.
+ */
+function runningRecipe({
+  doseG,
+  brewWater,
+  iceG,
+  tempC,
+  grind,
+  yieldMode,
+}: {
+  doseG: number
+  /** Null to leave the water out, where the readout already shows it. */
+  brewWater: number | null
+  iceG: number
+  tempC: number | null
+  grind: string
+  yieldMode: 'weight' | 'water'
+}): string[] {
+  return [
+    yieldMode === 'weight' ? `${round(doseG, 1)} g in` : `${round(doseG, 1)} g coffee`,
+    brewWater !== null &&
+      (yieldMode === 'weight' ? `${round(brewWater, 1)} g out` : `${Math.round(brewWater)} g water`),
+    iceG > 0 && `${iceG} g ice`,
+    tempC !== null && `${round(tempC, 0)} °C`,
+    grind.trim() && `grind ${grind.trim()}`,
+  ].filter((part): part is string => Boolean(part))
+}
+
+/**
+ * Whether the screen is short: Safari with its toolbars showing on most
+ * iPhones, or an older, smaller phone. There the pour graph gives up some of
+ * its height so the buttons under it stay above the tab bar. Measured from
+ * the viewport, so it follows the toolbars as they come and go.
+ */
+function useShortScreen(): boolean {
+  const query = '(max-height: 740px)'
+  const [short, setShort] = useState(() => typeof window !== 'undefined' && matchMedia(query).matches)
+  useEffect(() => {
+    const list = matchMedia(query)
+    const change = () => setShort(list.matches)
+    change()
+    list.addEventListener('change', change)
+    return () => list.removeEventListener('change', change)
+  }, [])
+  return short
+}
+
 function useJustBecame(value: boolean, ms: number): boolean {
   const [fresh, setFresh] = useState(false)
   const previous = useRef(value)
@@ -664,7 +777,9 @@ function TimerFace({
   const { fill, counting } = trackFill(elapsedMs, targetS, leadIn, leadInTotal)
 
   return (
-    <section className="mt-7 text-center">
+    // Closer to the top once the clock runs: the method pills above have
+    // folded away, and the room is wanted below, for the plan and the buttons.
+    <section className={`text-center transition-[margin] duration-(--duration-base) ${started ? 'mt-1' : 'mt-7'}`}>
       <div
         // One colour class, never two. This used to add `text-faint` on top of
         // `text-ink` for the idle clock, and which of two colour utilities wins
@@ -1106,7 +1221,7 @@ function Controls({
 
   if (timer.running) {
     return (
-      <div className={`mt-7 grid grid-cols-2 gap-3 ${waking ? 'controls-in' : ''}`}>
+      <div className={`mt-5 grid grid-cols-2 gap-3 ${waking ? 'controls-in' : ''}`}>
         <Button onClick={timer.pause} className="py-3.5">
           Pause
         </Button>
@@ -1130,19 +1245,28 @@ function Controls({
   // two are different heights — so they trade places on the same duration and
   // curve rather than one vanishing and the other appearing in its place.
   return (
-    <div className="mt-7">
+    <div className="mt-5">
+      {/* One row, the shape of Pause and Stop it replaces: the way back in,
+          and the way out to the log. Finish and log used to stand full width
+          above Resume and Discard, and that extra row put Resume under the
+          tab bar in Safari with its toolbars showing. Discard is the quiet
+          link under them, since it is the one nobody should hit by reaching. */}
       <Collapse open={!confirmingDiscard} animateOnMount={false}>
-        <div className="space-y-3">
-          <Button variant="primary" full onClick={onFinish} className="py-3.5">
+        <div className="grid grid-cols-2 gap-3">
+          <Button onClick={timer.resume} className="py-3.5">
+            Resume
+          </Button>
+          <Button variant="primary" onClick={onFinish} className="py-3.5">
             Finish and log
           </Button>
-          <div className="grid grid-cols-2 gap-3">
-            <Button onClick={timer.resume}>Resume</Button>
-            <Button variant="quiet" onClick={() => setConfirmingDiscard(true)}>
-              Discard
-            </Button>
-          </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setConfirmingDiscard(true)}
+          className="press mx-auto mt-1 flex min-h-11 items-center px-3 text-caption font-medium text-muted"
+        >
+          Discard
+        </button>
       </Collapse>
 
       <Collapse open={confirmingDiscard} animateOnMount={false}>

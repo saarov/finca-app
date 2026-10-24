@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.20.1',
+    date: '2026-10-24',
+    notes: [
+      'A running brew now fits on one screen: the clock, the plan, the recipe in a line, and Pause and Stop, with nothing to scroll. Start takes you to the top so it is all in view.',
+    ],
+  },
+  {
     version: 'v1.20',
     date: '2026-10-24',
     notes: [
