@@ -16,7 +16,8 @@
  * itself; a third, left off past ten seconds, stays stopped. Then the switch
  * in Settings turns it off.
  *
- * Nothing is saved: the brew is discarded at the end. What it cannot say is
+ * Nothing is saved: the brew is discarded at the end. `--shots <dir>` saves
+ * the log sheet as the stop opens it. What it cannot say is
  * how a real Dot reads a real swirl. The thresholds are a first guess.
  */
 import { chromium, devices } from 'playwright'
@@ -25,6 +26,8 @@ import { fakeRealtime } from './support.mjs'
 import { StopWatcher } from '../src/lib/scale/autoStop.ts'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
+const shotsAt = process.argv.indexOf('--shots')
+const shots = shotsAt > -1 ? process.argv[shotsAt + 1] : null
 const raw = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
 
@@ -217,6 +220,15 @@ check(lifted.waited >= 3.5, `the dripper off opens the log on its own, after the
 const receipt = (await sheet.locator('button[aria-expanded]').filter({ hasText: 'g water' }).first().innerText()).replace(/\s+/g, ' ')
 check(/24\d(\.\d)? g water/.test(receipt), `the yield is the weight before the lift, not the server alone (${receipt.slice(0, 60)})`)
 check(await sheet.getByText('The scale stopped the clock when the dripper came off.').isVisible(), 'and the sheet says the scale stopped it')
+await page.waitForTimeout(700) // the sheet finishes rising
+const clear = await sheet.evaluate((el) => {
+  const note = [...el.querySelectorAll('p')].find((p) => p.textContent.startsWith('The scale stopped the clock'))
+  const box = note.closest('div').getBoundingClientRect()
+  const receipt = note.closest('div').parentElement.querySelector('section').getBoundingClientRect()
+  return { gap: Math.round(receipt.top - box.bottom) }
+})
+check(clear.gap >= 8, `the notice sits above the receipt, not under it (${clear.gap} px between)`)
+if (shots) await page.screenshot({ path: `${shots}/stopped.png` })
 check(!(await page.getByRole('button', { name: 'Pause' }).isVisible()), 'the clock is stopped')
 
 await sheet.getByRole('button', { name: 'Keep brewing' }).click()

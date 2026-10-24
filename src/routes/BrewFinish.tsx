@@ -351,110 +351,117 @@ export function BrewFinish({
             question. A typical save is now a score, a note or two, and Save,
             without scrolling. */}
         <div className="space-y-9">
-          {/* Said, because nobody pressed Stop: the scale did, and it can be
-              wrong. Keep brewing takes it back as if it never happened, the
-              same as putting the dripper back on. */}
-          {scale.autoStopped && (
-            <div className="-mb-5 flex items-center gap-3 rounded-sm bg-raised px-4 py-2.5">
-              <p className="min-w-0 flex-1 text-caption leading-snug text-muted">
-                The scale stopped the clock when the dripper came off.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  scale.keepBrewing()
-                  onClose()
-                }}
-                className="press -my-2 flex min-h-11 shrink-0 items-center text-caption font-medium text-accent"
-              >
-                Keep brewing
-              </button>
-            </div>
-          )}
-          <section className="overflow-hidden rounded-lg bg-surface shadow-sm">
-            <TimeRow
-              method={def.label}
-              iced={iced}
-              seconds={elapsedS}
-              timedS={timedS}
-              overrun={overrun}
-              doseG={setup.doseG}
-              yieldG={yieldG}
-              onChange={setTimeOverride}
-              onReset={() => setTimeOverride(null)}
-            />
-
-            <div className="mx-4 border-t border-hairline" />
-
-            <CoffeeRow
-              coffees={coffees}
-              coffee={chosenCoffee}
-              bagRoastDate={newBag ? newBag.roastDate : (chosenBag?.roast_date ?? null)}
-              openingBag={newBag !== null}
-              draft={newCoffee}
-              draftRoastDate={newRoastDate}
-              onOpen={() => {
-                // An empty shelf has nothing to pick from: go straight to
-                // adding the coffee.
-                if (coffees !== null && coffees.length === 0 && !newCoffee) {
-                  setNewCoffee(emptyCoffeeDraft())
-                }
-                setCoffeeOpen(true)
-              }}
-            />
-
-            <div className="mx-4 border-t border-hairline" />
-
-            <RecipeRow
-              open={detailsOpen}
-              onToggle={() => setDetailsOpen((v) => !v)}
-              yieldG={yieldG}
-              yieldWord={def.yieldMode === 'weight' ? 'out' : 'water'}
-              tempC={tempC}
-              grind={grind}
-            >
-              {iced && (
-                <p className="rounded-sm bg-raised px-3.5 py-2.5 text-caption leading-relaxed text-muted">
-                  Iced at {Math.round(setup.icePct)}% — the water figure is what went over the
-                  grounds, not counting the ice.
+          {/* One group, so the notice sits a short step above the receipt it
+              is about rather than the sheet's full gap away. It was pulled in
+              with a negative bottom margin, which replaced the gap the list
+              puts on the bottom of each item (Tailwind 4's space-y), and the
+              receipt slid up over it. */}
+          <div className="space-y-3">
+            {/* Said, because nobody pressed Stop: the scale did, and it can be
+                wrong. Keep brewing takes it back as if it never happened, the
+                same as putting the dripper back on. */}
+            {scale.autoStopped && (
+              <div className="flex items-center gap-3 rounded-sm bg-raised px-4 py-2.5">
+                <p className="min-w-0 flex-1 text-caption leading-snug text-muted">
+                  The scale stopped the clock when the dripper came off.
                 </p>
-              )}
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={def.yieldLabel}>
-                  <Stepper
-                    value={yieldG}
-                    onChange={setYieldG}
-                    step={def.yieldMode === 'weight' ? 0.5 : 5}
-                    min={0}
-                    max={2000}
-                    decimals={1}
-                    suffix="g"
-                  />
-                </Field>
-                <Field label="Water temp">
-                  <OptionalStepper
-                    value={tempC}
-                    onChange={setTempC}
-                    seed={def.suggestedTempC}
-                    step={1}
-                    min={60}
-                    max={100}
-                    suffix="°C"
-                  />
-                </Field>
+                <button
+                  type="button"
+                  onClick={() => {
+                    scale.keepBrewing()
+                    onClose()
+                  }}
+                  className="press -my-2 flex min-h-11 shrink-0 items-center text-caption font-medium text-accent"
+                >
+                  Keep brewing
+                </button>
               </div>
-              {/* The grinder named beside the field only when there is a
-                  choice of them: with one, it could only be that one. */}
-              <Field label="Grind setting" trailing={namedGrinder}>
-                <GrindInput
-                  grinder={grinder}
-                  value={grind}
-                  placeholder={lastGrind ? `Last grind: ${lastGrind.setting}` : def.grindHint}
-                  onValue={setGrind}
-                />
-              </Field>
-            </RecipeRow>
-          </section>
+            )}
+            <section className="overflow-hidden rounded-lg bg-surface shadow-sm">
+              <TimeRow
+                method={def.label}
+                iced={iced}
+                seconds={elapsedS}
+                timedS={timedS}
+                overrun={overrun}
+                doseG={setup.doseG}
+                yieldG={yieldG}
+                onChange={setTimeOverride}
+                onReset={() => setTimeOverride(null)}
+              />
+
+              <div className="mx-4 border-t border-hairline" />
+
+              <CoffeeRow
+                coffees={coffees}
+                coffee={chosenCoffee}
+                bagRoastDate={newBag ? newBag.roastDate : (chosenBag?.roast_date ?? null)}
+                openingBag={newBag !== null}
+                draft={newCoffee}
+                draftRoastDate={newRoastDate}
+                onOpen={() => {
+                  // An empty shelf has nothing to pick from: go straight to
+                  // adding the coffee.
+                  if (coffees !== null && coffees.length === 0 && !newCoffee) {
+                    setNewCoffee(emptyCoffeeDraft())
+                  }
+                  setCoffeeOpen(true)
+                }}
+              />
+
+              <div className="mx-4 border-t border-hairline" />
+
+              <RecipeRow
+                open={detailsOpen}
+                onToggle={() => setDetailsOpen((v) => !v)}
+                yieldG={yieldG}
+                yieldWord={def.yieldMode === 'weight' ? 'out' : 'water'}
+                tempC={tempC}
+                grind={grind}
+              >
+                {iced && (
+                  <p className="rounded-sm bg-raised px-3.5 py-2.5 text-caption leading-relaxed text-muted">
+                    Iced at {Math.round(setup.icePct)}% — the water figure is what went over the
+                    grounds, not counting the ice.
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label={def.yieldLabel}>
+                    <Stepper
+                      value={yieldG}
+                      onChange={setYieldG}
+                      step={def.yieldMode === 'weight' ? 0.5 : 5}
+                      min={0}
+                      max={2000}
+                      decimals={1}
+                      suffix="g"
+                    />
+                  </Field>
+                  <Field label="Water temp">
+                    <OptionalStepper
+                      value={tempC}
+                      onChange={setTempC}
+                      seed={def.suggestedTempC}
+                      step={1}
+                      min={60}
+                      max={100}
+                      suffix="°C"
+                    />
+                  </Field>
+                </div>
+                {/* The grinder named beside the field only when there is a
+                    choice of them: with one, it could only be that one. */}
+                <Field label="Grind setting" trailing={namedGrinder}>
+                  <GrindInput
+                    grinder={grinder}
+                    value={grind}
+                    placeholder={lastGrind ? `Last grind: ${lastGrind.setting}` : def.grindHint}
+                    onValue={setGrind}
+                  />
+                </Field>
+              </RecipeRow>
+            </section>
+          </div>
 
           <RatingField value={rating} onChange={setRating} question="How was it?" />
 
