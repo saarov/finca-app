@@ -127,8 +127,13 @@ export function BrewFinish({
     // a scale that is merely connected may be reading a bag of beans on the
     // far side of the counter. Live reading first, since the last drops land
     // after Stop; the curve's last reading if the scale has gone since.
+    //
+    // Stopped by the scale, the live reading is the server with the dripper
+    // gone, so the weight it had settled at just before is what went through.
     const watched = scale.curve()
-    const measured = watched ? (scale.status === 'on' ? scale.grams : null) ?? finalGrams(watched) : null
+    const measured = watched
+      ? (scale.autoStopped?.plateauG ?? (scale.status === 'on' ? scale.grams : null) ?? finalGrams(watched))
+      : null
     setYieldG(
       measured !== null && measured > 0
         ? Math.round(measured * 10) / 10
@@ -346,6 +351,26 @@ export function BrewFinish({
             question. A typical save is now a score, a note or two, and Save,
             without scrolling. */}
         <div className="space-y-9">
+          {/* Said, because nobody pressed Stop: the scale did, and it can be
+              wrong. Keep brewing takes it back as if it never happened, the
+              same as putting the dripper back on. */}
+          {scale.autoStopped && (
+            <div className="-mb-5 flex items-center gap-3 rounded-sm bg-raised px-4 py-2.5">
+              <p className="min-w-0 flex-1 text-caption leading-snug text-muted">
+                The scale stopped the clock when the dripper came off.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  scale.keepBrewing()
+                  onClose()
+                }}
+                className="press -my-2 flex min-h-11 shrink-0 items-center text-caption font-medium text-accent"
+              >
+                Keep brewing
+              </button>
+            </div>
+          )}
           <section className="overflow-hidden rounded-lg bg-surface shadow-sm">
             <TimeRow
               method={def.label}

@@ -42,8 +42,18 @@ export interface Timer {
    * brew began at the first of them, not when the app was sure.
    */
   start: (at?: number) => void
-  pause: () => void
+  /**
+   * `at` back-dates the pause the same way: the scale sees the dripper come
+   * off a few seconds after it did, and the brew ended then.
+   */
+  pause: (at?: number) => void
   resume: () => void
+  /**
+   * Takes a pause back as if it had never happened, the time since counted
+   * as brewing. For a stop the scale got wrong; Resume, which leaves the
+   * paused time out, is for a pause somebody meant.
+   */
+  unpause: () => void
   reset: () => void
   restore: (state: TimerState) => void
 }
@@ -108,10 +118,22 @@ export function useTimer(onChange?: (state: TimerState) => void): Timer {
   // Transitions read the live state from a ref rather than from a functional
   // setState updater: the updater must stay pure, and notifying the persistence
   // callback from inside one would fire twice under StrictMode.
-  const pause = useCallback(() => {
+  const pause = useCallback(
+    (at?: number) => {
+      const prev = stateRef.current
+      if (prev.status !== 'running') return
+      const now = Date.now()
+      // Never before the brew started, nor before time already paused out.
+      const floor = prev.startedAt + prev.pausedTotal
+      update({ ...prev, status: 'paused', pausedAt: Math.max(floor, Math.min(at ?? now, now)) })
+    },
+    [update],
+  )
+
+  const unpause = useCallback(() => {
     const prev = stateRef.current
-    if (prev.status !== 'running') return
-    update({ ...prev, status: 'paused', pausedAt: Date.now() })
+    if (prev.status !== 'paused') return
+    update({ status: 'running', startedAt: prev.startedAt, pausedTotal: prev.pausedTotal })
   }, [update])
 
   const resume = useCallback(() => {
@@ -140,6 +162,7 @@ export function useTimer(onChange?: (state: TimerState) => void): Timer {
     start,
     pause,
     resume,
+    unpause,
     reset,
     restore,
   }

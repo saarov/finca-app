@@ -10,9 +10,11 @@ import {
 } from 'react'
 import { interruptedTimer, useBrewSession } from './brewSession'
 import { nativeApp } from './native'
-import { cueStart, cueTare, primeAudio } from './cue'
+import { cueStart, cueStop, cueTare, primeAudio } from './cue'
 import { elapsedMsOf, type TimerState } from './useTimer'
 import { CurveRecorder, type WeightCurve } from './scale/curve'
+import { PUT_BACK_MS, StopWatcher } from './scale/autoStop'
+import { iceSplit, targetWaterG } from './methods'
 import type { ScaleReading } from './scale/reading'
 import type { ScaleDevice, ScaleLink } from './scale/link'
 import type { ScaleModel } from './scale/models'
@@ -62,6 +64,20 @@ interface ScaleValue {
   /** Whether Start should wait for the first pour rather than count in. */
   autoStart: boolean
   setAutoStart: (on: boolean) => void
+  /**
+   * Whether a pour-over stops itself when the dripper is lifted off the
+   * server (scale/autoStop.ts).
+   */
+  autoStop: boolean
+  setAutoStop: (on: boolean) => void
+  /**
+   * The brew the scale stopped, while it is still the one on the tab: when,
+   * and the weight it had settled at before the dripper came off, which is
+   * what went through (the live reading, after, is the server without it).
+   */
+  autoStopped: { at: number; plateauG: number } | null
+  /** Takes the scale's stop back, the time since counted as brewing. */
+  keepBrewing: () => void
   /** Armed: tared, and waiting for water to start the clock. */
   waiting: boolean
   arm: () => void
@@ -74,6 +90,7 @@ interface ScaleValue {
 
 const DEVICE_KEY = 'scale:device'
 const AUTO_START_KEY = 'scale:autoStart'
+const AUTO_STOP_KEY = 'scale:autoStop'
 const CURVE_KEY = 'scale:curve'
 
 /**
@@ -145,7 +162,7 @@ interface PersistedCurve {
 const ScaleContext = createContext<ScaleValue | null>(null)
 
 export function ScaleSessionProvider({ children }: { children: ReactNode }) {
-  const { timer } = useBrewSession()
+  const { timer, setup } = useBrewSession()
   const available = useMemo(bluetoothHere, [])
 
   const [status, setStatus] = useState<ScaleStatus>(available ? 'off' : 'unavailable')
@@ -159,6 +176,8 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   const [autoStart, setAutoStartState] = useState<boolean>(
     () => readJSON<boolean>(AUTO_START_KEY) ?? true,
   )
+  const [autoStop, setAutoStopState] = useState<boolean>(() => readJSON<boolean>(AUTO_STOP_KEY) ?? true)
+  const [autoStopped, setAutoStopped] = useState<{ at: number; plateauG: number } | null>(null)
 
   const link = useRef<ScaleLink | null>(null)
   // Set when somebody disconnects on purpose, so coming back to the app does
@@ -172,6 +191,23 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   timerState.current = timer.state
   const startTimer = useRef(timer.start)
   startTimer.current = timer.start
+  const pauseTimer = useRef(timer.pause)
+  pauseTimer.current = timer.pause
+  const unpauseTimer = useRef(timer.unpause)
+  unpauseTimer.current = timer.unpause
+
+  // What the stop detector needs from the brew, as of the last render: only a
+  // pour-over is watched, and against the water its pours add up to (the ice
+  // is not poured, so it is not on the scale until it is).
+  const stopFor = useRef<number | null>(null)
+  stopFor.current =
+    autoStop && setup.method === 'pourover'
+      ? iceSplit(targetWaterG(setup.doseG, setup.ratio), setup.iced, setup.icePct).brewWaterG
+      : null
+  const watcher = useRef(new StopWatcher())
+  // After a stop, until PUT_BACK_MS: the level that means the dripper is
+  // back on, which takes the stop back.
+  const putBack = useRef<{ untilAt: number; aboveG: number } | null>(null)
 
   const recorder = useRef(new CurveRecorder())
   const recordingFor = useRef<number | null>(null)
@@ -228,6 +264,9 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
       setLiveSteps([])
       setFlow(null)
       writeJSON(CURVE_KEY, null)
+      watcher.current.reset()
+      putBack.current = null
+      setAutoStopped(null)
     }
     if (startedAt !== null) recordingFor.current = startedAt
   }, [startedAt])
@@ -282,9 +321,41 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     }
 
     const state = timerState.current
+
+    // Stopped by the scale a moment ago, and the reading is back up where it
+    // was: the dripper is back on, so it was a long swirl, not the end.
+    const back = putBack.current
+    if (back && state.status === 'paused') {
+      if (now > back.untilAt) putBack.current = null
+      else if (g >= back.aboveG) {
+        putBack.current = null
+        keepBrewingRef.current()
+        return
+      }
+    }
+
     if (state.status !== 'running') return
 
     recorder.current.record(elapsedMsOf(state, now), g)
+
+    const water = stopFor.current
+    if (water !== null) {
+      const verdict = watcher.current.feed(now, g, water)
+      if (verdict.kind === 'stop') {
+        pauseTimer.current(verdict.at)
+        // The few seconds of making sure are the dripper off, not the brew.
+        recorder.current.trimTo(elapsedMsOf(state, verdict.at))
+        const steps = recorder.current.steps.slice()
+        setLiveSteps(steps)
+        writeJSON(CURVE_KEY, { startedAt: state.startedAt, g: steps } satisfies PersistedCurve)
+        setFlow(null)
+        timerState.current = { ...state, status: 'paused', pausedAt: verdict.at }
+        putBack.current = { untilAt: now + PUT_BACK_MS, aboveG: verdict.plateauG - verdict.dropG / 2 }
+        setAutoStopped({ at: verdict.at, plateauG: Math.round(verdict.plateauG * 10) / 10 })
+        cueStop()
+        return
+      }
+    }
 
     // Flow over a short trailing window, from the readings themselves rather
     // than from whatever the scale's own extra bytes might mean.
@@ -462,6 +533,32 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     setAutoStartState(on)
   }, [])
 
+  const setAutoStop = useCallback((on: boolean) => {
+    writeJSON(AUTO_STOP_KEY, on)
+    setAutoStopState(on)
+  }, [])
+
+  // Taken back: by the dripper going back on, or by "Keep brewing". The brew
+  // carries on as if never stopped, and is watched again from scratch, so the
+  // dripper coming off for real later still stops it.
+  const keepBrewing = useCallback(() => {
+    putBack.current = null
+    watcher.current.reset()
+    setAutoStopped(null)
+    unpauseTimer.current()
+  }, [])
+  const keepBrewingRef = useRef(keepBrewing)
+  keepBrewingRef.current = keepBrewing
+
+  // Resumed by hand after the scale stopped it: that was somebody's own
+  // answer, so the stop is no longer the scale's to report or take back.
+  const running = timer.state.status === 'running'
+  useEffect(() => {
+    if (!running) return
+    putBack.current = null
+    setAutoStopped(null)
+  }, [running])
+
   const curve = useCallback(() => recorder.current.curve(), [])
 
   const value = useMemo<ScaleValue>(
@@ -479,13 +576,17 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
       tare,
       autoStart,
       setAutoStart,
+      autoStop,
+      setAutoStop,
+      autoStopped,
+      keepBrewing,
       waiting,
       arm,
       disarm,
       curve,
       liveSteps,
     }),
-    [status, device, grams, flow, battery, error, connect, choose, disconnect, forget, tare, autoStart, setAutoStart, waiting, arm, disarm, curve, liveSteps],
+    [status, device, grams, flow, battery, error, connect, choose, disconnect, forget, tare, autoStart, setAutoStart, autoStop, setAutoStop, autoStopped, keepBrewing, waiting, arm, disarm, curve, liveSteps],
   )
 
   return <ScaleContext.Provider value={value}>{children}</ScaleContext.Provider>

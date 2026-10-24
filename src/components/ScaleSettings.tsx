@@ -91,6 +91,20 @@ export function ScaleSettings() {
             onChange={scale.setAutoStart}
           />
         </div>
+        {/* Its pair: the other end of a pour-over, read off the same scale. */}
+        <div className="flex items-center justify-between gap-4 border-t border-hairline py-3">
+          <div className="min-w-0">
+            <p className="text-body text-ink">Stop when the dripper comes off</p>
+            <p className="mt-0.5 text-caption leading-snug text-muted">
+              Pour-over only. Swirls are fine; put it back within ten seconds to carry on.
+            </p>
+          </div>
+          <Switch
+            checked={scale.autoStop}
+            label="Stop when the dripper comes off"
+            onChange={scale.setAutoStop}
+          />
+        </div>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">

@@ -91,6 +91,19 @@ export function cueTare(): void {
   haptic({ impact: 'rigid' }, 10)
 }
 
+/**
+ * The scale has seen the dripper come off and stopped the clock. The other
+ * end of `cueStart`, and for the same reason: nobody touched the phone, so
+ * it should say it did something. Two falling notes, the start's tone and a
+ * fifth under it, so it reads as an ending; the success tap, since a stop is
+ * the brew done and not a warning.
+ */
+export function cueStop(): void {
+  tone(660, 0.14)
+  window.setTimeout(() => tone(440, 0.24), 160)
+  haptic({ notification: 'success' }, [30, 60, 30])
+}
+
 /** The target time has just been reached; the counter is now running over. */
 export function cueTarget(): void {
   tone(880, 0.16)

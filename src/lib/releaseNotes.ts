@@ -43,6 +43,7 @@ export const RELEASES: Release[] = [
     date: '2026-10-24',
     notes: [
       'A running brew now fits on one screen: the clock, the plan, the recipe in a line, and Pause and Stop, with nothing to scroll. Start takes you to the top so it is all in view.',
+      'With a scale, a pour-over now stops itself when you lift the dripper off, and opens the log. Swirl away; it waits until the last pour, and putting the dripper back carries on.',
     ],
   },
   {

@@ -48,6 +48,16 @@ export class CurveRecorder {
     this.g = []
   }
 
+  /**
+   * Drops everything recorded from `elapsedMs` on. A stop the scale back-dates
+   * leaves its few seconds of making sure in the curve otherwise, and those
+   * are the reading with the dripper off: not part of the brew.
+   */
+  trimTo(elapsedMs: number): void {
+    const index = Math.ceil(elapsedMs / (CURVE_STEP_S * 1000))
+    if (index < this.g.length) this.g.length = Math.max(0, index)
+  }
+
   load(g: (number | null)[]): void {
     this.g = g.slice()
   }

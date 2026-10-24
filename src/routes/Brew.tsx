@@ -94,6 +94,24 @@ export function Brew() {
 
   const leadIn = useLeadIn(startDelayS, timer.start)
   const scale = useScale()
+
+  // The scale stopped the brew: straight to the log, as Stop does. Opened
+  // here rather than by the scale, which lives above the router; a stop that
+  // happened on another tab opens it on the way back. Taken back (the
+  // dripper back on, or Keep brewing), the sheet it opened closes again.
+  const stoppedAt = scale.autoStopped?.at ?? null
+  const openedForStop = useRef<number | null>(null)
+  useEffect(() => {
+    if (stoppedAt !== null) {
+      if (openedForStop.current !== stoppedAt) {
+        openedForStop.current = stoppedAt
+        setFinishing(true)
+      }
+    } else if (openedForStop.current !== null) {
+      openedForStop.current = null
+      setFinishing(false)
+    }
+  }, [stoppedAt])
   // With a scale connected, Start tares it and waits for the water instead of
   // counting in: the pour is a better signal than any number of seconds, and
   // the count-in only ever existed to stand in for it.
@@ -1222,7 +1240,7 @@ function Controls({
   if (timer.running) {
     return (
       <div className={`mt-5 grid grid-cols-2 gap-3 ${waking ? 'controls-in' : ''}`}>
-        <Button onClick={timer.pause} className="py-3.5">
+        <Button onClick={() => timer.pause()} className="py-3.5">
           Pause
         </Button>
         <Button
