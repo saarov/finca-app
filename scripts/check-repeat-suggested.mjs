@@ -6,7 +6,8 @@
  * against a 15 g dose came back as 1:16.2 where Claude had said 1:16, every
  * pour's weight moved with it, and the notes, which only show while the
  * recipe is the one they were written for, were put away. The brew row now
- * keeps the ratio as set (`brews.ratio`) and the notes (`brews.guide`).
+ * keeps the ratio as set (`brews.ratio`) and the notes (`brews.guide`), and
+ * the name Claude gave it (`brews.suggested_name`), which History marks.
  *
  * The suggester is answered here, as in check-overview.mjs, and the scale is
  * the Dot from check-round41-scale.mjs, cut down to weights and tare. It
@@ -174,6 +175,13 @@ if (await page.getByPlaceholder('you@example.com').isVisible().catch(() => false
 }
 await page.waitForSelector('text=Target time')
 
+// Suggested brews already on the account, so the one saved here can be told
+// apart from them by count.
+await page.getByRole('link', { name: 'History' }).click()
+await page.waitForTimeout(1500)
+const markedBefore = await page.locator('a[href^="/history/"] span[title^="Claude"]').count()
+await page.getByRole('link', { name: 'Brew' }).click()
+
 console.log('\nConnecting the scale')
 await page.getByRole('link', { name: 'Settings' }).click()
 await page.getByRole('button', { name: 'Timemore Black Mirror Dot' }).click()
@@ -217,7 +225,20 @@ await page.getByRole('button', { name: /^Save/ }).first().click()
 await page.waitForTimeout(2500)
 await page.getByRole('link', { name: 'History' }).click()
 await page.waitForTimeout(1200)
-await page.locator('a[href^="/history/"]').first().click()
+const newest = page.locator('a[href^="/history/"]').first()
+const chips = page.locator('a[href^="/history/"] span[title^="Claude"]')
+check(
+  (await newest.locator('span[title^="Claude"]').innerText()).trim() === 'Suggested',
+  'History marks the newest brew as Suggested',
+)
+check(
+  (await chips.count()) === markedBefore + 1,
+  `one more marked than before, so no other brew was (${markedBefore} → ${await chips.count()})`,
+)
+await newest.click()
+await page.getByText('Recipe', { exact: true }).waitFor({ timeout: 4000 }).catch(() => {})
+const named = await page.getByText(/, from Claude$/).innerText().catch(() => '')
+check(named === 'Clean Guji V60, from Claude', `its page names the recipe ("${named}")`)
 await page.getByRole('button', { name: 'Brew this again' }).click()
 await page.waitForSelector('text=Target time')
 await page.waitForTimeout(800)
