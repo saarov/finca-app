@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconCamera, IconLibrary } from './Icons'
 import { ThinkingBeam } from './ThinkingBeam'
+import { Spinner } from './ui'
 
 /**
  * Photo picker, offering the camera and the photo library as separate choices.
@@ -50,6 +51,7 @@ export function PhotoInput({
   onClear,
   copy = BREW_COPY,
   scanning = false,
+  saving = false,
 }: {
   file: File | null
   existingUrl?: string | null
@@ -63,6 +65,12 @@ export function PhotoInput({
   copy?: PhotoCopy
   /** The label reader is reading this photo: it wears the scan. */
   scanning?: boolean
+  /**
+   * The photo is being saved as it is shown, as the share screen does: a
+   * spinner in place of the buttons, which could only interrupt the save.
+   * Not the beam, which is Claude at work and nothing else.
+   */
+  saving?: boolean
 }) {
   const cameraRef = useRef<HTMLInputElement>(null)
   const libraryRef = useRef<HTMLInputElement>(null)
@@ -127,21 +135,27 @@ export function PhotoInput({
               {/* Replace from either source, or take it away. Icons for the two
                 sources, which the empty state has already named; a word for
                 the one that removes, so it cannot be mistaken for them. */}
-              <div className="flex items-center gap-2">
-                <IconAction label="Take a new photo" onClick={openCamera}>
-                  <IconCamera className="h-[18px] w-[18px]" />
-                </IconAction>
-                <IconAction label="Choose a different photo" onClick={openLibrary}>
-                  <IconLibrary className="h-[18px] w-[18px]" />
-                </IconAction>
-                <button
-                  type="button"
-                  onClick={onClear}
-                  className="press ml-auto flex min-h-11 items-center px-2 text-caption font-medium text-danger"
-                >
-                  Remove
-                </button>
-              </div>
+              {saving ? (
+                <div className="flex min-h-11 items-center">
+                  <Spinner className="text-faint" />
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <IconAction label="Take a new photo" onClick={openCamera}>
+                    <IconCamera className="h-[18px] w-[18px]" />
+                  </IconAction>
+                  <IconAction label="Choose a different photo" onClick={openLibrary}>
+                    <IconLibrary className="h-[18px] w-[18px]" />
+                  </IconAction>
+                  <button
+                    type="button"
+                    onClick={onClear}
+                    className="press ml-auto flex min-h-11 items-center px-2 text-caption font-medium text-danger"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </ThinkingBeam>

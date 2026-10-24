@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { Button, ErrorNote, Label, Loading, Spinner } from '../components/ui'
-import { getBrew } from '../lib/db'
-import { signedPhotoUrl } from '../lib/storage'
+import { PhotoInput, type PhotoCopy } from '../components/PhotoInput'
+import { getBrew, updateBrew } from '../lib/db'
+import { deleteBagPhoto, signedPhotoUrl, uploadBrewPhoto } from '../lib/storage'
+import { isNetworkError } from '../lib/queue'
+import { toast } from '../lib/toast'
 import { useAsync } from '../lib/useAsync'
 import { clearShareOffer } from '../lib/shareOffer'
 import {
@@ -37,6 +40,20 @@ import {
  * Both the thumbnails and the full-size picture are cached by variant id, so
  * switching back and forth costs nothing and the picture handed to the share
  * sheet is the one already on screen rather than a second render of it.
+ *
+ * ## A brew with no photo can be given one here
+ *
+ * The photo is the best ground a picture has, and the moment somebody wants
+ * one is the moment they are about to share, not the moment they saved the
+ * brew. So a brew without a photo offers to add one at the top of this
+ * screen, and the photo is saved to the brew as soon as it is picked rather
+ * than only drawn into the picture: one photo, in History and in what was
+ * shared, instead of a picture that has a photo the brew does not. The two
+ * photo variants appear as soon as it is saved, and the one in the shape
+ * being looked at is chosen, since that is what adding it was for.
+ *
+ * Only when there is none. Replacing a photo the brew already has is the
+ * edit screen's job; here it would be a way to lose one by accident.
  */
 export function BrewShare() {
   const { id } = useParams<{ id: string }>()
@@ -45,6 +62,9 @@ export function BrewShare() {
   const [brewPhoto, setBrewPhoto] = useState<string | null>(null)
   const [bagPhoto, setBagPhoto] = useState<string | null>(null)
   const [photosReady, setPhotosReady] = useState(false)
+  /** A photo being added from this screen, from the pick until it is saved. */
+  const [adding, setAdding] = useState<File | null>(null)
+  const [addFailure, setAddFailure] = useState<string | null>(null)
 
   const [format, setFormat] = useState<ShareFormat>('story')
   /**
@@ -112,6 +132,36 @@ export function BrewShare() {
         : { ...prev, [format]: forFormat[0].id },
     )
   }, [forFormat, format])
+
+  /**
+   * Upload the picked photo and attach it to the brew, then put it in the
+   * picture. Uploaded first and attached second, as the edit screen does; if
+   * attaching fails, the upload is taken away again rather than left in
+   * storage with nothing pointing at it.
+   */
+  const addPhoto = async (file: File) => {
+    if (!brew || adding) return
+    setAdding(file)
+    setAddFailure(null)
+    let path: string | null = null
+    try {
+      path = await uploadBrewPhoto(file)
+      await updateBrew(brew.id, { photo_path: path })
+      const url = await signedPhotoUrl(path)
+      setBrewPhoto(url)
+      setChosenBy((prev) => ({ ...prev, story: 'story-brew', card: 'card-brew' }))
+      toast('Photo saved with the brew')
+    } catch (e: unknown) {
+      if (path) void deleteBagPhoto(path).catch(() => {})
+      setAddFailure(
+        isNetworkError(e)
+          ? 'No connection, so the photo was not added. Try again with a signal.'
+          : 'Could not add that photo.',
+      )
+    } finally {
+      setAdding(null)
+    }
+  }
 
   const photoFor = useCallback(
     (variant: ShareVariant) =>
@@ -232,6 +282,25 @@ export function BrewShare() {
 
   return (
     <Screen title="Share" subtitle={brew.bag?.coffee?.name ?? undefined} back>
+      {/* Above the shapes, because it changes what there is to choose from.
+          Shown once the photos are known, so a brew that has one never
+          flashes the offer while its URL is being signed. */}
+      {photosReady && !brewPhoto && (
+        <div className="mb-4">
+          <PhotoInput
+            file={adding}
+            onPick={addPhoto}
+            onClear={() => {}}
+            copy={SHARE_PHOTO_COPY}
+            saving={!!adding}
+          />
+          {addFailure && (
+            <div className="mt-2">
+              <ErrorNote>{addFailure}</ErrorNote>
+            </div>
+          )}
+        </div>
+      )}
       {/* Story or card. A segmented control rather than two buttons, because
           these are two views of one thing and only one can be true. */}
       <div
@@ -360,6 +429,14 @@ export function BrewShare() {
       </div>
     </Screen>
   )
+}
+
+/** The picker's words here: it is for the picture, and it is kept. */
+const SHARE_PHOTO_COPY: PhotoCopy = {
+  emptyTitle: 'Add a photo',
+  emptyHint: 'For the picture. It is saved with the brew too.',
+  addedHint: 'Saving it with the brew…',
+  existingHint: 'Saved with the brew.',
 }
 
 /**
