@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { RatingMeter } from '../components/Rating'
 import { Button, ErrorNote, Label, Loading, Photo, Row, SectionHeading } from '../components/ui'
-import { IconShare } from '../components/Icons'
+import { IconShare, IconSuggest } from '../components/Icons'
 import { coverHues } from '../components/CoverArt'
 import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
 import { WeightChart } from '../components/WeightChart'
@@ -252,6 +252,19 @@ export function BrewDetail() {
         )}
         {brew.bag?.roast_date && (
           <Row label="Bag roasted" value={formatDate(brew.bag.roast_date)} />
+        )}
+        {/* What History's "Suggested" chip stands for, by name: the recipe
+            as Claude called it, which is what someone remembers it by. */}
+        {brew.suggested_name && (
+          <Row
+            label="Recipe"
+            value={
+              <span className="inline-flex items-center gap-1">
+                <IconSuggest className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} aria-hidden="true" />
+                <span>{brew.suggested_name}, from Claude</span>
+              </span>
+            }
+          />
         )}
         <Row label="Dose" value={brew.dose_g !== null ? `${round(brew.dose_g, 1)} g` : '—'} />
         <Row

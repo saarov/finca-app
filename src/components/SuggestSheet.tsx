@@ -153,6 +153,7 @@ export function SuggestSheet({ open, onClose }: { open: boolean; onClose: () => 
       coffeeId: added ?? matched?.id ?? null,
       // Designed for the grinder this brew was on, so it stays on it.
       grinderId: setup.grinderId,
+      suggestedName: suggestion.name,
     })
     toast(`“${suggestion.name}” is set`)
     onClose()

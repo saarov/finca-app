@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { RatingScore } from './Rating'
 
-import { IconCheck, IconChevron } from './Icons'
+import { IconCheck, IconChevron, IconSuggest } from './Icons'
 import { Photo } from './ui'
 import { methodLabel } from '../lib/methods'
 import { NOTE_CHIP_CLASS_SM, noteChipColours } from '../lib/tastingNotes'
@@ -67,6 +67,22 @@ export function BrewRow({
           {brew.is_iced && (
             <span className="shrink-0 rounded-xs border border-water/40 bg-water-soft px-1.5 py-px text-micro tracking-wide text-water">
               Iced
+            </span>
+          )}
+          {/* Beside Iced and worn the same way, since both say how the brew
+              was made rather than how it went. In the accent and with the
+              suggester's own sparkle, so it reads as the "Suggest a recipe"
+              tile's doing. The recipe's name is on the brew's page; here it
+              would push the ratio and the time off a narrow row. Below 360
+              wide, beside Iced, even the word cut "Pour-over" to "Po…", so
+              there it is the sparkle alone, still read out in full. */}
+          {brew.suggested_name && (
+            <span
+              className="flex shrink-0 items-center gap-0.5 rounded-xs border border-accent/40 bg-accent-soft px-1.5 py-px text-micro tracking-wide text-accent"
+              title={`Claude’s “${brew.suggested_name}”`}
+            >
+              <IconSuggest className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+              <span className="max-[359px]:sr-only">Suggested</span>
             </span>
           )}
           <span className="tnum shrink-0 text-caption text-muted">

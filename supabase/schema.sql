@@ -673,6 +673,39 @@ end $$;
 notify pgrst, 'reload schema';
 
 -- ---------------------------------------------------------------------------
+-- brews.suggested_name — the brew began as one of Claude's suggestions
+--
+-- What Claude called the recipe, so History can mark a suggested brew and its
+-- page can name it. Not the guide: that only exists for a pour-over with
+-- notes, and is only shown while the recipe is unchanged, where this stays
+-- true however the figures were moved afterwards. The app trims a name to 40
+-- characters; the check allows a little more.
+--
+-- Additive and nullable, and the app only sends it when there is one, so a
+-- brew that was not suggested saves exactly as before. Brews saved since the
+-- guide was kept already know their name, and are filled in from it.
+-- ---------------------------------------------------------------------------
+
+alter table public.brews add column if not exists suggested_name text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'brews_suggested_name_length'
+  ) then
+    alter table public.brews add constraint brews_suggested_name_length check (
+      suggested_name is null or char_length(suggested_name) between 1 and 80
+    );
+  end if;
+end $$;
+
+update public.brews
+   set suggested_name = left(guide ->> 'name', 80)
+ where suggested_name is null and coalesce(guide ->> 'name', '') <> '';
+
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
 -- Notices — a message from the owner that pops up inside the app
 --
 -- Not the email (`npm run announce`); this is a sheet the app itself shows.

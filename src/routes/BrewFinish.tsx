@@ -221,6 +221,7 @@ export function BrewFinish({
       // so the repeat can show them again.
       ratio: setup.ratio,
       ...(setup.guide ? { guide: setup.guide } : {}),
+      ...(setup.suggestedName ? { suggested_name: setup.suggestedName } : {}),
       brewed_at: new Date().toISOString(),
     }
 

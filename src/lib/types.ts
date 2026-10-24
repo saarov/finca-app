@@ -87,6 +87,11 @@ export interface Brew {
    * `asBrewGuide`, never as-is.
    */
   guide?: BrewGuide | null
+  /**
+   * What Claude called the recipe, when the brew began as one of its
+   * suggestions; History marks those. Optional like the two above.
+   */
+  suggested_name?: string | null
   brewed_at: string
   created_at: string
 }

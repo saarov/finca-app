@@ -90,6 +90,14 @@ export interface BrewSetup {
    * notes back with it.
    */
   guide?: BrewGuide | null
+  /**
+   * What Claude called the recipe, when this setup started as one of its
+   * suggestions, so the saved brew can say so in History. Unlike the guide it
+   * stays true however the figures are changed afterwards: the brew still
+   * began as that suggestion. A saved recipe does not carry it (it is not in
+   * RECIPE_FIELDS); a recipe has a name of its own.
+   */
+  suggestedName?: string | null
 }
 
 const STORAGE_KEY = 'brew:session'
@@ -276,6 +284,8 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         // for (`liveGuide`), so a brew whose temperature was changed on the
         // finish sheet comes back with them put away, as it should.
         guide: asBrewGuide(brew.guide),
+        // Brewing a suggested recipe again is still brewing that suggestion.
+        suggestedName: brew.suggested_name ?? null,
       })
       timer.reset()
     },
