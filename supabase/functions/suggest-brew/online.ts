@@ -92,6 +92,7 @@ Looking it up:
   1. If you know the roaster's website, make your first search on it: "site:" and their domain, with the coffee's name. A plain search for a well-known coffee mostly turns up shops selling it.
   2. If you do not know their website, or it has no page for the coffee, search for the roaster and the coffee by name, and take the roaster's own page from the results if it is there (their domain, not a shop or marketplace selling their coffee).
   3. Only if the roaster's site has no page for it, use a shop's or importer's listing for this coffee, and say in "online" that it was a shop's listing.
+- A photo or screenshot of the roaster's page is a reason to search, not a reason to skip it: one screen of a page rarely shows all of it, and the rest (altitude, the roaster's own brew guide) is what is worth finding. If the page or label is in another language, Hebrew say, search in that language too, with the coffee's name as it is written there.
 - Look for what the label or their notes leave out — process, variety, altitude, roast level, tasting notes — and any brewing advice the roaster gives. Up to ${SEARCHES} searches. Do not search when there is no particular coffee to find (a style of cup, a bare origin).
 - Only this exact coffee counts. A different lot, year or roaster's version of it is not it.
 - Where a page and the label or what they saved disagree, trust the label and what they saved.
@@ -99,13 +100,28 @@ Looking it up:
 - Use what you find in the recipe, and fill "online": what you found and how it shaped the recipe, and the page's URL.`
 
 /**
- * Sends an answer back, once, when it rests on a page that is not on the
- * roaster's own site and the roaster's site was never searched. Null to
- * accept it: nothing found, the roaster's domain not known, the page already
- * on it, or no searches left.
+ * Sends an answer back, once, in one of two cases. Null to accept it.
+ *
+ * Never looked: a photo of a bag or of a roaster's page, a recipe given, and
+ * not one search made. A screenshot of the page itself turned out to be the
+ * case most likely to be answered unsearched (Unico, 2026-11-06: one turn,
+ * no searches, 22 s), as if having a screen of the page were having the page,
+ * where a DAK screenshot the same way had been looked up. The prompt says a
+ * screenshot is no substitute; this is the backstop, for photos only, since
+ * a photo always names a particular coffee and words or a saved coffee may
+ * not. The second turn re-reads only the photo and the prompt, so it costs a
+ * turn's wait and not the 74k tokens a re-read of searched pages does.
+ *
+ * Settled for a shop: a page that is not on the roaster's own site, with the
+ * roaster's domain known and searches left; sent back with the `site:` search
+ * spelled out.
  */
 export function recheckOnline(input: Record<string, unknown>, used: { searches: number }): string | null {
   const online = input.online as { found?: unknown; source?: unknown; roaster_site?: unknown } | undefined
+  const photo = input.photo_shows === 'coffee_bag' || input.photo_shows === 'coffee_page'
+  if (photo && input.verdict === 'ok' && used.searches === 0) {
+    return `You did not look this coffee up. Before settling, search for it as "Looking it up" says: on the roaster's own site first, in the language of the label or page as well as in English. If nothing turns up, keep the recipe and say nothing was found. Then answer with the suggest_recipe tool again.`
+  }
   if (!online || online.found !== true || used.searches >= SEARCHES) return null
   const site = domainOf(typeof online.roaster_site === 'string' ? online.roaster_site : '')
   const page = domainOf(typeof online.source === 'string' ? online.source : '')

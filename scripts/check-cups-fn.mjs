@@ -65,7 +65,10 @@ globalThis.fetch = async (url, init) => {
     const results = searched.length
       ? [{ type: 'web_search_tool_result', content: searched.map((url) => ({ type: 'web_search_result', url, title: 'A page' })) }]
       : []
-    return json({ stop_reason: 'tool_use', content: [...results, { type: 'tool_use', name: 'suggest_recipe', input: answer }] })
+    // One search request for the pages it "returned", so the function's
+    // count of searches is what the recheck sees.
+    const usage = { server_tool_use: { web_search_requests: searched.length ? 1 : 0 } }
+    return json({ stop_reason: 'tool_use', usage, content: [...results, { type: 'tool_use', name: 'suggest_recipe', input: answer }] })
   }
   throw new Error(`unexpected request to ${to}`)
 }
@@ -269,6 +272,25 @@ out = await suggest(
 check(calls.length === 1, 'nor one on a part of it (shop.onyxcoffeelab.com)')
 out = await suggest({ method: 'pourover', text: 'Onyx Geometry' }, { ...fromShop, online: { ...fromShop.online, roaster_site: '' } }, [SHOP], [fromOnyx])
 check(calls.length === 1 && out.suggestion.online?.source === SHOP, 'nor when the roaster\'s site is not known')
+
+console.log('\nA photo answered with no search, sent back once to look')
+const PHOTO = { ...RECIPE, photo_shows: 'coffee_page', label: { ...COFFEE, region: null, variety: null, roast_date: null } }
+const looked = { ...PHOTO, online: { found: true, summary: 'Unico says it grew at 1,900 m.', source: PAGE, roaster_site: 'nahat.example' } }
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, PHOTO, [], [looked])
+const nudge = calls[1]?.messages.at(-1).content[0]
+check(calls.length === 2 && nudge?.type === 'tool_result' && /did not look this coffee up/.test(nudge.content), 'a screenshot answered unsearched is sent back to search')
+check(out.status === 200 && out.suggestion.label && !('online' in out.suggestion), 'and the second answer is the one kept (no find, since this fake searched nothing)')
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, { ...PHOTO, photo_shows: 'coffee_bag' }, [], [PHOTO])
+check(calls.length === 2, 'a bag the same')
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, PHOTO, [], [PHOTO, PHOTO])
+check(calls.length === 2 && out.status === 200, 'only once: a second unsearched answer is accepted')
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, looked, [PAGE])
+check(calls.length === 1 && out.suggestion.online?.source === PAGE, 'an answer that searched is not sent back')
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, { ...PHOTO, verdict: 'unreadable' }, [], [PHOTO])
+check(calls.length === 1 && out.status === 422, 'nor a refusal')
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, RECIPE, [], [RECIPE])
+check(calls.length === 1, 'nor words or a saved coffee with no photo, which may name no particular coffee')
+check(/rarely shows all of it/.test(promptOf(out.asked)), 'and the prompt says a screenshot of the page is no reason to skip the search')
 
 console.log(failures ? `\n${failures} failed` : '\nAll good')
 process.exit(failures ? 1 : 0)
