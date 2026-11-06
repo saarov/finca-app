@@ -187,8 +187,11 @@ async function look(
   const site = listedSite(savedRoaster, roaster) || (askable(shown) ? shown : '')
 
   // 2. The roaster's shop.
+  log.terms = terms.length
   if (site) {
-    const found = await findInShop(site, name, terms)
+    const trace: string[] = []
+    const found = await findInShop(site, name, terms, trace)
+    log.shop = trace
     if (found) {
       log.how = 'shop'
       return { facts: found.facts, source: found.source, shop: false }

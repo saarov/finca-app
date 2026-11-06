@@ -101,12 +101,26 @@ function plain(html: string): string {
     .slice(0, MAX_FACTS)
 }
 
-async function getJson(url: string): Promise<unknown> {
+/**
+ * What each request to a shop came back as, for the lookup's log line: an
+ * HTTP status, "html" for a page where JSON was asked for, or the error's
+ * name. Counts and codes only. It is how a shop that answers from here but
+ * not from Supabase's servers shows itself.
+ */
+export type Trace = string[]
+
+async function getJson(url: string, trace: Trace): Promise<unknown> {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: 'application/json' } })
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (compatible; Finca coffee app)' },
+    })
+    const json = (res.headers.get('content-type') ?? '').includes('json')
+    trace.push(res.ok && !json ? `${res.status} html` : String(res.status))
+    if (!res.ok || !json) return null
     return await res.json()
-  } catch {
+  } catch (error) {
+    trace.push(error instanceof Error ? error.name : 'error')
     return null
   }
 }
@@ -116,9 +130,9 @@ async function getJson(url: string): Promise<unknown> {
  * description and address. Null when neither kind of shop answered at all,
  * which is a site not worth asking a second word.
  */
-async function query(site: string, term: string): Promise<{ title: string; html: string; url: string }[] | null> {
+async function query(site: string, term: string, trace: Trace): Promise<{ title: string; html: string; url: string }[] | null> {
   const q = encodeURIComponent(term)
-  const woo = await getJson(`https://${site}/wp-json/wc/store/v1/products?search=${q}&per_page=8`)
+  const woo = await getJson(`https://${site}/wp-json/wc/store/v1/products?search=${q}&per_page=8`, trace)
   if (Array.isArray(woo)) {
     return woo
       .filter((p) => p && typeof p.name === 'string' && typeof p.permalink === 'string')
@@ -130,6 +144,7 @@ async function query(site: string, term: string): Promise<{ title: string; html:
   }
   const shopify = (await getJson(
     `https://${site}/search/suggest.json?q=${q}&resources%5Btype%5D=product&resources%5Blimit%5D=8`,
+    trace,
   )) as { resources?: { results?: { products?: unknown[] } } } | null
   const products = shopify?.resources?.results?.products
   if (!Array.isArray(products)) return null
@@ -149,12 +164,12 @@ async function query(site: string, term: string): Promise<{ title: string; html:
  * The coffee on the roaster's shop, or null: not a shop that answers, or no
  * product close enough to the name.
  */
-export async function findInShop(site: string, name: string, terms: string[]): Promise<ShopFind | null> {
+export async function findInShop(site: string, name: string, terms: string[], trace: Trace = []): Promise<ShopFind | null> {
   if (!askable(site) || !name.trim()) return null
   const tries = [...new Set([...terms.map((t) => t.trim()).filter(Boolean), ...distinctive(name)])].slice(0, MAX_QUERIES)
   let best: { title: string; html: string; url: string; points: number } | null = null
   for (const term of tries) {
-    const products = await query(site, term)
+    const products = await query(site, term, trace)
     if (products === null) return null
     for (const product of products) {
       const points = score(product.title, name)
