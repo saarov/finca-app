@@ -48,6 +48,8 @@ let answer = {}
 let sent = null
 // Pages the web search "returned" in the same response, for the online checks.
 let searched = []
+// Pages the fetch tool "opened", the same way.
+let fetched = []
 // When set, Claude's answers in turn, one per call to Anthropic; every call
 // it was sent is kept in `calls`.
 let queue = null
@@ -68,7 +70,8 @@ globalThis.fetch = async (url, init) => {
     // One search request for the pages it "returned", so the function's
     // count of searches is what the recheck sees.
     const usage = { server_tool_use: { web_search_requests: searched.length ? 1 : 0 } }
-    return json({ stop_reason: 'tool_use', usage, content: [...results, { type: 'tool_use', name: 'suggest_recipe', input: answer }] })
+    const opened = fetched.map((url) => ({ type: 'web_fetch_tool_result', content: { type: 'web_fetch_result', url, content: { type: 'document' } } }))
+    return json({ stop_reason: 'tool_use', usage, content: [...results, ...opened, { type: 'tool_use', name: 'suggest_recipe', input: answer }] })
   }
   throw new Error(`unexpected request to ${to}`)
 }
@@ -307,6 +310,26 @@ out = await suggest({ method: 'pourover', saved_coffee: { ...COFFEE, roaster: 'N
 check(calls.length === 2 && JSON.stringify(searchOf(calls[1]).allowed_domains) === '["nahatcoffee.com"]', 'a saved coffee\'s roaster on the list gets its site even when Claude named none')
 out = await suggest({ method: 'pourover', text: 'a single origin from Kenya' }, { ...missed, online: { ...missed.online, roaster_site: '' } }, [], [RECIPE])
 check(calls.length === 1, 'what they typed is not matched: "single origin" is not Origin Coffee')
+
+console.log('\nA page too new to be searched, opened from the list that links to it')
+const OMBLIGON = 'https://unicoffee.co.il/product/colombia-el-diviso-ombligon/'
+const fetchOf = (call) => call?.tools.find((t) => t.type?.startsWith('web_fetch'))
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE })
+check(
+  fetchOf(JSON.parse(out.asked))?.type === 'web_fetch_20260209' && fetchOf(JSON.parse(out.asked)).max_uses === 2 && fetchOf(JSON.parse(out.asked)).max_content_tokens > 0,
+  'the recipe call may open two pages, each capped',
+)
+check(/follow its link to this coffee/.test(promptOf(out.asked)), 'and is told to open the roaster\'s list and follow it to the coffee')
+fetched = [OMBLIGON]
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, { ...FOUND, online: { ...FOUND.online, source: OMBLIGON } }, [])
+fetched = []
+check(out.suggestion.online?.source === OMBLIGON, 'a page it fetched counts as seen: its link is kept')
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, guessed, [UNICO], [onUnico])
+check(
+  JSON.stringify(fetchOf(calls[1]).allowed_domains) === '["unicoffee.co.il"]' && !('allowed_domains' in fetchOf(calls[0])),
+  'the send-back holds its fetches to the roaster\'s site as well as its searches',
+)
+check(/fetch that list and follow its link/.test(calls[1].messages.at(-1).content[0].content), 'and says to open the list if the coffee is not among the results')
 
 console.log('\nA photo answered with no search, sent back once to look')
 const PHOTO = { ...RECIPE, photo_shows: 'coffee_page', label: { ...COFFEE, region: null, variety: null, roast_date: null } }

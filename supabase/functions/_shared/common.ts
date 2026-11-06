@@ -17,6 +17,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
  */
 export const MODEL = 'claude-sonnet-5-5'
 
+/** The most of one fetched page Claude reads, in tokens (see callTool). */
+export const FETCH_TOKENS = 12000
+
 export const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -99,7 +102,16 @@ export const MAX_IMAGE_CHARS = 5_000_000
  * instead of the tool, which gets one plain reminder. Every turn is appended,
  * never edited, so the thinking the model did carries through.
  *
- * `sources` is every page the searches actually returned, across all the
+ * With `fetches`, Claude may also open pages, up to that many: the fetch
+ * tool, which only opens an address already in the conversation, a search
+ * result or a link on a page it fetched. It is for a page the search has
+ * not indexed yet: Unico's new El Diviso Ombligón had no search result of
+ * its own on 2026-11-06, while the category page that links to it did. Each
+ * page is capped at FETCH_TOKENS, since a shop's page runs long and every
+ * token of it is paid for again on a second turn.
+ *
+ * `sources` is every page the searches actually returned, and every page
+ * fetched, across all the
  * turns, so a caller can hold a link Claude names to what it really saw
  * rather than to what it remembers. Empty when nothing was searched.
  *
@@ -126,11 +138,13 @@ export async function callTool(
     maxTokens,
     effort,
     searches = 0,
+    fetches = 0,
     recheck,
   }: {
     maxTokens: number
     effort: 'low' | 'medium' | 'high'
     searches?: number
+    fetches?: number
     recheck?: (input: Record<string, unknown>, usage: CallUsage) => Recheck | null
   },
 ): Promise<{ input: Record<string, unknown>; sources: string[]; usage: CallUsage } | { failed: Response }> {
@@ -146,6 +160,18 @@ export async function callTool(
       type: 'web_search_20260209',
       name: 'web_search',
       max_uses: searches,
+      allowed_callers: ['direct'],
+    })
+  }
+  // Between the search and the answer's tool: `tools[0]` stays the search
+  // whenever there is one, and the answer's tool stays last.
+  const fetchAt = tools.length - 1
+  if (fetches > 0) {
+    tools.splice(fetchAt, 0, {
+      type: 'web_fetch_20260209',
+      name: 'web_fetch',
+      max_uses: fetches,
+      max_content_tokens: FETCH_TOKENS,
       allowed_callers: ['direct'],
     })
   }
@@ -187,10 +213,12 @@ export async function callTool(
     const message = await res.json()
     usage.turns += 1
     usage.searches += message.usage?.server_tool_use?.web_search_requests ?? 0
+    if (fetches > 0) usage.fetches = (usage.fetches ?? 0) + (message.usage?.server_tool_use?.web_fetch_requests ?? 0)
     usage.inputTokens += message.usage?.input_tokens ?? 0
     usage.outputTokens += message.usage?.output_tokens ?? 0
     usage.ms = Date.now() - started
     for (const part of message.content ?? []) {
+      if (part?.type === 'web_fetch_tool_result' && typeof part.content?.url === 'string') sources.add(part.content.url)
       if (part?.type !== 'web_search_tool_result' || !Array.isArray(part.content)) continue
       for (const result of part.content) {
         if (result?.type === 'web_search_result' && typeof result.url === 'string') sources.add(result.url)
@@ -205,6 +233,7 @@ export async function callTool(
       rechecked = true
       usage.rechecked = true
       if (again.onlyDomain && searches > 0) tools[0] = { ...tools[0], allowed_domains: [again.onlyDomain] }
+      if (again.onlyDomain && fetches > 0) tools[fetchAt] = { ...tools[fetchAt], allowed_domains: [again.onlyDomain] }
       messages.push({ role: 'assistant', content: message.content })
       messages.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: again.message, is_error: true }] })
       continue
@@ -239,6 +268,8 @@ export interface CallUsage {
   inputTokens: number
   outputTokens: number
   ms: number
+  /** Pages opened with the fetch tool, when it was offered. */
+  fetches?: number
   /** The answer was sent back once by `recheck`. */
   rechecked?: boolean
 }

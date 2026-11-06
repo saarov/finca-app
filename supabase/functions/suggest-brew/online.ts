@@ -78,6 +78,15 @@ import { ROASTERS_LINE, listedSite } from './roasters.ts'
 /** How many searches one suggestion may make. */
 export const SEARCHES = 3
 
+/**
+ * How many pages it may open. Two: the roaster's list of coffees, then the
+ * coffee's own page from a link on it. A coffee too new to be indexed is
+ * only reachable that way (Unico's El Diviso Ombligón, 2026-11-06: no search
+ * held to unicoffee.co.il returned its page; the specialty-coffee category
+ * page, which the search did return, links to it).
+ */
+export const FETCHES = 2
+
 export const ONLINE_PROPERTY = {
   type: 'object',
   description:
@@ -110,7 +119,8 @@ Looking it up:
   0. If the screenshot shows a web address (the browser's address bar, a link, the page's footer) or they wrote one, that is the roaster's website, even if it is not the address you would have guessed from the roaster's name. Put it in "roaster_site". A small roaster is often only findable this way.
   1. Search for the roaster and the coffee by name, and take the roaster's own page from the results if it is there (their domain, not a shop or marketplace selling their coffee). A plain search for a well-known coffee mostly turns up shops selling it.
   2. If that did not give you the roaster's own page, answer anyway with "roaster_site" filled in when you know it: you will then be given a search held to that site. Writing "site:" into a query does nothing.
-  3. Only if the roaster's site has no page for it, use a shop's or importer's listing for this coffee, and say in "online" that it was a shop's listing.
+  3. If a search turns up the roaster's own site but not this coffee's page (a new coffee is often not found by search yet), open the roaster's page that lists their coffees with web_fetch, and follow its link to this coffee. Up to ${FETCHES} pages.
+  4. Only if the roaster's site has no page for it, use a shop's or importer's listing for this coffee, and say in "online" that it was a shop's listing.
 - A photo or screenshot of the roaster's page is a reason to search, not a reason to skip it: one screen of a page rarely shows all of it, and the rest (altitude, the roaster's own brew guide) is what is worth finding. If the page or label is in another language, Hebrew say, search in that language too, with the coffee's name as it is written there.
 - Look for what the label or their notes leave out — process, variety, altitude, roast level, tasting notes — and any brewing advice the roaster gives. Up to ${SEARCHES} searches. Do not search when there is no particular coffee to find (a style of cup, a bare origin).
 - Only this exact coffee counts. A different lot, year or roaster's version of it is not it.
@@ -172,7 +182,7 @@ function decide(input: Record<string, unknown>, used: { searches: number }, save
   if (page && (page === site || page.endsWith(`.${site}`))) return null
   const what = page ? `That page is on ${page}, not the roaster's own site.` : 'You found nothing about this coffee yet.'
   return {
-    message: `${what} Search the roaster's own site for it now; your searches are limited to ${site}. Try the coffee's name as the label or page writes it, and in English. If their site has a page for this coffee, use it; if not, keep what you had${page ? " and say it was a shop's listing" : ''}. Then answer with the suggest_recipe tool again.`,
+    message: `${what} Search the roaster's own site for it now; your searches and fetches are limited to ${site}. Try the coffee's name as the label or page writes it, and in English. If the search shows their list of coffees but not this one, fetch that list and follow its link to this coffee. If their site has a page for this coffee, use it; if not, keep what you had${page ? " and say it was a shop's listing" : ''}. Then answer with the suggest_recipe tool again.`,
     onlyDomain: site,
   }
 }

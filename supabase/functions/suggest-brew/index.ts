@@ -73,7 +73,7 @@ import {
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
 import { chosenCup, cupRequest, icedRequest, wantsIced } from './cups.ts'
 import { REASONS_PROMPT, settleReasons, withReasons } from './brewing.ts'
-import { ONLINE_PROMPT, ONLINE_PROPERTY, SEARCHES, recheckOnline, settleOnline } from './online.ts'
+import { FETCHES, ONLINE_PROMPT, ONLINE_PROPERTY, SEARCHES, recheckOnline, settleOnline } from './online.ts'
 
 /**
  * What Claude needs to know about each method to fill the Brew tab in —
@@ -447,6 +447,7 @@ Deno.serve(async (req) => {
     maxTokens: 8000,
     effort: 'medium',
     searches: SEARCHES,
+    fetches: FETCHES,
     recheck: recheckOnline(typeof savedCoffee?.roaster === 'string' ? savedCoffee.roaster : null),
   })
   if ('failed' in answer) return answer.failed
