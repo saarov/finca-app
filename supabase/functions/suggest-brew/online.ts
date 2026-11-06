@@ -42,6 +42,14 @@
  * was five to ten seconds; the search is most of the difference, and
  * keeping what was found on the shelf coffee is what would take it away.
  *
+ * A small roaster may only be findable by its address. Unico's site is
+ * unicoffee.co.il, and no plain search for it, in English or Hebrew, by the
+ * roaster or by the coffee, returned a page of it (2026-11-06): directories,
+ * Instagram, other Unicos. Only `site:unicoffee.co.il` did. Claude knows
+ * DAK's domain and not Unico's, which is the whole difference between the
+ * two screenshots. So a web address shown in the screenshot, or typed, is
+ * read as the roaster's site and searched first.
+ *
  * Each call logs one line (`suggest` in the function logs): turns, searches,
  * tokens, time, and whether it was sent back. Counts only.
  *
@@ -89,6 +97,7 @@ export const ONLINE_PROMPT = `
 
 Looking it up:
 - When the photo, the coffee they chose or their words name a particular coffee, look it up before designing, on the roaster's own website. In this order, and stop as soon as you have the roaster's page:
+  0. If the screenshot shows a web address (the browser's address bar, a link, the page's footer) or they wrote one, that is where the page lives: it is the roaster's website for step 1, even if it is not the address you would have guessed from the roaster's name. A small roaster is often only findable this way.
   1. If you know the roaster's website, make your first search on it: "site:" and their domain, with the coffee's name. A plain search for a well-known coffee mostly turns up shops selling it.
   2. If you do not know their website, or it has no page for the coffee, search for the roaster and the coffee by name, and take the roaster's own page from the results if it is there (their domain, not a shop or marketplace selling their coffee).
   3. Only if the roaster's site has no page for it, use a shop's or importer's listing for this coffee, and say in "online" that it was a shop's listing.
