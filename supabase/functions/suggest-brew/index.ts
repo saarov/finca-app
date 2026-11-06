@@ -45,9 +45,10 @@
  * tab's overview to show. They are written from a short reference with its
  * sources named, never from memory (see brewing.ts).
  *
- * The coffee is looked up on the roaster's own site as the recipe is designed,
- * and what was found comes back as `online`, its link only when the search
- * really returned it (see online.ts).
+ * The coffee is looked up on the roaster's own site first, by a separate
+ * call on a cheaper model, and the recipe call is given what was found and
+ * searches nothing itself; it comes back as `online`, its link only when the
+ * lookup really saw that page (see online.ts).
  *
  * The key, the JWT check and the daily allowance are the same as scan-bag's;
  * see _shared/common.ts. The two share one allowance.
@@ -73,7 +74,7 @@ import {
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
 import { chosenCup, cupRequest, icedRequest, wantsIced } from './cups.ts'
 import { REASONS_PROMPT, settleReasons, withReasons } from './brewing.ts'
-import { FETCHES, ONLINE_PROMPT, ONLINE_PROPERTY, SEARCHES, recheckOnline, settleOnline } from './online.ts'
+import { ONLINE_PROPERTY, lookUpCoffee, lookupRequest, settleOnline } from './online.ts'
 
 /**
  * What Claude needs to know about each method to fill the Brew tab in —
@@ -375,6 +376,10 @@ Deno.serve(async (req) => {
   const refused = await claimAllowance(req)
   if (refused) return refused
 
+  // Started now and awaited just before the recipe is asked for, so it runs
+  // alongside the reads and the grinder's lookup below. It never throws.
+  const looking = lookUpCoffee(apiKey, { image, mediaType, text, savedCoffee })
+
   // Which grinder: the one the phone says this brew is on, read from its row
   // (the phone's copy of the name only if that read fails). A phone from
   // before grinders were rows sends no id, and gets the profile's grinder, as
@@ -417,6 +422,9 @@ Deno.serve(async (req) => {
     text ? `What they wrote: """${text}"""` : '',
     cup ? cupRequest(cup) : '',
     iced ? icedRequest() : '',
+    // Last, after everything they asked for, so a request with nothing found
+    // differs from one without a lookup only by this line.
+    lookupRequest(await looking),
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -431,7 +439,6 @@ Deno.serve(async (req) => {
     .replace('{shelf}', shelf.length ? shelf.map((c) => JSON.stringify(c)).join('\n') : 'empty')
     .replace('{request}', request)
     .replace('{grind_rule}', grindRule(grinder, scale, words, hasGrinds))
-    .concat(ONLINE_PROMPT)
     .concat(explain ? REASONS_PROMPT : '')
 
   const content: unknown[] = []
@@ -442,13 +449,10 @@ Deno.serve(async (req) => {
 
   // Medium effort: a recipe is a judgement across the coffee, the method and
   // their own history, more than extraction and less than a hard problem.
-  // With a few searches for the coffee itself; see online.ts.
+  // No searching here: the coffee was looked up already (see online.ts).
   const answer = await callTool(apiKey, explain ? EXPLAINED_TOOL : TOOL, content, {
     maxTokens: 8000,
     effort: 'medium',
-    searches: SEARCHES,
-    fetches: FETCHES,
-    recheck: recheckOnline(typeof savedCoffee?.roaster === 'string' ? savedCoffee.roaster : null),
   })
   if ('failed' in answer) return answer.failed
   // One line a suggestion, for reading where the wait goes (see online.ts).
@@ -472,6 +476,6 @@ Deno.serve(async (req) => {
   }
   settleGrind(suggestion, { grinder, scale, words, lookupFailed })
   if (explain) settleReasons(suggestion)
-  settleOnline(suggestion, answer.sources)
+  settleOnline(suggestion, await looking)
   return reply(200, { suggestion: cup ? { ...suggestion, cup } : suggestion, grinder_scale: scale })
 })

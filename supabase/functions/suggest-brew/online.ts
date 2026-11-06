@@ -1,189 +1,225 @@
 /**
- * The coffee, looked up on the roaster's own site while the recipe is
+ * The coffee, looked up on the roaster's own site before the recipe is
  * designed.
  *
  * A bag says what fits on a bag, and what was saved about a coffee is what
  * somebody bothered to type. The roaster's page for it usually says more:
  * the process in detail, the variety, the altitude, how dark it went, and
- * often how the roaster brews it themselves. So the recipe call may search
- * the web, up to three times, and is asked to look on the roaster's site
- * first and to use what it finds — and then to say what it found, in
- * `online`, so the sheet can tell the person the recipe leans on it.
+ * often how the roaster brews it themselves. So before the recipe is asked
+ * for, a separate, cheap call finds the coffee's page and reads a few facts
+ * off it; the recipe call is handed those facts and searches nothing itself.
  *
- * In the recipe call, not a call of its own before it like the grinder's.
- * The grinder is known before anything is asked; the coffee is often not,
- * since for a photo its roaster is only known once the label has been read,
- * and that happens inside this call. One call also means one wait.
+ * Why two calls. Until 2026-11-06 the recipe call did its own searching, on
+ * Sonnet, and every page a search returned was input to it: a suggestion that
+ * searched cost about 30k input tokens where one that did not cost 11k, and a
+ * miss sent back for a second look about 80k, since the second turn reads the
+ * first one's pages again. A day of trying to find one Unico coffee ran the
+ * account dry. Reading pages for facts is extraction, which Haiku 5.5 does at
+ * a twentieth of the price (LOOKUP_MODEL in _shared/common.ts), so the lookup
+ * is Haiku's, second look and all, and the recipe call is back to its 11k.
+ * The searches themselves are paid per search whatever the model, so there
+ * are two on the first try and one on the second look, not three and three.
  *
- * Not kept. A grinder's scale is looked up once and kept on its row; a
- * coffee could be too, on the shelf, and would save the search next time,
- * but that is a column and a decision of its own. For now it is looked up
- * each time it is asked about.
+ * The cost is time: two calls in a row rather than one. The lookup is short
+ * (low effort, a small answer), and when there is nothing to look up (a
+ * style of cup, a bare origin) it answers without searching.
  *
- * The roaster's site is asked for as an order of searches, not a preference.
- * Asked only to look there "first", the first real try took a shop's listing
- * that the first search turned up and stopped: Onyx's Geometry came back from
- * gocoffeego.com with Onyx's own page a search away. So it is: the roaster
- * and coffee by name, taking the roaster's own page if it is in the results;
- * then the roaster's domain with `site:`; and a shop only after both, said so.
+ * What was learnt finding coffees, all of it on 2026-11-06 and all of it
+ * kept here:
  *
- * Even as an order, the second step was skipped: one search, a shop's page,
- * done, in 12 s. A plain search for Onyx's Geometry turns up only shops; a
- * search of onyxcoffeelab.com finds Onyx's own page at once. So it is
- * checked, not asked for (`recheckOnline`): Claude names the roaster's
- * domain, and an answer whose page is on another site is sent back once,
- * with the `site:` search spelled out, while searches remain. That turn is
- * only paid for when the first answer settled for a shop, and it is dear:
- * the second turn re-reads the first one's pages, and Geometry took 36 s
- * and 74k input tokens that way. So the prompt asks for the `site:` search
- * first, when the domain is known, and the check is only a backstop. With
- * that, Geometry came from onyxcoffeelab.com in one turn and one search:
- * 14 s in the function, 26k tokens in. A suggestion with no search at all
- * was five to ten seconds; the search is most of the difference, and
- * keeping what was found on the shelf coffee is what would take it away.
- *
- * All of that rested on a mistake, found on 2026-11-06: the search ignores a
- * `site:` written into the query. Geometry came from Onyx in one search
- * because Onyx's pages rank anyway, not because of the operator. The send-
- * back now holds the turn's searches to the domain itself (`onlyDomain` in
- * callTool), and the prompt no longer asks for `site:`.
- *
- * A small roaster may only be findable by its address. Unico's site is
- * unicoffee.co.il, and no plain search for it, in English or Hebrew, by the
- * roaster or by the coffee, returned a page of it (2026-11-06): directories,
- * Instagram, other Unicos. Only a search held to unicoffee.co.il did. Claude knows
- * DAK's domain and not Unico's, which is the whole difference between the
- * two screenshots. So a web address shown in the screenshot, or typed, is
- * read as the roaster's site and searched first.
- *
- * Each call logs one line (`suggest` in the function logs): turns, searches,
- * tokens, time, and whether it was sent back. Counts only.
+ * - The roaster's own page, not a shop's. A plain search for a well-known
+ *   coffee mostly turns up shops (Onyx's Geometry came back from
+ *   gocoffeego.com with Onyx's page a search away). So an answer resting on
+ *   a page off the roaster's site is sent back once to look there.
+ * - `site:` in a query does nothing: "site:unicoffee.co.il Ethiopia Sidamo"
+ *   returns what the plain query does. A search is held to one site only by
+ *   the tool's own `allowed_domains`, which is how the second look is held
+ *   (`onlyDomain` in callTool).
+ * - A small roaster cannot be found by name. No search for Unico, in English
+ *   or Hebrew, returned a page of unicoffee.co.il; held to it, the first
+ *   search found the coffee. Hence the list in roasters.ts, the address read
+ *   off a screenshot, and the domain the lookup names when it knows it.
+ * - A screenshot of the page is not the page. Asked to look a coffee up, the
+ *   model sometimes took a screenshot of the roaster's page as having looked
+ *   (one turn, no searches); an answer that names a coffee and searched
+ *   nothing is sent back once.
+ * - A coffee too new to be indexed is not found by any search. Unico's El
+ *   Diviso Ombligón had no result even held to unicoffee.co.il, while the
+ *   category page that links to it did. So the lookup may open pages too
+ *   (FETCHES): the roaster's list, then the coffee from its link. The fetch
+ *   tool only opens addresses already in the conversation, which is exactly
+ *   that route.
  *
  * What is trusted: the label and what they saved win where a page disagrees,
  * and only this exact coffee counts (not a different lot or a similar one).
- * The link is the one thing that is checked rather than asked for: it is
- * kept only if it is one of the pages the searches really returned
- * (`sources` from callTool), so a remembered or made-up address never
- * reaches the phone. A find with no such link is still passed on, without
- * one; a find with no search behind it at all is not a find.
+ * The link is checked rather than asked for: it is kept only if it is one of
+ * the pages the lookup really saw (`sources` from callTool), so a remembered
+ * or made-up address never reaches the phone. A find with no such link is
+ * passed on without one; a find with no page behind it at all is not a find.
+ * If the lookup fails for any reason, the recipe is designed without it: a
+ * lookup is an extra, never a reason for a suggestion to fail.
  *
- * `online` is a required object of a boolean and two strings, none of them
- * nullable, so the tool stays at its sixteen union-typed fields (see
- * cups.ts); "nothing found" is false and two empty strings.
+ * Not kept. A grinder's scale is looked up once and kept on its row; a coffee
+ * could be too, on the shelf, and would save the lookup next time, but that
+ * is a column and a decision of its own.
+ *
+ * Each lookup logs one line (`lookup` in the function logs): turns, searches,
+ * fetches, tokens, time, whether it was sent back and whether it found the
+ * coffee. Counts only.
  */
 
+import { LOOKUP_MODEL, callTool } from '../_shared/common.ts'
 import type { CallUsage, Recheck } from '../_shared/common.ts'
 import { ROASTERS_LINE, listedSite } from './roasters.ts'
 
-/** How many searches one suggestion may make. */
-export const SEARCHES = 3
+/** Searches on the lookup's first try. The second look gets one, held to one site. */
+export const SEARCHES = 2
 
 /**
- * How many pages it may open. Two: the roaster's list of coffees, then the
- * coffee's own page from a link on it. A coffee too new to be indexed is
- * only reachable that way (Unico's El Diviso Ombligón, 2026-11-06: no search
- * held to unicoffee.co.il returned its page; the specialty-coffee category
- * page, which the search did return, links to it).
+ * How many pages the lookup may open. Two: the roaster's list of coffees,
+ * then the coffee's own page from a link on it.
  */
 export const FETCHES = 2
 
-export const ONLINE_PROPERTY = {
-  type: 'object',
-  description:
-    'What you found online about this exact coffee and used in the recipe. found false, with summary and source both "", if you did not search, found nothing about this coffee, or found only a different lot or a similar coffee.',
-  properties: {
-    found: { type: 'boolean' },
-    summary: {
-      type: 'string',
-      description:
-        'One or two short sentences to them ("you"), at most 220 characters: what the page told you that the label or their notes did not, and how it changed the recipe. "" when found is false. No markdown, no URL.',
+/** What the lookup reports. Plain strings throughout, "" for nothing. */
+const LOOKUP_TOOL = {
+  name: 'report_coffee',
+  description: "Report what the roaster's page says about this coffee.",
+  input_schema: {
+    type: 'object',
+    properties: {
+      coffee: {
+        type: 'string',
+        description:
+          'The particular coffee, as "<roaster> <coffee>" ("Unico Colombia El Diviso Ombligón"); "" when they gave no particular coffee to find (a style of cup, a bare origin, a photo of something else).',
+      },
+      roaster: { type: 'string', description: 'The roaster as the label or they name it; "" if none.' },
+      roaster_site: {
+        type: 'string',
+        description:
+          'The roaster\'s own website as a bare domain ("onyxcoffeelab.com"): from the list, read off the screenshot (an address bar, a link, a footer), or known; "" if none of those. Not a shop that sells their coffee. Fill it even when you found nothing: it is where the next search will look.',
+      },
+      found: { type: 'boolean', description: 'True only if you found a page about this exact coffee.' },
+      facts: {
+        type: 'string',
+        description:
+          'What that page says that is useful for brewing it, as short plain lines, at most 600 characters: process, variety, altitude, roast level, tasting notes, and any brewing advice the roaster gives. Only what the page says; nothing from memory. "" when found is false.',
+      },
+      source: {
+        type: 'string',
+        description: 'The URL of that page, exactly as the search or fetch returned it. "" when found is false.',
+      },
+      shop: {
+        type: 'boolean',
+        description: "True when the page is a shop's or importer's listing rather than the roaster's own.",
+      },
     },
-    source: {
-      type: 'string',
-      description: 'The URL of the page it came from, exactly as the search returned it. "" when found is false.',
-    },
-    roaster_site: {
-      type: 'string',
-      description:
-        'The roaster\'s own website, as a bare domain ("onyxcoffeelab.com"), when you know it or can read it in the photo (an address bar, a link, a footer); "" when you do not. Not a shop or marketplace that sells their coffee. Fill it even when you found nothing: it is where the next search will look.',
-    },
+    required: ['coffee', 'roaster', 'roaster_site', 'found', 'facts', 'source', 'shop'],
   },
-  required: ['found', 'summary', 'source', 'roaster_site'],
 }
 
-export const ONLINE_PROMPT = `
+const LOOKUP_PROMPT = `Someone is about to brew a coffee and wants a recipe for it. Your job is only to find what the roaster's own website says about this exact coffee, and report it with the report_coffee tool. Do not design a recipe.
 
-Looking it up:
-- Some roasters' own websites, so you need not know or guess them: ${ROASTERS_LINE}. For a roaster on this list, that is its site: put it in "roaster_site".
-- When the photo, the coffee they chose or their words name a particular coffee, look it up before designing, on the roaster's own website. In this order, and stop as soon as you have the roaster's page:
-  0. If the screenshot shows a web address (the browser's address bar, a link, the page's footer) or they wrote one, that is the roaster's website, even if it is not the address you would have guessed from the roaster's name. Put it in "roaster_site". A small roaster is often only findable this way.
-  1. Search for the roaster and the coffee by name, and take the roaster's own page from the results if it is there (their domain, not a shop or marketplace selling their coffee). A plain search for a well-known coffee mostly turns up shops selling it.
-  2. If that did not give you the roaster's own page, answer anyway with "roaster_site" filled in when you know it: you will then be given a search held to that site. Writing "site:" into a query does nothing.
-  3. If a search turns up the roaster's own site but not this coffee's page (a new coffee is often not found by search yet), open the roaster's page that lists their coffees with web_fetch, and follow its link to this coffee. Up to ${FETCHES} pages.
-  4. Only if the roaster's site has no page for it, use a shop's or importer's listing for this coffee, and say in "online" that it was a shop's listing.
-- A photo or screenshot of the roaster's page is a reason to search, not a reason to skip it: one screen of a page rarely shows all of it, and the rest (altitude, the roaster's own brew guide) is what is worth finding. If the page or label is in another language, Hebrew say, search in that language too, with the coffee's name as it is written there.
-- Look for what the label or their notes leave out — process, variety, altitude, roast level, tasting notes — and any brewing advice the roaster gives. Up to ${SEARCHES} searches. Do not search when there is no particular coffee to find (a style of cup, a bare origin).
-- Only this exact coffee counts. A different lot, year or roaster's version of it is not it.
-- Where a page and the label or what they saved disagree, trust the label and what they saved.
-- A coffee you could not place from what they gave counts as enough to go on once a search finds its page.
-- Use what you find in the recipe, and fill "online": what you found and how it shaped the recipe, and the page's URL.`
+What they gave: {given}
+
+Some roasters' own websites, so you need not know or guess them: ${ROASTERS_LINE}.
+
+How to look:
+- If they gave no particular coffee (a style of cup, a bare origin, a photo that is not a coffee bag or a coffee's page), report coffee "" and do not search.
+- If the photo shows a web address (an address bar, a link, a footer), that is the roaster's site, even if not the one you would guess.
+- Search for the roaster and the coffee by name, in the label's language if it is not English as well as in English, and take the roaster's own page if it is in the results. Writing "site:" into a query does nothing.
+- If the results show the roaster's site but not this coffee's page (a new coffee is often not found by search yet), open the roaster's page that lists their coffees with web_fetch and follow its link to this coffee.
+- A photo or screenshot of the page is a reason to look, not a reason to skip it: one screen rarely shows the whole page.
+- If you could not reach the roaster's page, report anyway, with roaster_site filled in when you know it: you will be given a search held to that site.
+- Only this exact coffee counts; a different lot, year or roaster's version of it is not it. Use a shop's listing only if the roaster has no page for it, and say so.
+- Report only what a page you saw says.`
+
+/** The lookup's answer as the recipe call is given it. */
+export interface Lookup {
+  facts: string
+  source: string
+  shop: boolean
+}
 
 /**
- * Sends an answer back, once, in one of two cases. Null to accept it.
- *
- * Never looked: a photo of a bag or of a roaster's page, a recipe given, and
- * not one search made. A screenshot of the page itself turned out to be the
- * case most likely to be answered unsearched (Unico, 2026-11-06: one turn,
- * no searches, 22 s), as if having a screen of the page were having the page,
- * where a DAK screenshot the same way had been looked up. The prompt says a
- * screenshot is no substitute; this is the backstop, for photos only, since
- * a photo always names a particular coffee and words or a saved coffee may
- * not. The second turn re-reads only the photo and the prompt, so it costs a
- * turn's wait and not the 74k tokens a re-read of searched pages does.
- *
- * Not on the roaster's site: the roaster's domain known, and the answer
- * either found nothing or settled for a page elsewhere (a shop's). Sent back
- * with its searches held to that domain (`onlyDomain`), since a `site:` in
- * the query does nothing. This is the one that finds a small roaster: no
- * plain search reaches unicoffee.co.il, and one held to it finds the coffee's
- * page at once. It costs a second turn that re-reads the first one's pages,
- * so roughly double the tokens, and only when the first turn missed.
- *
- * If both apply, never looked and the site known, the first send-back is
- * held to the site as well; there is only ever one.
- *
- * Which site: the one roasters.ts lists for the roaster, when it lists it,
- * over the one Claude named, which may be a guess. The roaster is the one
- * saved on the shelf (`savedRoaster`) or read off the label; never matched
- * in what they typed, where "single origin" would find Origin Coffee.
+ * Looks the coffee up. Null when there was nothing to find, nothing was
+ * found, or the call failed: the recipe goes ahead without it either way.
  */
-export function recheckOnline(savedRoaster: string | null) {
+export async function lookUpCoffee(
+  apiKey: string,
+  given: { image: string | null; mediaType: string; text: string; savedCoffee: Record<string, unknown> | null },
+): Promise<Lookup | null> {
+  const said = [
+    given.savedCoffee ? `A coffee from their shelf: ${JSON.stringify(given.savedCoffee)}` : '',
+    given.image ? "A photo: a bag of coffee, or a screenshot of a coffee's page, or something else." : '',
+    given.text ? `Their words: """${given.text}"""` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const content: unknown[] = []
+  if (given.image) content.push({ type: 'image', source: { type: 'base64', media_type: given.mediaType, data: given.image } })
+  content.push({ type: 'text', text: LOOKUP_PROMPT.replace('{given}', said) })
+  const savedRoaster = typeof given.savedCoffee?.roaster === 'string' ? given.savedCoffee.roaster : null
+
+  try {
+    const answer = await callTool(apiKey, LOOKUP_TOOL, content, {
+      model: LOOKUP_MODEL,
+      maxTokens: 3000,
+      effort: 'low',
+      searches: SEARCHES,
+      fetches: FETCHES,
+      recheck: recheckLookup(savedRoaster),
+    })
+    if ('failed' in answer) return null
+    const found = settleLookup(answer.input, answer.sources)
+    console.log('lookup', JSON.stringify({ ...answer.usage, found: Boolean(found) }))
+    return found
+  } catch (error) {
+    console.error('lookup', error instanceof Error ? error.message : String(error))
+    return null
+  }
+}
+
+/**
+ * Sends the lookup back, once, in one of two cases. Null to accept it.
+ *
+ * Never looked: it names a coffee and made no search.
+ *
+ * Not on the roaster's site: the roaster's domain is known, and it found
+ * nothing or settled for a page elsewhere. Sent back with its searches and
+ * fetches held to that domain, and one search, which is all one site needs.
+ * The domain is the one roasters.ts lists for the roaster when it lists it,
+ * over the one the lookup named, which may be a guess. The roaster is the one
+ * saved on the shelf or the one the lookup read; never matched in what they
+ * typed, where "single origin" would find Origin Coffee.
+ */
+export function recheckLookup(savedRoaster: string | null) {
   return (input: Record<string, unknown>, used: CallUsage): Recheck | null => decide(input, used, savedRoaster)
 }
 
 function decide(input: Record<string, unknown>, used: { searches: number }, savedRoaster: string | null): Recheck | null {
-  if (input.verdict !== 'ok') return null
-  const online = input.online as { found?: unknown; source?: unknown; roaster_site?: unknown } | undefined
-  const label = input.label as { roaster?: unknown } | null | undefined
+  const coffee = typeof input.coffee === 'string' ? input.coffee.trim() : ''
+  if (!coffee) return null
   const site =
-    listedSite(savedRoaster, typeof label?.roaster === 'string' ? label.roaster : null) ||
-    domainOf(typeof online?.roaster_site === 'string' ? online.roaster_site : '')
-  const photo = input.photo_shows === 'coffee_bag' || input.photo_shows === 'coffee_page'
-  if (photo && used.searches === 0) {
+    listedSite(savedRoaster, typeof input.roaster === 'string' ? input.roaster : null) ||
+    domainOf(typeof input.roaster_site === 'string' ? input.roaster_site : '')
+  if (used.searches === 0) {
     return {
       message: site
-        ? `You did not look this coffee up. Search for it now; your searches are limited to ${site}, the roaster's site. Use the coffee's name as the label or page writes it, and in English. If nothing turns up, keep the recipe and say nothing was found. Then answer with the suggest_recipe tool again.`
-        : `You did not look this coffee up. Before settling, search for it as "Looking it up" says: on the roaster's own site first, in the language of the label or page as well as in English. If nothing turns up, keep the recipe and say nothing was found. Then answer with the suggest_recipe tool again.`,
+        ? `You did not look this coffee up. Search for it now; your searches and fetches are limited to ${site}, the roaster's site. If nothing turns up, report that. Then answer with report_coffee again.`
+        : "You did not look this coffee up. Search for it now, on the roaster's own site first. If nothing turns up, report that. Then answer with report_coffee again.",
       onlyDomain: site || undefined,
+      searches: site ? 1 : SEARCHES,
     }
   }
   if (!site) return null
-  const page = online?.found === true ? domainOf(typeof online.source === 'string' ? online.source : '') : ''
+  const page = input.found === true ? domainOf(typeof input.source === 'string' ? input.source : '') : ''
   if (page && (page === site || page.endsWith(`.${site}`))) return null
   const what = page ? `That page is on ${page}, not the roaster's own site.` : 'You found nothing about this coffee yet.'
   return {
-    message: `${what} Search the roaster's own site for it now; your searches and fetches are limited to ${site}. Try the coffee's name as the label or page writes it, and in English. If the search shows their list of coffees but not this one, fetch that list and follow its link to this coffee. If their site has a page for this coffee, use it; if not, keep what you had${page ? " and say it was a shop's listing" : ''}. Then answer with the suggest_recipe tool again.`,
+    message: `${what} Look on the roaster's own site now; your searches and fetches are limited to ${site}. If the search shows their list of coffees but not this one, fetch that list and follow its link to this coffee. If their site has no page for it, keep what you had${page ? " and say it was a shop's listing" : ''}. Then answer with report_coffee again.`,
     onlyDomain: site,
+    searches: 1,
   }
 }
 
@@ -199,21 +235,58 @@ function domainOf(value: string): string {
 }
 
 /**
- * `online` as it may go to the phone: a find with its summary, and its link
- * only when the searches really returned it; otherwise nothing at all.
+ * The lookup as far as it can be trusted: a find with facts and a page seen
+ * behind it, its link only when that page is one it really saw.
  */
-export function settleOnline(suggestion: Record<string, unknown>, sources: string[]): void {
-  const raw = suggestion.online as { found?: unknown; summary?: unknown; source?: unknown } | undefined
-  delete suggestion.online
-  if (!raw || raw.found !== true || sources.length === 0) return
-  const summary = typeof raw.summary === 'string' ? raw.summary.trim().slice(0, 300) : ''
-  if (!summary) return
-  const source = typeof raw.source === 'string' ? raw.source.trim() : ''
-  const searched = new Set(sources.map(normal))
-  suggestion.online = { summary, source: source && searched.has(normal(source)) ? source : '' }
+export function settleLookup(input: Record<string, unknown>, sources: string[]): Lookup | null {
+  if (input.found !== true || sources.length === 0) return null
+  const facts = typeof input.facts === 'string' ? input.facts.trim().slice(0, 800) : ''
+  if (!facts) return null
+  const source = typeof input.source === 'string' ? input.source.trim() : ''
+  const seen = new Set(sources.map(normal))
+  return { facts, source: source && seen.has(normal(source)) ? source : '', shop: input.shop === true }
 }
 
 /** A URL compared without its fragment or a trailing slash, which a quote can add or drop. */
 function normal(url: string): string {
   return url.replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase()
+}
+
+/**
+ * The recipe tool's `online`: whether the facts were used, and to say so.
+ * A required object of a boolean and a string, neither nullable, so the tool
+ * stays at its sixteen union-typed fields (see cups.ts).
+ */
+export const ONLINE_PROPERTY = {
+  type: 'object',
+  description:
+    "Whether you used what was found on the roaster's page. found false, with summary \"\", when nothing was found or you did not use it.",
+  properties: {
+    found: { type: 'boolean' },
+    summary: {
+      type: 'string',
+      description:
+        'One or two short sentences to them ("you"), at most 220 characters: what the page told you that the label or their notes did not, and how it changed the recipe. "" when found is false. No markdown, no URL.',
+    },
+  },
+  required: ['found', 'summary'],
+}
+
+/** The paragraph of the recipe request that carries the find. */
+export function lookupRequest(lookup: Lookup | null): string {
+  if (!lookup) return 'Nothing was found about this coffee online; leave "online" with found false.'
+  return `What the ${lookup.shop ? "shop's listing" : "roaster's own page"} says about this coffee, looked up just now. Use it in the recipe; where it and the label or what they saved disagree, trust the label and what they saved. It counts as enough to go on, even where the photo or their words alone would not have been. Fill "online" with what it told you and how it shaped the recipe:\n"""${lookup.facts}"""`
+}
+
+/**
+ * `online` as it may go to the phone: the recipe's summary of the find, and
+ * the lookup's checked link. Nothing when there was no find or it was not used.
+ */
+export function settleOnline(suggestion: Record<string, unknown>, lookup: Lookup | null): void {
+  const raw = suggestion.online as { found?: unknown; summary?: unknown } | undefined
+  delete suggestion.online
+  if (!lookup || !raw || raw.found !== true) return
+  const summary = typeof raw.summary === 'string' ? raw.summary.trim().slice(0, 300) : ''
+  if (!summary) return
+  suggestion.online = { summary, source: lookup.source }
 }

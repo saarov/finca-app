@@ -17,6 +17,21 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
  */
 export const MODEL = 'claude-sonnet-5-5'
 
+/**
+ * The model that looks a coffee up online (suggest-brew/online.ts): reading
+ * search results and pages for a few facts is extraction, and Haiku 5.5 does
+ * it at a twentieth of Sonnet's price while a prompt stays under 100k tokens.
+ * A lookup on Sonnet, inside the recipe call, was what made a suggestion cost
+ * 30k tokens instead of 11k, and a miss sent back for a second look 80k: the
+ * pages a search brings in are input, and a second turn reads them again.
+ *
+ * Two differences from MODEL, both handled in callTool: it has no server-side
+ * fallback (the parameter is refused or ignored), and the search and fetch
+ * tools it takes are the basic versions; the `_20260209` ones are listed for
+ * Opus and Sonnet only.
+ */
+export const LOOKUP_MODEL = 'claude-haiku-5-5'
+
 /** The most of one fetched page Claude reads, in tokens (see callTool). */
 export const FETCH_TOKENS = 12000
 
@@ -140,7 +155,9 @@ export async function callTool(
     searches = 0,
     fetches = 0,
     recheck,
+    model = MODEL,
   }: {
+    model?: string
     maxTokens: number
     effort: 'low' | 'medium' | 'high'
     searches?: number
@@ -155,25 +172,25 @@ export async function callTool(
   // `disable_parallel_tool_use` — and without it a search can be asked for
   // in the same breath as the answer, and the answer arrives unsearched. A
   // grinder lookup is a handful of results; there is little to filter.
+  const newer = model !== LOOKUP_MODEL
   if (searches > 0) {
-    tools.unshift({
-      type: 'web_search_20260209',
-      name: 'web_search',
-      max_uses: searches,
-      allowed_callers: ['direct'],
-    })
+    tools.unshift(
+      newer
+        ? { type: 'web_search_20260209', name: 'web_search', max_uses: searches, allowed_callers: ['direct'] }
+        : { type: 'web_search_20250305', name: 'web_search', max_uses: searches },
+    )
   }
   // Between the search and the answer's tool: `tools[0]` stays the search
   // whenever there is one, and the answer's tool stays last.
   const fetchAt = tools.length - 1
   if (fetches > 0) {
-    tools.splice(fetchAt, 0, {
-      type: 'web_fetch_20260209',
-      name: 'web_fetch',
-      max_uses: fetches,
-      max_content_tokens: FETCH_TOKENS,
-      allowed_callers: ['direct'],
-    })
+    tools.splice(
+      fetchAt,
+      0,
+      newer
+        ? { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: fetches, max_content_tokens: FETCH_TOKENS, allowed_callers: ['direct'] }
+        : { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: fetches, max_content_tokens: FETCH_TOKENS },
+    )
   }
   const messages: { role: string; content: unknown }[] = [{ role: 'user', content }]
   let reminded = false
@@ -191,14 +208,14 @@ export async function callTool(
         // A decline by the safety classifiers is retried on another model
         // rather than coming back empty. Nothing about coffee should trip
         // them, but a refusal would otherwise read as "could not reach".
-        'anthropic-beta': 'server-side-fallback-2026-07-01',
+        ...(newer ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        model: MODEL,
+        model,
         max_tokens: maxTokens,
         output_config: { effort },
-        fallbacks: 'default',
+        ...(newer ? { fallbacks: 'default' } : {}),
         tools,
         tool_choice: { type: 'auto', disable_parallel_tool_use: true },
         messages,
@@ -232,7 +249,9 @@ export async function callTool(
       if (!again) return { input: call.input, sources: [...sources], usage }
       rechecked = true
       usage.rechecked = true
-      if (again.onlyDomain && searches > 0) tools[0] = { ...tools[0], allowed_domains: [again.onlyDomain] }
+      if (again.onlyDomain && searches > 0) {
+        tools[0] = { ...tools[0], allowed_domains: [again.onlyDomain], max_uses: again.searches ?? searches }
+      }
       if (again.onlyDomain && fetches > 0) tools[fetchAt] = { ...tools[fetchAt], allowed_domains: [again.onlyDomain] }
       messages.push({ role: 'assistant', content: message.content })
       messages.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: again.message, is_error: true }] })
@@ -260,6 +279,8 @@ export async function callTool(
 export interface Recheck {
   message: string
   onlyDomain?: string
+  /** How many searches the held turn may make; one is usually all a single site needs. */
+  searches?: number
 }
 
 export interface CallUsage {
