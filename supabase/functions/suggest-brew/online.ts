@@ -42,10 +42,16 @@
  * was five to ten seconds; the search is most of the difference, and
  * keeping what was found on the shelf coffee is what would take it away.
  *
+ * All of that rested on a mistake, found on 2026-11-06: the search ignores a
+ * `site:` written into the query. Geometry came from Onyx in one search
+ * because Onyx's pages rank anyway, not because of the operator. The send-
+ * back now holds the turn's searches to the domain itself (`onlyDomain` in
+ * callTool), and the prompt no longer asks for `site:`.
+ *
  * A small roaster may only be findable by its address. Unico's site is
  * unicoffee.co.il, and no plain search for it, in English or Hebrew, by the
  * roaster or by the coffee, returned a page of it (2026-11-06): directories,
- * Instagram, other Unicos. Only `site:unicoffee.co.il` did. Claude knows
+ * Instagram, other Unicos. Only a search held to unicoffee.co.il did. Claude knows
  * DAK's domain and not Unico's, which is the whole difference between the
  * two screenshots. So a web address shown in the screenshot, or typed, is
  * read as the roaster's site and searched first.
@@ -65,6 +71,8 @@
  * nullable, so the tool stays at its sixteen union-typed fields (see
  * cups.ts); "nothing found" is false and two empty strings.
  */
+
+import type { Recheck } from '../_shared/common.ts'
 
 /** How many searches one suggestion may make. */
 export const SEARCHES = 3
@@ -87,7 +95,7 @@ export const ONLINE_PROPERTY = {
     roaster_site: {
       type: 'string',
       description:
-        'The roaster\'s own website, as a bare domain ("onyxcoffeelab.com"), when you know it; "" when you do not. Not a shop or marketplace that sells their coffee.',
+        'The roaster\'s own website, as a bare domain ("onyxcoffeelab.com"), when you know it or can read it in the photo (an address bar, a link, a footer); "" when you do not. Not a shop or marketplace that sells their coffee. Fill it even when you found nothing: it is where the next search will look.',
     },
   },
   required: ['found', 'summary', 'source', 'roaster_site'],
@@ -97,9 +105,9 @@ export const ONLINE_PROMPT = `
 
 Looking it up:
 - When the photo, the coffee they chose or their words name a particular coffee, look it up before designing, on the roaster's own website. In this order, and stop as soon as you have the roaster's page:
-  0. If the screenshot shows a web address (the browser's address bar, a link, the page's footer) or they wrote one, that is where the page lives: it is the roaster's website for step 1, even if it is not the address you would have guessed from the roaster's name. A small roaster is often only findable this way.
-  1. If you know the roaster's website, make your first search on it: "site:" and their domain, with the coffee's name. A plain search for a well-known coffee mostly turns up shops selling it.
-  2. If you do not know their website, or it has no page for the coffee, search for the roaster and the coffee by name, and take the roaster's own page from the results if it is there (their domain, not a shop or marketplace selling their coffee).
+  0. If the screenshot shows a web address (the browser's address bar, a link, the page's footer) or they wrote one, that is the roaster's website, even if it is not the address you would have guessed from the roaster's name. Put it in "roaster_site". A small roaster is often only findable this way.
+  1. Search for the roaster and the coffee by name, and take the roaster's own page from the results if it is there (their domain, not a shop or marketplace selling their coffee). A plain search for a well-known coffee mostly turns up shops selling it.
+  2. If that did not give you the roaster's own page, answer anyway with "roaster_site" filled in when you know it: you will then be given a search held to that site. Writing "site:" into a query does nothing.
   3. Only if the roaster's site has no page for it, use a shop's or importer's listing for this coffee, and say in "online" that it was a shop's listing.
 - A photo or screenshot of the roaster's page is a reason to search, not a reason to skip it: one screen of a page rarely shows all of it, and the rest (altitude, the roaster's own brew guide) is what is worth finding. If the page or label is in another language, Hebrew say, search in that language too, with the coffee's name as it is written there.
 - Look for what the label or their notes leave out — process, variety, altitude, roast level, tasting notes — and any brewing advice the roaster gives. Up to ${SEARCHES} searches. Do not search when there is no particular coffee to find (a style of cup, a bare origin).
@@ -121,21 +129,38 @@ Looking it up:
  * not. The second turn re-reads only the photo and the prompt, so it costs a
  * turn's wait and not the 74k tokens a re-read of searched pages does.
  *
- * Settled for a shop: a page that is not on the roaster's own site, with the
- * roaster's domain known and searches left; sent back with the `site:` search
- * spelled out.
+ * Not on the roaster's site: the roaster's domain known, and the answer
+ * either found nothing or settled for a page elsewhere (a shop's). Sent back
+ * with its searches held to that domain (`onlyDomain`), since a `site:` in
+ * the query does nothing. This is the one that finds a small roaster: no
+ * plain search reaches unicoffee.co.il, and one held to it finds the coffee's
+ * page at once. It costs a second turn that re-reads the first one's pages,
+ * so roughly double the tokens, and only when the first turn missed.
+ *
+ * If both apply, never looked and the site known, the first send-back is
+ * held to the site as well; there is only ever one.
  */
-export function recheckOnline(input: Record<string, unknown>, used: { searches: number }): string | null {
+export function recheckOnline(input: Record<string, unknown>, used: { searches: number }): Recheck | null {
+  if (input.verdict !== 'ok') return null
   const online = input.online as { found?: unknown; source?: unknown; roaster_site?: unknown } | undefined
+  const site = domainOf(typeof online?.roaster_site === 'string' ? online.roaster_site : '')
   const photo = input.photo_shows === 'coffee_bag' || input.photo_shows === 'coffee_page'
-  if (photo && input.verdict === 'ok' && used.searches === 0) {
-    return `You did not look this coffee up. Before settling, search for it as "Looking it up" says: on the roaster's own site first, in the language of the label or page as well as in English. If nothing turns up, keep the recipe and say nothing was found. Then answer with the suggest_recipe tool again.`
+  if (photo && used.searches === 0) {
+    return {
+      message: site
+        ? `You did not look this coffee up. Search for it now; your searches are limited to ${site}, the roaster's site. Use the coffee's name as the label or page writes it, and in English. If nothing turns up, keep the recipe and say nothing was found. Then answer with the suggest_recipe tool again.`
+        : `You did not look this coffee up. Before settling, search for it as "Looking it up" says: on the roaster's own site first, in the language of the label or page as well as in English. If nothing turns up, keep the recipe and say nothing was found. Then answer with the suggest_recipe tool again.`,
+      onlyDomain: site || undefined,
+    }
   }
-  if (!online || online.found !== true || used.searches >= SEARCHES) return null
-  const site = domainOf(typeof online.roaster_site === 'string' ? online.roaster_site : '')
-  const page = domainOf(typeof online.source === 'string' ? online.source : '')
-  if (!site || !page || page === site || page.endsWith(`.${site}`)) return null
-  return `That page is on ${page}, not the roaster's own site. Before settling for it, search the roaster's site: "site:${site}" with the coffee's name. If their site has a page for this coffee, use it; if not, keep what you had and say it was a shop's listing. Then answer with the suggest_recipe tool again.`
+  if (!site) return null
+  const page = online?.found === true ? domainOf(typeof online.source === 'string' ? online.source : '') : ''
+  if (page && (page === site || page.endsWith(`.${site}`))) return null
+  const what = page ? `That page is on ${page}, not the roaster's own site.` : 'You found nothing about this coffee yet.'
+  return {
+    message: `${what} Search the roaster's own site for it now; your searches are limited to ${site}. Try the coffee's name as the label or page writes it, and in English. If their site has a page for this coffee, use it; if not, keep what you had${page ? " and say it was a shop's listing" : ''}. Then answer with the suggest_recipe tool again.`,
+    onlyDomain: site,
+  }
 }
 
 /** A bare domain from a URL or a domain as written, without "www.". "" if it is neither. */

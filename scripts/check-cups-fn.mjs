@@ -228,8 +228,8 @@ check(
   'the recipe call may search the web, up to three times',
 )
 check(
-  /on the roaster's own website/.test(promptOf(out.asked)) && /"site:" and their domain/.test(promptOf(out.asked)),
-  'and is told to look on the roaster\'s own site, by name and then by its domain, before a shop',
+  /on the roaster's own website/.test(promptOf(out.asked)) && /given a search held to that site/.test(promptOf(out.asked)),
+  'and is told to look on the roaster\'s own site, and that naming it gets a search held to it, before a shop',
 )
 const schema = JSON.parse(out.asked).tools.at(-1).input_schema
 check(schema.required.includes('online') && unions(schema) === 16, 'online is a required field, and the tool is still at sixteen nullable fields')
@@ -257,7 +257,12 @@ const fromShop = { ...RECIPE, online: { found: true, summary: 'A shop says it is
 const fromOnyx = { ...RECIPE, online: { found: true, summary: 'Onyx says it is a washed blend.', source: ONYX, roaster_site: 'onyxcoffeelab.com' } }
 out = await suggest({ method: 'pourover', text: 'Onyx Geometry' }, fromShop, [SHOP, ONYX], [fromOnyx])
 const back = calls[1]?.messages.at(-1).content[0]
-check(calls.length === 2 && back?.type === 'tool_result' && /site:onyxcoffeelab\.com/.test(back.content), 'an answer from a shop is sent back once, with the site: search spelled out')
+const searchOf = (call) => call?.tools.find((t) => t.type?.startsWith('web_search'))
+check(calls.length === 2 && back?.type === 'tool_result' && /limited to onyxcoffeelab\.com/.test(back.content), 'an answer from a shop is sent back once, to the roaster\'s site')
+check(
+  !('allowed_domains' in searchOf(calls[0])) && JSON.stringify(searchOf(calls[1]).allowed_domains) === '["onyxcoffeelab.com"]',
+  'with the second turn\'s searches held to that domain, the first turn\'s free',
+)
 check(out.suggestion.online?.source === ONYX && !('roaster_site' in out.suggestion.online), 'and the second answer, from the roaster\'s page, is the one that comes back')
 out = await suggest({ method: 'pourover', text: 'Onyx Geometry' }, fromShop, [SHOP], [fromShop])
 check(calls.length === 2 && out.suggestion.online?.source === SHOP, 'if the roaster has no page, the shop\'s answer is kept, after one try')
@@ -272,6 +277,21 @@ out = await suggest(
 check(calls.length === 1, 'nor one on a part of it (shop.onyxcoffeelab.com)')
 out = await suggest({ method: 'pourover', text: 'Onyx Geometry' }, { ...fromShop, online: { ...fromShop.online, roaster_site: '' } }, [SHOP], [fromOnyx])
 check(calls.length === 1 && out.suggestion.online?.source === SHOP, 'nor when the roaster\'s site is not known')
+
+console.log('\nNothing found, the roaster\'s site known: sent back to search only it')
+const UNICO = 'https://unicoffee.co.il/product/ethiopia-sidamo-nansebo'
+const missed = { ...RECIPE, online: { found: false, summary: '', source: '', roaster_site: 'https://www.unicoffee.co.il/' } }
+const onUnico = { ...RECIPE, online: { found: true, summary: 'Unico says it is a washed Nansebo lot.', source: UNICO, roaster_site: 'unicoffee.co.il' } }
+out = await suggest({ method: 'pourover', text: 'Unico Ethiopia Sidamo' }, missed, [UNICO], [onUnico])
+check(
+  calls.length === 2 && /found nothing/.test(calls[1].messages.at(-1).content[0].content) && JSON.stringify(searchOf(calls[1]).allowed_domains) === '["unicoffee.co.il"]',
+  'a miss with the site known is sent back, its searches held to unicoffee.co.il (from the address as written)',
+)
+check(out.suggestion.online?.source === UNICO, 'and the page found there is the one that comes back')
+out = await suggest({ method: 'pourover', text: 'Unico Ethiopia Sidamo' }, { ...missed, online: { ...missed.online, roaster_site: '' } }, [], [onUnico])
+check(calls.length === 1, 'a miss with no site known is accepted: there is nowhere to hold it to')
+out = await suggest({ method: 'pourover', text: 'Unico Ethiopia Sidamo' }, { ...missed, verdict: 'too_little' }, [], [onUnico])
+check(calls.length === 1 && out.status === 422, 'nor is a refusal sent back')
 
 console.log('\nA photo answered with no search, sent back once to look')
 const PHOTO = { ...RECIPE, photo_shows: 'coffee_page', label: { ...COFFEE, region: null, variety: null, roast_date: null } }
@@ -291,6 +311,8 @@ check(calls.length === 1 && out.status === 422, 'nor a refusal')
 out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, RECIPE, [], [RECIPE])
 check(calls.length === 1, 'nor words or a saved coffee with no photo, which may name no particular coffee')
 check(/rarely shows all of it/.test(promptOf(out.asked)), 'and the prompt says a screenshot of the page is no reason to skip the search')
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, { ...PHOTO, online: { found: false, summary: '', source: '', roaster_site: 'unicoffee.co.il' } }, [], [PHOTO])
+check(calls.length === 2 && JSON.stringify(searchOf(calls[1]).allowed_domains) === '["unicoffee.co.il"]', 'unsearched with an address read off the screenshot: the one send-back is held to it')
 
 console.log(failures ? `\n${failures} failed` : '\nAll good')
 process.exit(failures ? 1 : 0)

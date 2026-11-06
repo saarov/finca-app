@@ -107,6 +107,12 @@ export const MAX_IMAGE_CHARS = 5_000_000
  * send it back once, with a reason, as the tool's result; Claude then answers
  * again in the same conversation, searches and all. For a rule the prompt
  * states and the model sometimes skips, checked here rather than hoped for.
+ * With `onlyDomain`, the turn that follows may search that one site and no
+ * other: the search's own `allowed_domains`, because a `site:` written into
+ * the query is ignored (tried 2026-11-06: "site:unicoffee.co.il Ethiopia
+ * Sidamo" returned the same pages as the query without it). Tools are sent
+ * afresh with every request, so narrowing them for one turn is allowed, and
+ * that turn has its own `max_uses`.
  *
  * `usage` is what the call cost, summed over its turns: the turns, the
  * searches, the tokens each way and the time, for a caller to log. A search
@@ -125,11 +131,11 @@ export async function callTool(
     maxTokens: number
     effort: 'low' | 'medium' | 'high'
     searches?: number
-    recheck?: (input: Record<string, unknown>, usage: CallUsage) => string | null
+    recheck?: (input: Record<string, unknown>, usage: CallUsage) => Recheck | null
   },
 ): Promise<{ input: Record<string, unknown>; sources: string[]; usage: CallUsage } | { failed: Response }> {
   const upstream = () => ({ failed: reply(502, { error: 'upstream' }) })
-  const tools: unknown[] = [{ ...tool, input_schema: strictSchema(tool.input_schema), strict: true }]
+  const tools: Record<string, unknown>[] = [{ ...tool, input_schema: strictSchema(tool.input_schema), strict: true }]
   // Called directly rather than from inside code execution (the newer
   // versions' default, "dynamic filtering"), because that route refuses
   // `disable_parallel_tool_use` — and without it a search can be asked for
@@ -198,8 +204,9 @@ export async function callTool(
       if (!again) return { input: call.input, sources: [...sources], usage }
       rechecked = true
       usage.rechecked = true
+      if (again.onlyDomain && searches > 0) tools[0] = { ...tools[0], allowed_domains: [again.onlyDomain] }
       messages.push({ role: 'assistant', content: message.content })
-      messages.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: again, is_error: true }] })
+      messages.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: again.message, is_error: true }] })
       continue
     }
 
@@ -218,6 +225,12 @@ export async function callTool(
   }
   console.error('anthropic', 'no tool call after resuming')
   return upstream()
+}
+
+/** An answer sent back by `recheck`: why, and the one site its searches may use. */
+export interface Recheck {
+  message: string
+  onlyDomain?: string
 }
 
 export interface CallUsage {
