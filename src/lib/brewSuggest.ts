@@ -19,6 +19,7 @@ import { LIMIT_MESSAGE, cleanLabel, errorBody, photoPayload, type LabelFields } 
 import { newestBag, type CoffeeWithBags, type Grinder } from './types'
 import { signedPhotoUrl } from './storage'
 import { guideFrom, offersOverview } from './brewGuide'
+import { findInShop } from './shopFind'
 
 /**
  * A recipe for the Brew tab, designed by Claude from a bag photo, a coffee
@@ -126,65 +127,63 @@ export async function suggestBrew({
     ? brews.filter((brew) => brew.grinder_id === grinder.id || (!brew.grinder_id && grinderCount <= 1))
     : brews
 
-  const { data, error } = await supabase.functions.invoke('suggest-brew', {
-    body: {
-      method,
-      image,
-      media_type: 'image/jpeg',
-      text: text.trim(),
-      saved_coffee: coffee ? savedCoffee(coffee) : null,
-      cup: offersCups(method) ? cup : null,
-      // Only when on, so with it off the request is the one it always was.
-      ...(iced && METHODS[method].supportsIce ? { iced: true } : {}),
-      // What each step is for, to show when the brew is gone over before it
-      // is started. Asked for only where there is somewhere to show it.
-      explain: offersOverview(method),
-      context: {
-        // The function reads both from the profile itself and only falls
-        // back to these when it cannot; see `callerProfile` there.
-        grinder: grinder?.name ?? profile?.default_grinder ?? null,
-        grinder_id: grinder?.id ?? null,
-        grind_format: profile?.grind_format ?? 'numbers',
-        // How this person's grinder is written, from any method: the notation
-        // belongs to the grinder, not to the brew. A Chestnut C5 is set as
-        // rotations, dial number and the step between ("1.6.1"), and a
-        // suggestion of "22 clicks" for one is a setting that does not exist.
-        // What they have actually typed is the surest guide to the form.
-        grind_examples: [
-          ...new Set(onThisGrinder.map((brew) => brew.grind_setting?.trim()).filter(Boolean)),
-        ].slice(0, 6),
-        brews: onThisGrinder
-          // The ones that say something: a grind to calibrate against, or a
-          // rating to learn from. A brew logged with neither only takes up
-          // room that an older, informative one could have had.
-          .filter((brew) => brew.method === method && (brew.grind_setting || brew.rating))
-          .slice(0, HISTORY)
-          .map((brew) => {
-            const coffee = brew.bag?.coffee
-            const water = recipeWaterG(brew)
-            return {
-              coffee: coffee ? [coffee.name, coffee.roaster].filter(Boolean).join(' · ') : null,
-              days_off_roast: daysOffRoast(brew.bag?.roast_date),
-              dose_g: brew.dose_g,
-              ratio: brew.dose_g && water ? round(water / brew.dose_g, 1) : null,
-              time_s: brew.actual_time_s,
-              temp_c: brew.water_temp_c,
-              grind: brew.grind_setting,
-              next_time: brew.grind_advice,
-              rating: brew.rating,
-              iced: brew.is_iced || undefined,
-            }
-          }),
-        shelf: coffees.slice(0, SHELF).map((coffee) => ({
-          id: coffee.id,
-          name: coffee.name,
-          roaster: coffee.roaster,
-        })),
-      },
+  const body = {
+    method,
+    image,
+    media_type: 'image/jpeg',
+    text: text.trim(),
+    saved_coffee: coffee ? savedCoffee(coffee) : null,
+    cup: offersCups(method) ? cup : null,
+    // Only when on, so with it off the request is the one it always was.
+    ...(iced && METHODS[method].supportsIce ? { iced: true } : {}),
+    // What each step is for, to show when the brew is gone over before it
+    // is started. Asked for only where there is somewhere to show it.
+    explain: offersOverview(method),
+    context: {
+      // The function reads both from the profile itself and only falls
+      // back to these when it cannot; see `callerProfile` there.
+      grinder: grinder?.name ?? profile?.default_grinder ?? null,
+      grinder_id: grinder?.id ?? null,
+      grind_format: profile?.grind_format ?? 'numbers',
+      // How this person's grinder is written, from any method: the notation
+      // belongs to the grinder, not to the brew. A Chestnut C5 is set as
+      // rotations, dial number and the step between ("1.6.1"), and a
+      // suggestion of "22 clicks" for one is a setting that does not exist.
+      // What they have actually typed is the surest guide to the form.
+      grind_examples: [
+        ...new Set(onThisGrinder.map((brew) => brew.grind_setting?.trim()).filter(Boolean)),
+      ].slice(0, 6),
+      brews: onThisGrinder
+        // The ones that say something: a grind to calibrate against, or a
+        // rating to learn from. A brew logged with neither only takes up
+        // room that an older, informative one could have had.
+        .filter((brew) => brew.method === method && (brew.grind_setting || brew.rating))
+        .slice(0, HISTORY)
+        .map((brew) => {
+          const coffee = brew.bag?.coffee
+          const water = recipeWaterG(brew)
+          return {
+            coffee: coffee ? [coffee.name, coffee.roaster].filter(Boolean).join(' · ') : null,
+            days_off_roast: daysOffRoast(brew.bag?.roast_date),
+            dose_g: brew.dose_g,
+            ratio: brew.dose_g && water ? round(water / brew.dose_g, 1) : null,
+            time_s: brew.actual_time_s,
+            temp_c: brew.water_temp_c,
+            grind: brew.grind_setting,
+            next_time: brew.grind_advice,
+            rating: brew.rating,
+            iced: brew.is_iced || undefined,
+          }
+        }),
+      shelf: coffees.slice(0, SHELF).map((coffee) => ({
+        id: coffee.id,
+        name: coffee.name,
+        roaster: coffee.roaster,
+      })),
     },
-  })
-
-  if (error) throw new SuggestError(messageFor(await errorBody(error), coffee ? 'coffee' : file ? 'photo' : 'text'))
+  }
+  const source = coffee ? 'coffee' : file ? 'photo' : 'text'
+  const data = await askForRecipe(body, source)
 
   const raw = (data?.suggestion ?? {}) as Record<string, unknown>
   const text_ = (value: unknown, max: number) =>
@@ -213,6 +212,57 @@ export async function suggestBrew({
     shelfCoffee: claimed && namesTheCoffee(claimed, [text, label?.name, label?.roaster]) ? claimed : null,
     chosen: false,
   }
+}
+
+/**
+ * Asks the function for the recipe, in two requests where it can.
+ *
+ * First the read step: the function says which coffee this is and where the
+ * roaster's site is, claims the suggestion from the daily allowance and
+ * hands back a ticket. Then this phone asks the roaster's shop for the
+ * coffee itself (shopFind.ts), since some shops refuse Supabase's servers
+ * and answer a phone; and then the recipe is asked for with the ticket, so
+ * it is not claimed again, with what was read so it is not read again, and
+ * with what the shop said, if anything.
+ *
+ * The read request carries the whole request as well as `step`. A function
+ * from before the read step does not know it and answers with the whole
+ * suggestion, which is then simply the answer: no second request and
+ * nothing lost. If the read step fails for any other reason than the limit,
+ * the recipe is asked for in one request, the way it always was, and the
+ * function looks the coffee up itself.
+ */
+async function askForRecipe(
+  body: Record<string, unknown>,
+  source: 'photo' | 'coffee' | 'text',
+): Promise<{ suggestion?: unknown } | null> {
+  let extra: Record<string, unknown> = {}
+  const read = await supabase.functions.invoke('suggest-brew', { body: { ...body, step: 'read' } })
+  if (read.error) {
+    const why = await errorBody(read.error)
+    // Refusals are final either way; asking again would only be refused again.
+    if (why.error === 'limit' || why.error === 'unusable' || why.error === 'not_configured') {
+      throw new SuggestError(messageFor(why, source))
+    }
+  } else if (read.data && typeof read.data === 'object' && 'suggestion' in read.data) {
+    return read.data as { suggestion?: unknown }
+  } else if (read.data && typeof read.data === 'object') {
+    const { identity, ticket } = read.data as { identity?: unknown; ticket?: unknown }
+    const known = identity as { name?: unknown; site?: unknown; terms?: unknown } | null
+    const found =
+      known && typeof known.site === 'string' && known.site && typeof known.name === 'string'
+        ? await findInShop(
+            known.site,
+            known.name,
+            Array.isArray(known.terms) ? known.terms.filter((t): t is string => typeof t === 'string') : [],
+          )
+        : null
+    extra = { identity: identity ?? null, ticket, ...(found ? { shop_find: found } : {}) }
+  }
+
+  const { data, error } = await supabase.functions.invoke('suggest-brew', { body: { ...body, ...extra } })
+  if (error) throw new SuggestError(messageFor(await errorBody(error), source))
+  return data
 }
 
 /**

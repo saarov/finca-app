@@ -130,14 +130,47 @@ export interface Lookup {
  * Looks the coffee up. Null when there was nothing to find, nothing was
  * found, or something failed: the recipe goes ahead without it either way.
  */
+/** What was given to identify the coffee by. */
+export interface Given {
+  image: string | null
+  mediaType: string
+  text: string
+  savedCoffee: Record<string, unknown> | null
+}
+
+/** Which coffee it is, as read: its name, roaster, site if known, and words to search a shop for it. */
+export interface Identity {
+  name: string
+  roaster: string
+  site: string
+  terms: string[]
+}
+
+/**
+ * Looks the coffee up. Null when there was nothing to find, nothing was
+ * found, or something failed: the recipe goes ahead without it either way.
+ *
+ * `known` is what an earlier call already settled, so it is not done twice:
+ * the coffee as read by the phone's read step (`readCoffee`), and what the
+ * phone found by asking the shop itself (see index.ts, the read step).
+ */
 export async function lookUpCoffee(
   apiKey: string,
-  given: { image: string | null; mediaType: string; text: string; savedCoffee: Record<string, unknown> | null },
+  given: Given,
+  known: { identity?: Identity | null; phoneFound?: Lookup | null } = {},
 ): Promise<Lookup | null> {
   const started = Date.now()
   const log: Record<string, unknown> = {}
   try {
-    const found = await look(apiKey, given, log)
+    let found: Lookup | null
+    if (known.phoneFound) {
+      log.how = 'phone'
+      found = known.phoneFound
+    } else {
+      // Undefined: not read yet. Null: read, and no particular coffee named.
+      const identity = known.identity !== undefined ? known.identity : await readCoffee(apiKey, given, log)
+      found = identity ? await findCoffee(apiKey, identity, log) : null
+    }
     console.log('lookup', JSON.stringify({ ...log, ms: Date.now() - started, found: Boolean(found) }))
     return found
   } catch (error) {
@@ -146,16 +179,15 @@ export async function lookUpCoffee(
   }
 }
 
-async function look(
-  apiKey: string,
-  given: { image: string | null; mediaType: string; text: string; savedCoffee: Record<string, unknown> | null },
-  log: Record<string, unknown>,
-): Promise<Lookup | null> {
+/**
+ * Which coffee it is. A shelf coffee alone is already known; a photo or
+ * words are read by Haiku with no tools. Null when no particular coffee is
+ * named, or the read failed.
+ */
+export async function readCoffee(apiKey: string, given: Given, log: Record<string, unknown> = {}): Promise<Identity | null> {
   const saved = given.savedCoffee
   const savedName = typeof saved?.name === 'string' ? saved.name : ''
   const savedRoaster = typeof saved?.roaster === 'string' ? saved.roaster : ''
-
-  // 1. Which coffee. A shelf coffee alone is already known.
   let name = savedName
   let roaster = savedRoaster
   let shown = ''
@@ -185,7 +217,56 @@ async function look(
     return null
   }
   const site = listedSite(savedRoaster, roaster) || (askable(shown) ? shown : '')
+  return { name: name.slice(0, 120), roaster: roaster.slice(0, 80), site, terms: terms.map((t) => t.slice(0, 40)) }
+}
 
+/**
+ * An identity as the phone sends it back from the read step: only plain
+ * strings of sensible length, and a site only if it may be asked. Null for
+ * anything else, which means reading again.
+ */
+export function cleanIdentity(raw: unknown): Identity | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const name = typeof r.name === 'string' ? r.name.trim().slice(0, 120) : ''
+  if (!name) return null
+  const site = typeof r.site === 'string' ? r.site.trim().toLowerCase() : ''
+  return {
+    name,
+    roaster: typeof r.roaster === 'string' ? r.roaster.trim().slice(0, 80) : '',
+    site: askable(site) ? site : '',
+    terms: Array.isArray(r.terms)
+      ? r.terms.filter((t): t is string => typeof t === 'string').slice(0, 3).map((t) => t.slice(0, 40))
+      : [],
+  }
+}
+
+/**
+ * What the phone found in the roaster's shop, as far as it is taken: facts
+ * of a sensible length, and a link only on the site the read step named.
+ * The phone could send anything here, but it can only steer its own recipe
+ * with it, so this is about keeping it the right shape, not about trust.
+ */
+export function cleanPhoneFind(raw: unknown, identity: Identity | null): Lookup | null {
+  if (!raw || typeof raw !== 'object' || !identity?.site) return null
+  const r = raw as Record<string, unknown>
+  const facts = typeof r.facts === 'string' ? r.facts.trim().slice(0, 1500) : ''
+  if (!facts) return null
+  const source = typeof r.source === 'string' ? r.source.trim() : ''
+  let host = ''
+  try {
+    const url = new URL(source)
+    host = url.protocol === 'https:' ? url.hostname.replace(/^www\./, '') : ''
+  } catch {
+    host = ''
+  }
+  const onSite = host === identity.site || host.endsWith(`.${identity.site}`)
+  return { facts, source: onSite ? source : '', shop: false }
+}
+
+/** Finds the coffee: its shop, then one web search. */
+async function findCoffee(apiKey: string, identity: Identity, log: Record<string, unknown>): Promise<Lookup | null> {
+  const { name, roaster, site, terms } = identity
   // 2. The roaster's shop.
   log.terms = terms.length
   if (site) {

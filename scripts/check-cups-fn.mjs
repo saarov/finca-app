@@ -39,7 +39,7 @@ const check = (ok, msg) => {
   console.log((ok ? '  ok   ' : '  FAIL ') + msg)
 }
 
-const env = { ANTHROPIC_API_KEY: 'test', SUPABASE_URL: 'http://supabase.test', SUPABASE_ANON_KEY: 'anon' }
+const env = { ANTHROPIC_API_KEY: 'test', SUPABASE_URL: 'http://supabase.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service' }
 let handler
 globalThis.Deno = { env: { get: (key) => env[key] }, serve: (h) => void (handler = h) }
 
@@ -58,6 +58,9 @@ let readAnswer = UNREAD
 let reads = []
 let shops = {}
 let asked = []
+// Claims on the daily allowance, and how many it allows.
+let claims = 0
+let allowance = Infinity
 let lookupFails = false
 let searched = []
 let fetched = []
@@ -71,7 +74,10 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 globalThis.fetch = async (url, init) => {
   const to = String(url instanceof Request ? url.url : url)
-  if (to.includes('/rpc/claim_label_scan')) return json(true)
+  if (to.includes('/rpc/claim_label_scan')) {
+    claims += 1
+    return json(claims <= allowance)
+  }
   if (to.includes('/rest/v1/profiles')) return json([{ default_grinder: 'Comandante C40', grind_format: 'numbers' }])
   // The roasters' shops (shops.ts), as `shops` says they answer.
   const shopAt = to.match(/^https:\/\/([^/]+)\/(wp-json\/wc\/store\/v1\/products|search\/suggest\.json)\?(?:search|q)=([^&]*)/)
@@ -345,6 +351,64 @@ out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { coffee: 'E
 check(!('online' in out.suggestion) && /Nothing was found/.test(promptOf(out.asked)), 'a find with no search behind it is not a find')
 out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { coffee: 'Ethiopia Guji', roaster: 'Friedhats', roaster_site: '', terms: [] }, web: { ...WEB, shop: true }, pages: [PAGE] })
 check(/shop's listing says/.test(promptOf(out.asked)), 'a shop\'s listing is passed on as one')
+
+console.log('\nThe read step, for a phone that asks the shop itself')
+/** A token the gateway would have verified, for one account. */
+const tokenFor = (sub) => `x.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.y`
+async function call(body, who = 'user-1') {
+  sent = null
+  calls = []
+  reads = []
+  asked = []
+  lookups = []
+  const res = await handler(
+    new Request('http://fn.test/suggest-brew', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenFor(who)}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ context: { grinder: 'Comandante C40', grinder_scale: SCALE }, ...body }),
+    }),
+  )
+  return { status: res.status, ...(await res.json()) }
+}
+const PHOTO_BODY = { method: 'pourover', image: 'aGVsbG8=', text: 'Unico' }
+readAnswer = READ_OMBLIGON
+shops = UNICO_SHOP
+claims = 0
+const step = await call({ ...PHOTO_BODY, step: 'read' })
+check(step.status === 200 && step.identity?.site === 'unicoffee.co.il' && step.identity.name === 'Colombia El Diviso Ombligón', 'the read step says which coffee and where its shop is')
+check(Array.isArray(step.identity.terms) && step.identity.terms[0] === 'Ombligón', 'with the words to ask the shop for')
+check(claims === 1 && reads.length === 1 && calls.length === 0 && asked.length === 0, 'it claims the suggestion, reads on Haiku, and does nothing else')
+check(typeof step.ticket === 'string' && step.ticket.length > 20, 'and hands back a ticket')
+
+const phoneFind = { facts: 'Vanilla, marzipan, orange.', source: 'https://unicoffee.co.il/product/colombia-el-diviso-ombligon/' }
+answer = { ...RECIPE, photo_shows: 'coffee_page', online: { found: true, summary: 'Unico says vanilla.' } }
+out = await call({ ...PHOTO_BODY, ticket: step.ticket, identity: step.identity, shop_find: phoneFind })
+check(out.status === 200 && claims === 1, 'the recipe request with the ticket is not claimed again')
+check(reads.length === 0 && asked.length === 0 && lookups.length === 0, 'nothing is read, asked or searched again: the phone found it')
+check(promptOf(sent && JSON.stringify(sent)).includes('Vanilla, marzipan, orange.') && out.suggestion.online?.source === phoneFind.source, 'the phone\'s find reaches the recipe, with its page')
+out = await call({ ...PHOTO_BODY, ticket: step.ticket, identity: step.identity })
+check(claims === 1 && reads.length === 0 && asked[0]?.site === 'unicoffee.co.il', 'without a find, the function asks the shop itself, from what was read')
+out = await call({ ...PHOTO_BODY, ticket: step.ticket, identity: null })
+check(reads.length === 0 && asked.length === 0 && lookups.length === 0 && /Nothing was found/.test(promptOf(JSON.stringify(sent))), 'read as no particular coffee: nothing looked up')
+out = await call({ ...PHOTO_BODY, ticket: step.ticket, identity: step.identity, shop_find: { ...phoneFind, source: 'https://evil.example/x' } })
+check(out.suggestion.online?.summary && out.suggestion.online.source === '', 'a find whose page is not on the roaster\'s site keeps its facts, not its link')
+
+const before = claims
+await call({ ...PHOTO_BODY, text: 'Something else', ticket: step.ticket, identity: step.identity })
+check(claims === before + 1, 'a ticket for another photo or words is claimed as usual')
+await call({ ...PHOTO_BODY, ticket: step.ticket, identity: step.identity }, 'user-2')
+check(claims === before + 2, 'so is one brought by another account')
+await call({ ...PHOTO_BODY, ticket: `${Date.now() - 11 * 60 * 1000}.${step.ticket.split('.')[1]}`, identity: step.identity })
+check(claims === before + 3, 'and one that is too old, or forged')
+await call({ ...PHOTO_BODY })
+check(claims === before + 4 && reads.length === 1, 'a phone from before the read step: claimed, read and looked up in one request, as always')
+allowance = claims
+const limited = await call({ ...PHOTO_BODY, step: 'read' })
+check(limited.status === 429 && reads.length === 0, 'at the limit, the read step is refused before anything is read')
+allowance = Infinity
+readAnswer = UNREAD
+shops = {}
+answer = RECIPE
 
 console.log('\nNothing to find, and failures')
 out = await look({ method: 'pourover', text: 'something fruity' })

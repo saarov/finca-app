@@ -74,7 +74,8 @@ import {
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
 import { chosenCup, cupRequest, icedRequest, wantsIced } from './cups.ts'
 import { REASONS_PROMPT, settleReasons, withReasons } from './brewing.ts'
-import { ONLINE_PROPERTY, lookUpCoffee, lookupRequest, settleOnline } from './online.ts'
+import { ONLINE_PROPERTY, cleanIdentity, cleanPhoneFind, lookUpCoffee, lookupRequest, readCoffee, settleOnline } from './online.ts'
+import { bindingOf, issueTicket, ticketHolds } from './ticket.ts'
 
 /**
  * What Claude needs to know about each method to fill the Brew tab in —
@@ -332,6 +333,10 @@ Deno.serve(async (req) => {
     cup?: unknown
     iced?: unknown
     explain?: unknown
+    step?: unknown
+    ticket?: unknown
+    identity?: unknown
+    shop_find?: unknown
     context?: {
       grinder?: unknown
       grind_format?: unknown
@@ -358,6 +363,26 @@ Deno.serve(async (req) => {
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, MAX_TEXT) : ''
   const savedCoffee = cleanSavedCoffee(body.saved_coffee)
   if (!image && !text && !savedCoffee) return reply(400, { error: 'bad_request' })
+
+  // The read step, for a phone that asks the roaster's shop itself. Some
+  // shops refuse requests from Supabase's servers (Unico answered 403 to
+  // both of its search addresses on 2026-11-06) and answer a phone, which
+  // they take for someone browsing; WooCommerce's search also lets any page
+  // read it. So the phone asks here which coffee it is, asks the shop, and
+  // then asks for the recipe with what the shop said. This step claims the
+  // suggestion from the allowance and hands back a ticket, so the recipe
+  // request is not claimed again (ticket.ts). A phone from before this sends
+  // no step and is answered as it always was, lookup and all, in one request.
+  const binding = await bindingOf({ image, text, savedCoffee })
+  if (body.step === 'read') {
+    const refusedRead = await claimAllowance(req)
+    if (refusedRead) return refusedRead
+    const log: Record<string, unknown> = {}
+    const identity = await readCoffee(apiKey, { image, mediaType, text, savedCoffee }, log)
+    console.log('lookup read', JSON.stringify({ ...log, named: Boolean(identity), site: Boolean(identity?.site) }))
+    return reply(200, { identity, ticket: await issueTicket(req, binding) })
+  }
+
   const cup = chosenCup(method, body.cup)
   const iced = wantsIced(method, body.iced)
   // Only a phone that can show them asks, and only pour-over has an overview
@@ -373,12 +398,22 @@ Deno.serve(async (req) => {
     : []
   const shelf = Array.isArray(context.shelf) ? context.shelf : []
 
-  const refused = await claimAllowance(req)
-  if (refused) return refused
+  // Claimed already by the read step when a ticket from it comes back.
+  if (!(await ticketHolds(req, body.ticket, binding))) {
+    const refused = await claimAllowance(req)
+    if (refused) return refused
+  }
 
+  // What the read step settled, when the phone brings it back: the coffee as
+  // read, so it is not read twice, and what the phone found in the shop.
+  const identity = 'identity' in body ? cleanIdentity(body.identity) : undefined
   // Started now and awaited just before the recipe is asked for, so it runs
   // alongside the reads and the grinder's lookup below. It never throws.
-  const looking = lookUpCoffee(apiKey, { image, mediaType, text, savedCoffee })
+  const looking = lookUpCoffee(
+    apiKey,
+    { image, mediaType, text, savedCoffee },
+    { identity, phoneFound: cleanPhoneFind(body.shop_find, identity ?? null) },
+  )
 
   // Which grinder: the one the phone says this brew is on, read from its row
   // (the phone's copy of the name only if that read fails). A phone from

@@ -27,6 +27,10 @@
  * name does not have, wins. A product that shares fewer than two of the
  * name's words, or none of its distinctive ones, is not taken.
  *
+ * The phone has a copy of this matching (src/lib/shopFind.ts), for shops
+ * that refuse Supabase's servers and answer a phone; the app's build cannot
+ * import from here. A change to the scoring belongs in both files.
+ *
  * The address comes from the roaster list, the shelf, or a screenshot read
  * by the model, so it is checked before anything is asked: a plain domain
  * name, never an IP address or a local name, over https only, with a short
