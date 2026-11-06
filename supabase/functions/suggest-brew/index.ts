@@ -447,7 +447,7 @@ Deno.serve(async (req) => {
     maxTokens: 8000,
     effort: 'medium',
     searches: SEARCHES,
-    recheck: recheckOnline,
+    recheck: recheckOnline(typeof savedCoffee?.roaster === 'string' ? savedCoffee.roaster : null),
   })
   if ('failed' in answer) return answer.failed
   // One line a suggestion, for reading where the wait goes (see online.ts).

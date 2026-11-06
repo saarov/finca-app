@@ -86,7 +86,7 @@ const SCALE = {
   ranges: { espresso: '8–12', pourover: '20–28', aeropress: '16–22', frenchpress: '28–34' },
   checked: new Date().toISOString().slice(0, 10),
 }
-const COFFEE = { name: 'Ethiopia Guji', roaster: 'Nahat', process: 'Washed', roast_level: 'Light', notes: 'Peach, jasmine' }
+const COFFEE = { name: 'Ethiopia Guji', roaster: 'Small Batch Roastery', process: 'Washed', roast_level: 'Light', notes: 'Peach, jasmine' }
 const RECIPE = {
   photo_shows: 'no_photo',
   verdict: 'ok',
@@ -292,6 +292,21 @@ out = await suggest({ method: 'pourover', text: 'Unico Ethiopia Sidamo' }, { ...
 check(calls.length === 1, 'a miss with no site known is accepted: there is nowhere to hold it to')
 out = await suggest({ method: 'pourover', text: 'Unico Ethiopia Sidamo' }, { ...missed, verdict: 'too_little' }, [], [onUnico])
 check(calls.length === 1 && out.status === 422, 'nor is a refusal sent back')
+
+console.log('\nThe list of roasters\' sites')
+const { listedSite } = await import('../supabase/functions/suggest-brew/roasters.ts')
+check(listedSite('Unico') === 'unicoffee.co.il' && listedSite('יוניקו קפה') === 'unicoffee.co.il', 'Unico is found by its name in English or Hebrew')
+check(listedSite('Onyx Coffee Lab') === 'onyxcoffeelab.com' && listedSite('Dak Coffee Roasters') === 'dakcoffeeroasters.com', 'and a roaster by the name its label gives, case aside')
+check(listedSite('Heartland Coffee') === '' && listedSite('Originals Roastery') === '' && listedSite(null, '') === '', 'a name is matched whole, so Heartland is not Heart nor Originals Origin')
+out = await suggest({ method: 'pourover', saved_coffee: COFFEE })
+check(/Unico unicoffee\.co\.il/.test(promptOf(out.asked)), 'the prompt carries the list')
+const guessed = { ...RECIPE, photo_shows: 'coffee_page', label: { ...COFFEE, roaster: 'Unico', region: null, variety: null, roast_date: null }, online: { found: false, summary: '', source: '', roaster_site: 'unico.co.il' } }
+out = await suggest({ method: 'pourover', image: 'aGVsbG8=' }, guessed, [UNICO], [onUnico])
+check(calls.length === 2 && JSON.stringify(searchOf(calls[1]).allowed_domains) === '["unicoffee.co.il"]', 'a listed roaster\'s site wins over the one Claude guessed')
+out = await suggest({ method: 'pourover', saved_coffee: { ...COFFEE, roaster: 'Nahat Coffee' } }, { ...missed, online: { ...missed.online, roaster_site: '' } }, [], [RECIPE])
+check(calls.length === 2 && JSON.stringify(searchOf(calls[1]).allowed_domains) === '["nahatcoffee.com"]', 'a saved coffee\'s roaster on the list gets its site even when Claude named none')
+out = await suggest({ method: 'pourover', text: 'a single origin from Kenya' }, { ...missed, online: { ...missed.online, roaster_site: '' } }, [], [RECIPE])
+check(calls.length === 1, 'what they typed is not matched: "single origin" is not Origin Coffee')
 
 console.log('\nA photo answered with no search, sent back once to look')
 const PHOTO = { ...RECIPE, photo_shows: 'coffee_page', label: { ...COFFEE, region: null, variety: null, roast_date: null } }

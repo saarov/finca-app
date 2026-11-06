@@ -72,7 +72,8 @@
  * cups.ts); "nothing found" is false and two empty strings.
  */
 
-import type { Recheck } from '../_shared/common.ts'
+import type { CallUsage, Recheck } from '../_shared/common.ts'
+import { ROASTERS_LINE, listedSite } from './roasters.ts'
 
 /** How many searches one suggestion may make. */
 export const SEARCHES = 3
@@ -104,6 +105,7 @@ export const ONLINE_PROPERTY = {
 export const ONLINE_PROMPT = `
 
 Looking it up:
+- Some roasters' own websites, so you need not know or guess them: ${ROASTERS_LINE}. For a roaster on this list, that is its site: put it in "roaster_site".
 - When the photo, the coffee they chose or their words name a particular coffee, look it up before designing, on the roaster's own website. In this order, and stop as soon as you have the roaster's page:
   0. If the screenshot shows a web address (the browser's address bar, a link, the page's footer) or they wrote one, that is the roaster's website, even if it is not the address you would have guessed from the roaster's name. Put it in "roaster_site". A small roaster is often only findable this way.
   1. Search for the roaster and the coffee by name, and take the roaster's own page from the results if it is there (their domain, not a shop or marketplace selling their coffee). A plain search for a well-known coffee mostly turns up shops selling it.
@@ -139,11 +141,23 @@ Looking it up:
  *
  * If both apply, never looked and the site known, the first send-back is
  * held to the site as well; there is only ever one.
+ *
+ * Which site: the one roasters.ts lists for the roaster, when it lists it,
+ * over the one Claude named, which may be a guess. The roaster is the one
+ * saved on the shelf (`savedRoaster`) or read off the label; never matched
+ * in what they typed, where "single origin" would find Origin Coffee.
  */
-export function recheckOnline(input: Record<string, unknown>, used: { searches: number }): Recheck | null {
+export function recheckOnline(savedRoaster: string | null) {
+  return (input: Record<string, unknown>, used: CallUsage): Recheck | null => decide(input, used, savedRoaster)
+}
+
+function decide(input: Record<string, unknown>, used: { searches: number }, savedRoaster: string | null): Recheck | null {
   if (input.verdict !== 'ok') return null
   const online = input.online as { found?: unknown; source?: unknown; roaster_site?: unknown } | undefined
-  const site = domainOf(typeof online?.roaster_site === 'string' ? online.roaster_site : '')
+  const label = input.label as { roaster?: unknown } | null | undefined
+  const site =
+    listedSite(savedRoaster, typeof label?.roaster === 'string' ? label.roaster : null) ||
+    domainOf(typeof online?.roaster_site === 'string' ? online.roaster_site : '')
   const photo = input.photo_shows === 'coffee_bag' || input.photo_shows === 'coffee_page'
   if (photo && used.searches === 0) {
     return {
