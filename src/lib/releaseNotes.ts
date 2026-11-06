@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.20.2',
+    date: '2026-11-06',
+    notes: [
+      'Claude now asks the roaster’s own shop for your coffee before suggesting a recipe, so it finds new arrivals and smaller roasters it used to miss. Unico’s newest bags included.',
+    ],
+  },
+  {
     version: 'v1.20.1',
     date: '2026-10-24',
     notes: [
