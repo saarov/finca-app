@@ -48,10 +48,16 @@ let answer = {}
 let sent = null
 // The lookup (online.ts): what it answers, in turn when queued, the pages
 // its searches and fetches "returned", and every request it was sent.
-const NOTHING = { coffee: '', roaster: '', roaster_site: '', found: false, facts: '', source: '', shop: false }
+const NOTHING = { found: false, facts: '', source: '', shop: false }
+const UNREAD = { coffee: '', roaster: '', roaster_site: '', terms: [] }
 let lookupAnswer = NOTHING
 let lookupQueue = null
 let lookups = []
+// Reading the label, and the shops.
+let readAnswer = UNREAD
+let reads = []
+let shops = {}
+let asked = []
 let lookupFails = false
 let searched = []
 let fetched = []
@@ -67,13 +73,28 @@ globalThis.fetch = async (url, init) => {
   const to = String(url instanceof Request ? url.url : url)
   if (to.includes('/rpc/claim_label_scan')) return json(true)
   if (to.includes('/rest/v1/profiles')) return json([{ default_grinder: 'Comandante C40', grind_format: 'numbers' }])
+  // The roasters' shops (shops.ts), as `shops` says they answer.
+  const shopAt = to.match(/^https:\/\/([^/]+)\/(wp-json\/wc\/store\/v1\/products|search\/suggest\.json)\?(?:search|q)=([^&]*)/)
+  if (shopAt) {
+    const [, site, path, term] = shopAt
+    asked.push({ site, term: decodeURIComponent(term) })
+    const shop = shops[site]
+    if (!shop || (shop.kind === 'woo') !== path.startsWith('wp-json')) return new Response('<html>no</html>', { status: 404 })
+    const hits = shop.products.filter((p) => p.title.toLowerCase().includes(decodeURIComponent(term).toLowerCase()))
+    return shop.kind === 'woo'
+      ? json(hits.map((p) => ({ name: p.title, permalink: `https://${site}${p.path}`, short_description: '', description: p.body })))
+      : json({ resources: { results: { products: hits.map((p) => ({ title: p.title, url: `${p.path}?_pos=1`, body: p.body })) } } })
+  }
   if (to.startsWith('https://api.anthropic.com/')) {
     const request = JSON.parse(init.body)
-    // The coffee's lookup is its own call (online.ts), told apart by its tool.
+    // The lookup's own calls (online.ts), told apart by their tools.
+    if (request.tools.some((t) => t.name === 'read_coffee')) {
+      reads.push(request)
+      if (lookupFails) return json({ error: { message: 'no' } }, 400)
+      return json({ stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'read_coffee', input: readAnswer }] })
+    }
     if (request.tools.some((t) => t.name === 'report_coffee')) {
       lookups.push(request)
-      if (lookupQueue?.length) lookupAnswer = lookupQueue.shift()
-      if (lookupFails) return json({ error: { message: 'no' } }, 400)
       const found = searched.length
         ? [{ type: 'web_search_tool_result', content: searched.map((url) => ({ type: 'web_search_result', url, title: 'A page' })) }]
         : []
@@ -138,6 +159,8 @@ async function suggest(body, claude = RECIPE, pages = [], then = null) {
   queue = then ? [claude, ...then] : null
   calls = []
   lookups = []
+  reads = []
+  asked = []
   sent = null
   const res = await handler(
     new Request('http://fn.test/suggest-brew', {
@@ -238,104 +261,100 @@ for (const method of ['espresso', 'aeropress', 'frenchpress']) {
 out = await suggest({ method: 'pourover', image: 'aGVsbG8=', iced: true }, { ...ICED, photo_shows: 'other' })
 check(out.status === 422 && out.reason === 'not_coffee', 'and iced is not a coffee: a photo of something else is still refused')
 
-console.log('\nThe recipe call searches nothing; the lookup does, on the cheaper model')
-/** A suggestion with the lookup made to answer `first` (and then `then`), its searches returning `pages`. */
-async function look(body, first, pages = [], then = null, opened = []) {
-  lookupAnswer = first
-  lookupQueue = then ? [first, ...then] : null
+console.log('\nThe recipe call searches nothing; the coffee is read, its shop asked, the web last')
+/** A suggestion with the label read as `read`, the shops as `shopList`, and the web fallback answering `web` from `pages`. */
+async function look(body, { read = UNREAD, shopList = {}, web = NOTHING, pages = [] } = {}) {
+  readAnswer = read
+  shops = shopList
+  lookupAnswer = web
   searched = pages
-  fetched = opened
-  const out = await suggest(body, { ...RECIPE, online: { found: true, summary: 'The roaster says it is a 2,200 m washed Heirloom, so it runs a touch hotter.' } })
+  const out = await suggest(body, { ...RECIPE, photo_shows: body.image ? 'coffee_page' : 'no_photo', online: { found: true, summary: 'The roaster says it is a 2,200 m washed Heirloom, so it runs a touch hotter.' } })
+  readAnswer = UNREAD
+  shops = {}
   lookupAnswer = NOTHING
-  lookupQueue = null
   searched = []
-  fetched = []
   return out
 }
-const PAGE = 'https://nahat.example/coffee/ethiopia-guji'
-const FACTS = 'Washed Heirloom, 2,200 m. Notes of peach and jasmine. The roaster brews it at 94°C.'
-const FIND = { ...NOTHING, coffee: 'Small Batch Ethiopia Guji', roaster: 'Small Batch Roastery', found: true, facts: FACTS, source: PAGE }
-out = await look({ method: 'pourover', saved_coffee: COFFEE }, FIND, [PAGE])
+const OMBLIGON_BODY = '<p>Specialty coffee of the Ombligón variety from El Diviso, Huila. Vanilla, marzipan, orange.</p>'
+const UNICO_SHOP = {
+  'unicoffee.co.il': {
+    kind: 'woo',
+    products: [
+      { title: 'Specialty Coffee | COLOMBIA | El Diviso | Gesha', path: '/product/colombia-el-diviso-gesha/', body: '<p>Gesha. Jasmine, peach.</p>' },
+      { title: 'Specialty Coffee | COLOMBIA | El Diviso | Ombligón', path: '/product/colombia-el-diviso-ombligon/', body: OMBLIGON_BODY },
+      { title: 'Ethiopia Sidamo (ירוק)', path: '/product/ethiopia-sidamo-green/', body: '<p>Green beans.</p>' },
+      { title: 'Ethiopia Sidamo', path: '/product/ethiopia-sidamo/', body: '<p>Washed, medium roast. Hibiscus, spice, chocolate.</p>' },
+    ],
+  },
+}
+const READ_OMBLIGON = { coffee: 'Colombia El Diviso Ombligón', roaster: 'Unico', roaster_site: 'unicoffee.co.il', terms: ['Ombligón'] }
+
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: READ_OMBLIGON, shopList: UNICO_SHOP })
 const recipeRequest = JSON.parse(out.asked)
-const lookupRequest0 = lookups[0]
 check(!recipeRequest.tools.some((t) => t.type?.startsWith('web_')), 'the recipe call is offered no search or fetch')
-check(lookups.length === 1 && lookupRequest0.model === 'claude-haiku-5-5', 'the coffee is looked up in a call of its own, on Haiku 5.5')
 check(
-  lookupRequest0.tools.some((t) => t.type === 'web_search_20250305' && t.max_uses === 2) &&
-    lookupRequest0.tools.some((t) => t.type === 'web_fetch_20250910' && t.max_uses === 2 && t.max_content_tokens > 0),
-  'with the basic search (two) and fetch (two pages, each capped) Haiku takes',
+  reads.length === 1 && reads[0].model === 'claude-haiku-5-5' && reads[0].tools.length === 1 && !('fallbacks' in reads[0]),
+  'the label is read on Haiku 5.5, with no tools but its answer and no fallback',
 )
-check(!('fallbacks' in lookupRequest0) && !lookupRequest0.headers && 'fallbacks' in recipeRequest, 'no fallback on Haiku, which has none; the recipe call keeps its own')
-check(lookupRequest0.tools.every((t) => !('allowed_callers' in t)), 'and none of the newer tools\' options')
-check(/Unico unicoffee\.co\.il/.test(lookupRequest0.messages[0].content.at(-1).text), 'the lookup carries the list of roasters\' sites')
-check(promptOf(out.asked).includes(FACTS) && /trust the label/.test(promptOf(out.asked)), 'the recipe is handed the facts, with the label trusted over them')
-check(out.suggestion.online?.summary.startsWith('The roaster says') && out.suggestion.online.source === PAGE, 'and the find comes back with the recipe\'s summary and the page it came from')
+check(/Unico unicoffee\.co\.il/.test(reads[0].messages[0].content.at(-1).text), 'with the list of roasters\' sites to name the site from')
+check(asked[0]?.site === 'unicoffee.co.il' && asked[0].term === 'Ombligón', 'the shop is asked for the read\'s most distinctive word')
+check(lookups.length === 0, 'and found there, the web is not searched at all')
+check(promptOf(out.asked).includes('Vanilla, marzipan, orange') && !promptOf(out.asked).includes('<p>'), 'the recipe is handed the product\'s description, as plain text')
+check(
+  out.suggestion.online?.source === 'https://unicoffee.co.il/product/colombia-el-diviso-ombligon/',
+  'Ombligón, not the El Diviso Gesha beside it, and its page comes back with the recipe',
+)
 const schema = recipeRequest.tools.at(-1).input_schema
 check(schema.required.includes('online') && unions(schema) === 16, 'online is a required field, and the tool is still at sixteen nullable fields')
 
-out = await look({ method: 'pourover', saved_coffee: COFFEE }, NOTHING)
-check(!('online' in out.suggestion) && /Nothing was found/.test(promptOf(out.asked)), 'nothing found: the recipe is told so and nothing about it comes back')
-out = await look({ method: 'pourover', saved_coffee: COFFEE }, FIND, ['https://elsewhere.example/'])
-check(out.suggestion.online?.summary && out.suggestion.online.source === '', 'a link the lookup never saw is dropped, the find kept')
-out = await look({ method: 'pourover', saved_coffee: COFFEE }, FIND, [])
-check(!('online' in out.suggestion) && /Nothing was found/.test(promptOf(out.asked)), 'a find with no page behind it is not a find')
-out = await look({ method: 'pourover', saved_coffee: COFFEE }, { ...FIND, facts: '' }, [PAGE])
-check(!('online' in out.suggestion), 'nor is one with no facts')
-const OMBLIGON = 'https://unicoffee.co.il/product/colombia-el-diviso-ombligon/'
-out = await look({ method: 'pourover', saved_coffee: COFFEE }, { ...FIND, source: OMBLIGON }, [], null, [OMBLIGON])
-check(out.suggestion.online?.source === OMBLIGON, 'a page it opened with the fetch counts as seen')
-out = await look({ method: 'pourover', saved_coffee: COFFEE }, { ...FIND, shop: true }, [PAGE])
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { coffee: 'Ethiopia Sidamo', roaster: 'Unico', roaster_site: '', terms: [] }, shopList: UNICO_SHOP })
+check(out.suggestion.online?.source === 'https://unicoffee.co.il/product/ethiopia-sidamo/', 'a listed roaster needs no address on the screenshot; Sidamo is the roasted one, not the green')
+out = await look({ method: 'pourover', saved_coffee: { ...COFFEE, name: 'Colombia El Diviso Ombligón', roaster: 'Unico' } }, { shopList: UNICO_SHOP })
+check(reads.length === 0 && out.suggestion.online?.source.endsWith('ombligon/'), 'a coffee from the shelf alone needs no reading call')
+out = await look(
+  { method: 'pourover', image: 'aGVsbG8=' },
+  { read: { coffee: 'Geometry', roaster: 'Onyx Coffee Lab', roaster_site: '', terms: [] }, shopList: { 'onyxcoffeelab.com': { kind: 'shopify', products: [{ title: 'Geometry', path: '/products/geometry', body: '<p>A washed blend.</p>' }] } } },
+)
+check(out.suggestion.online?.source === 'https://onyxcoffeelab.com/products/geometry', 'a Shopify shop answers the same way, its link without the search\'s query')
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { ...READ_OMBLIGON, roaster: 'Tiny Roastery', roaster_site: 'tiny-roastery.com' }, shopList: { 'tiny-roastery.com': UNICO_SHOP['unicoffee.co.il'] } })
+check(asked[0]?.site === 'tiny-roastery.com' && out.suggestion.online, 'a roaster not on the list is asked at the address read off the screenshot')
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { ...READ_OMBLIGON, roaster: 'Tiny Roastery', roaster_site: '127.0.0.1' } })
+check(asked.length === 0, 'an address that is not a plain public name is never asked')
+
+console.log('\nThe web, only when no shop answered: one search, on Haiku')
+const PAGE = 'https://friedhats.com/products/ethiopia-guji'
+const FACTS = 'Washed Heirloom, 2,200 m. Notes of peach and jasmine.'
+const WEB = { found: true, facts: FACTS, source: PAGE, shop: false }
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { coffee: 'Ethiopia Guji', roaster: 'Friedhats', roaster_site: '', terms: ['Guji'] }, web: WEB, pages: [PAGE] })
+const webCall = lookups[0]
+check(asked.length === 2 && lookups.length === 1, 'a shop that answers neither way is given up after one word, and the web is searched once')
+check(
+  webCall.model === 'claude-haiku-5-5' &&
+    webCall.tools.length === 2 &&
+    webCall.tools[0].type === 'web_search_20250305' &&
+    webCall.tools[0].max_uses === 1 &&
+    JSON.stringify(webCall.tools[0].allowed_domains) === '["friedhats.com"]',
+  'one basic search on Haiku, held to the roaster\'s site, and no opening pages',
+)
+check(promptOf(out.asked).includes(FACTS) && out.suggestion.online?.source === PAGE, 'and what it found reaches the recipe, with its page')
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { coffee: 'Ethiopia Guji', roaster: 'Nobody Knows', roaster_site: '', terms: [] }, web: WEB, pages: [PAGE] })
+check(asked.length === 0 && !('allowed_domains' in lookups[0].tools[0]), 'with no site known, no shop is asked and the search is not held')
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { coffee: 'Ethiopia Guji', roaster: 'Friedhats', roaster_site: '', terms: [] }, web: WEB, pages: ['https://elsewhere.example/'] })
+check(out.suggestion.online?.summary && out.suggestion.online.source === '', 'a link the search never returned is dropped, the find kept')
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { coffee: 'Ethiopia Guji', roaster: 'Friedhats', roaster_site: '', terms: [] }, web: WEB, pages: [] })
+check(!('online' in out.suggestion) && /Nothing was found/.test(promptOf(out.asked)), 'a find with no search behind it is not a find')
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: { coffee: 'Ethiopia Guji', roaster: 'Friedhats', roaster_site: '', terms: [] }, web: { ...WEB, shop: true }, pages: [PAGE] })
 check(/shop's listing says/.test(promptOf(out.asked)), 'a shop\'s listing is passed on as one')
+
+console.log('\nNothing to find, and failures')
+out = await look({ method: 'pourover', text: 'something fruity' })
+check(reads.length === 1 && asked.length === 0 && lookups.length === 0 && /Nothing was found/.test(promptOf(out.asked)), 'no particular coffee: read, and nothing searched')
 lookupFails = true
-out = await look({ method: 'pourover', saved_coffee: COFFEE }, FIND, [PAGE])
+out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { read: READ_OMBLIGON, shopList: UNICO_SHOP })
 lookupFails = false
 check(out.status === 200 && !('online' in out.suggestion), 'a lookup that fails costs the suggestion nothing: the recipe comes back without it')
 out = await suggest({ method: 'pourover', saved_coffee: COFFEE }, { ...RECIPE, online: { found: true, summary: 'Made up.' } })
 check(!('online' in out.suggestion), 'and the recipe cannot claim a find the lookup did not make')
-
-console.log('\nThe lookup, sent back once')
-const UNICO = 'https://unicoffee.co.il/product/ethiopia-sidamo-nansebo'
-const SHOP = 'https://www.gocoffeego.com/products/onyx-coffee-lab-geometry'
-const ONYX = 'https://onyxcoffeelab.com/products/geometry'
-const searchOf = (call) => call?.tools.find((t) => t.type?.startsWith('web_search'))
-const fetchOf = (call) => call?.tools.find((t) => t.type?.startsWith('web_fetch'))
-const back = () => lookups[1]?.messages.at(-1).content[0]
-const fromShop = { ...FIND, coffee: 'Onyx Geometry', roaster: 'Onyx Coffee Lab', source: SHOP, shop: true }
-const fromOnyx = { ...fromShop, source: ONYX, shop: false }
-out = await look({ method: 'pourover', text: 'Onyx Geometry' }, fromShop, [SHOP, ONYX], [fromOnyx])
-check(
-  lookups.length === 2 && back()?.type === 'tool_result' && /limited to onyxcoffeelab\.com/.test(back().content),
-  'a find on a shop\'s page goes back once, to the listed roaster\'s site',
-)
-check(
-  !('allowed_domains' in searchOf(lookups[0])) &&
-    JSON.stringify(searchOf(lookups[1]).allowed_domains) === '["onyxcoffeelab.com"]' &&
-    searchOf(lookups[1]).max_uses === 1 &&
-    JSON.stringify(fetchOf(lookups[1]).allowed_domains) === '["onyxcoffeelab.com"]',
-  'the second look held to that domain, searches and fetches both, with one search',
-)
-check(out.suggestion.online?.source === ONYX, 'and the second answer is the one used')
-out = await look({ method: 'pourover', text: 'Onyx Geometry' }, fromOnyx, [ONYX], [fromShop])
-check(lookups.length === 1, 'a find already on the roaster\'s site is not sent back')
-const missed = { ...NOTHING, coffee: 'Unico Ethiopia Sidamo', roaster: 'Unico', roaster_site: 'unico.co.il' }
-const onUnico = { ...FIND, coffee: 'Unico Ethiopia Sidamo', roaster: 'Unico', source: UNICO }
-out = await look({ method: 'pourover', image: 'aGVsbG8=' }, missed, [UNICO], [onUnico])
-check(
-  lookups.length === 2 && /found nothing/.test(back().content) && JSON.stringify(searchOf(lookups[1]).allowed_domains) === '["unicoffee.co.il"]',
-  'a miss on a listed roaster goes back to the listed site, over the one guessed',
-)
-out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { ...missed, roaster: 'Tiny Roastery', roaster_site: 'https://www.tiny.example/shop' }, [UNICO], [onUnico])
-check(JSON.stringify(searchOf(lookups[1])?.allowed_domains) === '["tiny.example"]', 'one not listed goes back to the site it named, from the address as written')
-out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { ...missed, roaster: 'Tiny Roastery', roaster_site: '' }, ['https://x.example/'], [onUnico])
-check(lookups.length === 1, 'a miss with no site known is accepted: there is nowhere to hold it to')
-out = await look({ method: 'pourover', saved_coffee: { ...COFFEE, roaster: 'Nahat Coffee' } }, { ...missed, roaster: '', roaster_site: '' }, ['https://x.example/'], [NOTHING])
-check(JSON.stringify(searchOf(lookups[1])?.allowed_domains) === '["nahatcoffee.com"]', 'a saved coffee\'s listed roaster gets its site even when the lookup named none')
-out = await look({ method: 'pourover', image: 'aGVsbG8=' }, { ...missed, roaster_site: '' }, [], [onUnico])
-check(lookups.length === 2 && /did not look this coffee up/.test(back().content), 'a coffee named and not searched for goes back to look')
-out = await look({ method: 'pourover', text: 'something fruity' }, NOTHING, [], [FIND])
-check(lookups.length === 1, 'nothing particular to find: not sent back')
-out = await look({ method: 'pourover', image: 'aGVsbG8=' }, missed, [], [missed, missed])
-check(lookups.length === 2, 'only ever once')
 
 console.log('\nThe list of roasters\' sites')
 const { listedSite } = await import('../supabase/functions/suggest-brew/roasters.ts')

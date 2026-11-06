@@ -9,11 +9,11 @@
  * and Onyx's, and guessed or did not know Unico's, which is the difference
  * between a screenshot that was found and one that was not (2026-11-06).
  *
- * How it is used: the list goes into the prompt, and when the first answer
- * missed the roaster's page, the one send-back (online.ts) holds its searches
- * to the listed site in preference to whatever site Claude named. A roaster
- * that is not here is looked up the way it always was: by name, then by the
- * site Claude knows or read off the screenshot.
+ * How it is used (online.ts): the roaster read off the label or saved on
+ * the shelf is looked up here, and its shop is asked for the coffee
+ * (shops.ts); failing that, the one web search is held to this site. A
+ * roaster that is not here is asked at an address read off the screenshot,
+ * if there is one, and otherwise searched for on the web by name.
  *
  * Every address was checked on 2026-11-06 by loading it and reading its title
  * as the roaster's own site, not a shop or a parked domain. Names that were

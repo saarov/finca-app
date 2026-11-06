@@ -156,8 +156,11 @@ export async function callTool(
     fetches = 0,
     recheck,
     model = MODEL,
+    onlyDomain,
   }: {
     model?: string
+    /** Hold the searches and fetches to this one site from the first turn. */
+    onlyDomain?: string
     maxTokens: number
     effort: 'low' | 'medium' | 'high'
     searches?: number
@@ -191,6 +194,9 @@ export async function callTool(
         ? { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: fetches, max_content_tokens: FETCH_TOKENS, allowed_callers: ['direct'] }
         : { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: fetches, max_content_tokens: FETCH_TOKENS },
     )
+  }
+  if (onlyDomain) {
+    for (let i = 0; i < tools.length - 1; i += 1) tools[i] = { ...tools[i], allowed_domains: [onlyDomain] }
   }
   const messages: { role: string; content: unknown }[] = [{ role: 'user', content }]
   let reminded = false
