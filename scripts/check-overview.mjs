@@ -15,7 +15,8 @@
  * it is changed back; that a plan built by hand is the same sheet with no
  * notes; and that Start at its foot starts the brew.
  *
- * Nothing is saved: the one brew it starts is cancelled in the count-in.
+ * Nothing is saved: the one brew it starts is logged, and the save is
+ * answered here rather than by the database.
  * `--shots <dir>` saves the sheet, light and dark.
  */
 import { chromium, devices } from 'playwright'
@@ -215,11 +216,33 @@ for (const theme of ['light', 'dark']) {
     const line = (await readout.count()) ? await readout.locator('..').innerText() : ''
     check(/^Swirl hard, then rest · First pour in \d+s$/.test(line), `the running bloom says what to do and counts down to the next pour (${line})`)
     await page.screenshot({ path: `.shots/overview-running-${theme}.png` })
-    await page.getByRole('button', { name: 'Pause', exact: true }).click()
-    await page.getByRole('button', { name: 'Discard', exact: true }).first().click()
-    await page.waitForTimeout(400)
-    await page.getByRole('button', { name: 'Discard', exact: true }).last().click()
-    await page.waitForTimeout(600)
+
+    // Logged, the suggested recipe stays on the tab with its notes, as a
+    // saved recipe does: the save used to reset the dose and temperature and
+    // drop the notes while the pours stayed. The save is answered here, so
+    // nothing reaches the database.
+    const posted = []
+    await page.route('**/rest/v1/brews*', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      const brew = route.request().postDataJSON()
+      posted.push(brew)
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/vnd.pgrst.object+json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ ...brew, created_at: new Date().toISOString() }),
+      })
+    })
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+    await page.getByRole('button', { name: 'Save brew' }).click()
+    await page.waitForTimeout(2500)
+    await page.unroute('**/rest/v1/brews*')
+    await page.goto(base, { waitUntil: 'networkidle' })
+    await page.waitForSelector('text=Target time')
+    await open()
+    now = await sheet.innerText()
+    check(posted.length === 1 && /lets the gas out/.test(now) && /TEMP 96 °C/i.test(now.replace(/\s+/g, ' ')), 'once it is logged, the recipe and its notes are still there to brew again')
+    await close()
 
     // A plan built by hand: the same sheet, no notes.
     await page.getByRole('button', { name: 'French press', exact: true }).click()

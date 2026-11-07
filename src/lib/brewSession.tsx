@@ -307,9 +307,17 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
   // description of how you brew. Resetting the dose and ratio to the method's
   // defaults after every save would mean reloading "Morning V60" every
   // morning, which is the one tap the recipe exists to save.
+  //
+  // A suggested recipe stays whole too, notes and all. It was written for the
+  // coffee in the hopper, which is the coffee most likely to be brewed next,
+  // and resetting it took the dose, ratio and temperature back to the
+  // method's while the pours stayed: a plan nobody designed, and Claude's
+  // notes gone from the overview with no way to bring them back short of
+  // asking again. Changed figures are kept as they are, and the notes, keyed
+  // on the recipe, stay put away until the figures come back.
   const clear = useCallback(() => {
     setSetup((prev) =>
-      prev.recipeId
+      prev.recipeId || prev.guide || prev.suggestedName
         ? prev
         : {
             ...setupForMethod(prev.method),
