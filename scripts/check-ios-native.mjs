@@ -336,6 +336,7 @@ check(
   `with the next stage and when it falls (${first?.state?.next?.label}, +${((first?.state?.next?.at - first?.state?.clockStart) / 1000).toFixed(0)}s)`,
 )
 check(/g to pour$/.test(first?.state?.goal ?? ''), `and the goal in words ("${first?.state?.goal}")`)
+check(!('how' in (first?.state?.stage ?? {})) && !('how' in (first?.state?.next ?? {})), 'a plan built by hand sends no instruction, the shape an older app was sent')
 
 console.log('\nThe scale on the Lock Screen')
 const before = (await calls('FincaLiveActivity', 'update')).length

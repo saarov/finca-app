@@ -216,6 +216,18 @@ for (const theme of ['light', 'dark']) {
     const line = (await readout.count()) ? await readout.locator('..').innerText() : ''
     check(/^Swirl hard, then rest · First pour in \d+s$/.test(line), `the running bloom says what to do and counts down to the next pour (${line})`)
     await page.screenshot({ path: `.shots/overview-running-${theme}.png` })
+    // What the Live Activity is sent at this moment, worked out by the app's
+    // own module from the running session (check-ios-native.mjs fakes the
+    // bridge and checks the sending; this is what is in it).
+    const activity = await page.evaluate(async () => {
+      const { describeBrew } = await import('/src/lib/brewActivity.tsx')
+      const { setup, timer } = JSON.parse(localStorage.getItem('brew:session'))
+      return describeBrew(setup, timer, null, Date.now())
+    })
+    check(
+      activity.stage?.how === 'Swirl hard, then rest' && activity.next?.label === 'First pour' && !('how' in activity.next),
+      `the Live Activity is sent the bloom's instruction, and none for a pour without one (${JSON.stringify(activity.stage)})`,
+    )
 
     // Logged, the suggested recipe stays on the tab with its notes, as a
     // saved recipe does: the save used to reset the dose and temperature and

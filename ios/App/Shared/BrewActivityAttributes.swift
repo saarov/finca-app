@@ -60,6 +60,11 @@ struct BrewActivityAttributes: ActivityAttributes {
         var grams: Double?
         /// When it starts. Only the next stage needs one.
         var at: Date?
+        /// What the hands do at this stage, from a suggested recipe: "Swirl
+        /// hard, then rest". Shown in the line under the stage, as the Brew tab
+        /// shows it under the stage's name. Last, and optional, so an app built
+        /// before it decodes the same JSON and the demo's initialisers stand.
+        var how: String?
     }
 
     /// How long a reading stays on screen without a newer one. The scale

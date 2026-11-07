@@ -40,6 +40,8 @@ interface Step {
   label: string
   grams: number | null
   at?: number
+  /** What the hands do, from a suggested recipe (`Stage.how`). */
+  how?: string
 }
 
 /** `BrewActivityAttributes.ContentState`, the same way. */
@@ -92,16 +94,27 @@ export function describeBrew(
     pausedAt: timer.status === 'paused' ? timer.pausedAt : null,
     targetAt: targetS === null ? null : clockStart + targetS * 1000,
     overrunLabel: targetS === null ? null : def.overrunLabel,
-    stage: current ? { label: current.label, grams: stageWaterG(current, brewWaterG) } : null,
+    // The next stage carries its instruction too: the widget moves on to it
+    // by itself when its time passes, possibly with the page suspended.
+    stage: current ? { label: current.label, grams: stageWaterG(current, brewWaterG), ...howOf(current) } : null,
     next:
       next && next.atS !== null
-        ? { label: next.label, grams: stageWaterG(next, brewWaterG), at: clockStart + next.atS * 1000 }
+        ? { label: next.label, grams: stageWaterG(next, brewWaterG), at: clockStart + next.atS * 1000, ...howOf(next) }
         : null,
     summary,
     grams,
     gramsAt: grams === null ? null : now,
     goal: def.yieldMode === 'weight' ? `${brewWaterG} g out` : `${brewWaterG} g to pour`,
   }
+}
+
+/**
+ * Only when there is one, so a stage without stays the shape an app built
+ * before the field existed was sent, and the JSON does not carry a null per
+ * stage for nothing. An older app's decoder skips the key either way.
+ */
+function howOf(stage: { how?: string }): { how?: string } {
+  return stage.how ? { how: stage.how } : {}
 }
 
 /** Everything but the reading, to tell a change worth sending at once. */

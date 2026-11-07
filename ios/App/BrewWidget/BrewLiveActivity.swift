@@ -159,6 +159,11 @@ struct StageLines: View {
         .lineLimit(1)
     }
 
+    /// What the hands do, from a suggested recipe, in the line's first place
+    /// and in ink, as the Brew tab sets it beside its countdown. It shares the
+    /// line rather than taking one of its own: the Lock Screen gives an
+    /// activity a fixed height, and the clock is not to be the thing that
+    /// gives way. A long one shrinks a little before it is cut.
     @ViewBuilder private var secondary: some View {
         if view.paused {
             Text("Paused").foregroundStyle(palette.muted)
@@ -166,6 +171,17 @@ struct StageLines: View {
             (Text("+") + Text(timerInterval: targetAt...Date.distantFuture, countsDown: false)
                 + Text(" \(view.state.overrunLabel ?? "over target")"))
                 .foregroundStyle(palette.overrun)
+        } else if let how = view.stage?.how {
+            Group {
+                if let next = view.next, let at = next.at, at > view.now {
+                    Text(how).foregroundColor(palette.ink)
+                        + Text(" · \(next.label) in ").foregroundColor(palette.muted)
+                        + Text(timerInterval: view.now...at, countsDown: true).foregroundColor(palette.muted)
+                } else {
+                    Text(how).foregroundColor(palette.ink)
+                }
+            }
+            .minimumScaleFactor(0.85)
         } else if let next = view.next, let at = next.at, at > view.now {
             (Text("\(next.label) in ") + Text(timerInterval: view.now...at, countsDown: true))
                 .foregroundStyle(palette.muted)

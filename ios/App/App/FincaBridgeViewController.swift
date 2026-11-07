@@ -37,7 +37,8 @@ class FincaBridgeViewController: CAPBridgeViewController {
     ///
     ///     xcrun simctl launch booted casa.fincacafe.app -FincaDemoActivity pour
     ///
-    /// `pour`, `paused`, `over` or `plain`. A launch argument rather than an
+    /// `pour`, `paused`, `over` or `plain`; `how` is `pour` with a suggested
+    /// recipe's instruction on the stage. A launch argument rather than an
     /// environment variable, because simctl does not always pass those on;
     /// arguments of the form `-Key value` land in UserDefaults. Debug builds
     /// only.
@@ -65,7 +66,9 @@ class FincaBridgeViewController: CAPBridgeViewController {
             pausedAt: scenario == "paused" ? now : nil,
             targetAt: start.addingTimeInterval(180),
             overrunLabel: "past drawdown",
-            stage: staged ? .init(label: "First pour", grams: 150) : nil,
+            stage: staged
+                ? .init(label: "First pour", grams: 150, how: scenario == "how" ? "Pour low, then a gentle spin" : nil)
+                : nil,
             next: staged ? .init(label: "Second pour", grams: 240, at: start.addingTimeInterval(100)) : nil,
             summary: nil,
             grams: scenario == "plain" ? nil : 132.4,
