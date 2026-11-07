@@ -49,6 +49,15 @@
  *   documented by others; not in his own words.
  * - Barista Hustle on blooming, agitation, and grind and contact time. Its
  *   lessons are behind a paywall and were read as far as search shows them.
+ * - Scott Rao's V60, from his recipe interview with Hario UK (2022), read in
+ *   full: the hard spin in the bloom, the very gentle one after each pour.
+ * - Standout Coffee's double bloom (2021), read in full. The page gives the
+ *   recipe and not the reason; the line says the reason is the usual one.
+ * - Matt Winton, from his interview with Acaia, read in full, and Barista
+ *   Hustle's with him as far as search shows it.
+ *
+ * The named techniques themselves, which the recipe is built from, are in
+ * techniques.ts; the lines here are what a reason about one may say.
  *
  * A line added here needs a source of the same kind, and its name added to
  * `SOURCES` in src/lib/brewGuide.ts, which is what the overview credits.
@@ -62,13 +71,13 @@
 const BASES = ['bloom', 'split', 'pours', 'strength', 'temperature', 'grind', 'drawdown']
 
 const REFERENCE = `What each step does. This is the only ground for a reason; nothing goes in a reason that a line here does not support.
-- bloom (Barista Hustle; James Hoffmann's V60 technique): a first pour of two to three times the coffee's weight wets all the grounds and lets the gas left from roasting escape, so the water that follows passes through evenly instead of finding channels. Thirty to forty-five seconds is usual. Fresher and lighter-roasted coffee holds more gas and gains from the longer end; a swirl helps wet everything.
+- bloom (Barista Hustle; James Hoffmann's V60 technique; Scott Rao; Standout Coffee): a first pour of two to three times the coffee's weight wets all the grounds and lets the gas left from roasting escape, so the water that follows passes through evenly instead of finding channels. Thirty to forty-five seconds is usual. Fresher and lighter-roasted coffee holds more gas and gains from the longer end; a swirl, or a hard spin as in Scott Rao's method, helps wet everything. A second small pour before the main one, a double bloom (Standout Coffee), is usually explained the same way: more gas out first, so it is for very fresh coffee.
 - split (Tetsu Kasuya's 4:6 method): how the first two fifths of the water is divided leans the cup. A smaller first pour brings out sweetness; a larger one, acidity.
-- pours (Kasuya's 4:6 method; Barista Hustle on agitation): each separate pour stirs the bed and brings fresh water to it, which raises extraction and strength. More, smaller pours make a stronger, heavier cup; fewer, larger ones a lighter, cleaner one.
+- pours (Kasuya's 4:6 method; Barista Hustle on agitation; Matt Winton; Scott Rao): each separate pour stirs the bed and brings fresh water to it, which raises extraction and strength. More, smaller pours make a stronger, heavier cup; fewer, larger ones a lighter, cleaner one. The kettle's stream is agitation in itself, enough for an even extraction with no stirring (Winton's five pours); a low, steady stream is the gentle end of it, and a very gentle spin after a pour only settles the grounds into the cone's ribs (Rao).
 - strength (UC Davis Coffee Center for the Specialty Coffee Association, Frost, Ristenpart and Guinard, 2020): the ratio of water to coffee sets the strength, and strength is what tasters notice most. A weaker brew, with more water to the gram, tastes sweeter and more tea-like and floral. A stronger one tastes more bitter, roasted and heavy, and a strong brew that is under-extracted tastes sour and citrus.
 - temperature (UC Davis Coffee Center, Batali, Ristenpart and Guinard, 2020; Hoffmann): temperature has no taste of its own. Brewed to the same strength and extraction, coffee made at 87, 90 and 93 °C could not be told apart. It is a lever on extraction: hotter water extracts more, and faster, which a light roast needs ("the hotter, the better"); a darker roast gives up its flavour more easily and can take cooler water.
 - grind (Barista Hustle on extraction): finer grounds have more surface and slow the water, so more is extracted; coarser grounds, less. Grind and contact time move together.
-- drawdown (Barista Hustle on the phases of a percolation brew; Hoffmann): the bed draining is the last of the contact time. A gentle swirl levels the bed so it drains evenly, and a flat bed at the end is the sign that it did. Running well past the target means more was extracted than planned; finishing early, less.`
+- drawdown (Barista Hustle on the phases of a percolation brew; Hoffmann): the bed draining is the last of the contact time. A gentle swirl levels the bed so it drains evenly, and a flat bed at the end is the sign that it did; a stir once each way before it frees the grounds stuck to the paper (Hoffmann). Running well past the target means more was extracted than planned; finishing early, less.`
 
 const RULES = `Why each step:
 - For every pour, for the drawdown, for the ratio and for the temperature, give "why": one plain sentence, at most 120 characters, on what it does for this cup of this coffee. In "basis", name the line of "What each step does" it rests on.

@@ -45,6 +45,11 @@
  * tab's overview to show. They are written from a short reference with its
  * sources named, never from memory (see brewing.ts).
  *
+ * Every pour-over request also carries the named techniques a V60 is brewed
+ * by (Hoffmann's, Kasuya's 4:6, the double bloom, Rao's, Winton's), so the
+ * plan can be built from one of them rather than from memory's one shape
+ * (see techniques.ts).
+ *
  * The coffee is looked up on the roaster's own site first, by a separate
  * call on a cheaper model, and the recipe call is given what was found and
  * searches nothing itself; it comes back as `online`, its link only when the
@@ -74,6 +79,7 @@ import {
 import { LABEL_KEYS, LABEL_PROPERTIES, LABEL_RULES } from '../_shared/label.ts'
 import { chosenCup, cupRequest, icedRequest, wantsIced } from './cups.ts'
 import { REASONS_PROMPT, settleReasons, withReasons } from './brewing.ts'
+import { TECHNIQUES_PROMPT } from './techniques.ts'
 import { ONLINE_PROPERTY, cleanIdentity, cleanPhoneFind, lookUpCoffee, lookupRequest, readCoffee, settleOnline } from './online.ts'
 import { bindingOf, issueTicket, ticketHolds } from './ticket.ts'
 
@@ -474,6 +480,7 @@ Deno.serve(async (req) => {
     .replace('{shelf}', shelf.length ? shelf.map((c) => JSON.stringify(c)).join('\n') : 'empty')
     .replace('{request}', request)
     .replace('{grind_rule}', grindRule(grinder, scale, words, hasGrinds))
+    .concat(method === 'pourover' ? TECHNIQUES_PROMPT : '')
     .concat(explain ? REASONS_PROMPT : '')
 
   const content: unknown[] = []

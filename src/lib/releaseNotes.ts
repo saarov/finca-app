@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.20.3',
+    date: '2026-11-07',
+    notes: [
+      'Suggested pour-overs now draw on the named ways of brewing a V60: Hoffmann’s, Kasuya’s 4:6, Rao’s, Winton’s five pours, and a double bloom for very fresh beans. The summary says which one, and what to do with your hands between pours.',
+    ],
+  },
+  {
     version: 'v1.20.2',
     date: '2026-11-06',
     notes: [

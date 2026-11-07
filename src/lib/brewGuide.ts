@@ -35,9 +35,9 @@ import { round } from './format'
  * here has one, and these are the names the overview credits for it.
  */
 export const SOURCES: Record<string, string[]> = {
-  bloom: ['Barista Hustle', 'James Hoffmann'],
+  bloom: ['Barista Hustle', 'James Hoffmann', 'Scott Rao', 'Standout Coffee'],
   split: ['Tetsu Kasuya’s 4:6 method'],
-  pours: ['Tetsu Kasuya’s 4:6 method', 'Barista Hustle'],
+  pours: ['Tetsu Kasuya’s 4:6 method', 'Barista Hustle', 'Matt Winton', 'Scott Rao'],
   strength: ['UC Davis Coffee Center research'],
   temperature: ['UC Davis Coffee Center research', 'James Hoffmann'],
   grind: ['Barista Hustle'],

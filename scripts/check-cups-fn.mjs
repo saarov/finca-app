@@ -191,6 +191,10 @@ const plain = await suggest({ method: 'pourover', saved_coffee: COFFEE })
 check(plain.status === 200 && !('cup' in plain.suggestion), 'a recipe, and nothing said about a cup')
 check(!/The cup they want/.test(promptOf(plain.asked)), 'the request does not mention one')
 check(unions(JSON.parse(plain.asked).tools.at(-1).input_schema) === 16, 'the tool has sixteen nullable fields, the most the API allows')
+check(
+  /Pour-over techniques with a name and a record/.test(promptOf(plain.asked)) && /The double bloom \(Standout Coffee\)/.test(promptOf(plain.asked)),
+  'a pour-over is asked with the named techniques beside it (techniques.ts)',
+)
 
 console.log('\nA cup chosen')
 for (const cup of ['clarity', 'sweetness', 'body']) {
@@ -222,6 +226,7 @@ for (const method of ['espresso', 'aeropress', 'frenchpress']) {
   const without = await suggest({ method, saved_coffee: COFFEE }, answerFor)
   out = await suggest({ method, saved_coffee: COFFEE, cup: 'body' }, answerFor)
   check(out.status === 200 && out.asked === without.asked && !('cup' in out.suggestion), `${method} has no cups: one sent with it changes nothing`)
+  check(!/Pour-over techniques/.test(promptOf(without.asked)), `and ${method} is not sent the pour-over techniques`)
 }
 
 console.log('\nA cup is not a coffee')
