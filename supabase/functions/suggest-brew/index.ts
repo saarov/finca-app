@@ -90,11 +90,24 @@ import { bindingOf, issueTicket, ticketHolds } from './ticket.ts'
  * draws, and a plan with a different number of stages would be dropped.
  */
 const METHODS: Record<string, string> = {
-  pourover: `Pour-over (V60 and similar). "ratio" is grams of water per gram of coffee (e.g. 16 for 1:16). "target_s" is the total brew time including drawdown. You may give "pours": a staged plan of 1 to 5 pours, the first being the bloom, each with the cumulative grams of water on the scale when that pour ends (the last equals the full brew water, which is dose × ratio, less any ice) and the second it starts (the bloom at 0). Also give "drawdown_at_s", when the last pour is done and the bed drains, before target_s. Leave "pours" null for a simple one-go brew. Pour-over can be brewed iced (Japanese method): set "iced" and "ice_pct", the share of the recipe's total water that goes in the carafe as ice (10–70; 30–40 is usual) — the dose × ratio stays the whole recipe, and the pours add up to the rest.`,
+  pourover: `Pour-over (V60 and similar). "ratio" is grams of water per gram of coffee (e.g. 16 for 1:16). "target_s" is the total brew time including drawdown. You may give "pours": a staged plan of 1 to 5 pours, the first being the bloom, each with the cumulative grams of water on the scale when that pour ends (the last equals the full brew water, which is dose × ratio, less any ice) and the second it starts (the bloom at 0). Also give "drawdown_at_s", when the last pour is done and the bed drains, before target_s. Each pour's "how" and "drawdown_how" say what the hands do at that step (a swirl, a stir, a spin, how to pour), shown on the timer as it happens. Leave "pours" null for a simple one-go brew. Pour-over can be brewed iced (Japanese method): set "iced" and "ice_pct", the share of the recipe's total water that goes in the carafe as ice (10–70; 30–40 is usual) — the dose × ratio stays the whole recipe, and the pours add up to the rest.`,
   espresso: `Espresso. "ratio" is grams of liquid in the cup per gram of dry coffee (e.g. 2 for a 1:2 shot). "target_s" is the shot time in seconds. No stages, no ice.`,
   aeropress: `AeroPress. "ratio" is grams of water per gram of coffee. "target_s" is the total time until the press is finished. You may give "stage_starts": exactly three start times in seconds for its stages in order — Pour (always 0), Steep, Press — each at least 5 s after the one before and before target_s. No ice.`,
   frenchpress: `French press. "ratio" is grams of water per gram of coffee. "target_s" is the total time until plunging. You may give "stage_starts": exactly three start times in seconds for its stages in order — Pour (always 0), Steep, Break crust — each at least 5 s after the one before and before target_s. No ice.`,
 }
+
+/**
+ * What the hands do at each step, for the timer to say while it runs.
+ *
+ * A technique is half in the hands: Rao's hard spin in the bloom and his
+ * gentle one after, Hoffmann's stir, Winton's high stream. The plan held only
+ * times and weights, so all of that went into the summary, read once before
+ * Start and gone by the second pour. Each step now carries its own line, shown
+ * under the stage's name on the Brew tab and in the overview. Short, because
+ * it shares that line with the bloom's countdown at the width of a phone.
+ */
+const HOW =
+  'What to do with your hands at this pour, as a short instruction of at most 40 characters, no full stop: "Swirl hard, then rest", "Pour low, centre out", "Gentle spin after". Empty when there is nothing to it beyond pouring to the weight.'
 
 const TOOL = {
   name: 'suggest_recipe',
@@ -171,11 +184,18 @@ const TOOL = {
           properties: {
             at_s: { type: 'integer' },
             water_g: { type: 'number' },
+            // Plain strings, empty for nothing to say, and never nullable:
+            // the tool is at the API's limit of those (see cups.ts).
+            how: { type: 'string', description: HOW },
           },
-          required: ['at_s', 'water_g'],
+          required: ['at_s', 'water_g', 'how'],
         },
       },
       drawdown_at_s: { type: ['integer', 'null'], description: 'Pour-over only.' },
+      drawdown_how: {
+        type: 'string',
+        description: `Pour-over with pours only: what to do while the bed drains, the same way as a pour's "how". Empty otherwise.`,
+      },
       stage_starts: {
         type: ['array', 'null'],
         items: { type: 'integer' },
@@ -212,6 +232,7 @@ const TOOL = {
       'ice_pct',
       'pours',
       'drawdown_at_s',
+      'drawdown_how',
       'stage_starts',
       'shelf_coffee_id',
       'label',

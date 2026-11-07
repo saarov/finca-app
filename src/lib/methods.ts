@@ -45,7 +45,22 @@ export interface Stage {
    * where the duration itself is the instruction — a bloom, or a steep.
    */
   countdown?: boolean
+  /**
+   * The method's own words for the stage. Nothing has shown these since the
+   * stage list went in August; they are kept because a saved brew carries
+   * them, not because anything reads them.
+   */
   hint?: string
+  /**
+   * What the hands do at this stage, from a suggested recipe: "Swirl hard,
+   * then rest". Shown under the stage's name while it runs and in the
+   * overview. Only Claude writes it (`pourPlan`), so a plan built by hand
+   * says nothing rather than the generic `hint`, which on a pour that has
+   * since stopped being the last would say "Finish to full weight" wrongly.
+   * Kept through edits: a spin after a pour is still right when the pour's
+   * weight moves, and a pour added by hand has none.
+   */
+  how?: string
 }
 
 export interface MethodDef {
@@ -380,13 +395,18 @@ const FINAL_POUR_HINT = 'Finish to full weight'
  * the pours are counted with the same labels `addPour` gives them. The last
  * pour lands on the full weight whatever the share it was given.
  */
-export function pourPlan(pours: { atS: number; waterPct: number }[], drawdownAtS: number): Stage[] {
+export function pourPlan(
+  pours: { atS: number; waterPct: number; how?: string }[],
+  drawdownAtS: number,
+  drawdownHow?: string,
+): Stage[] {
   const own = METHODS.pourover.stages
   const bloom = own.find((s) => s.id === 'bloom')!
   const drawdown = own.find((s) => s.id === 'drawdown')!
   const stages: Stage[] = pours.map((pour, i) => {
     const waterPct = i === pours.length - 1 ? 1 : pour.waterPct
-    if (i === 0) return { ...bloom, atS: pour.atS, waterPct }
+    const how = pour.how ? { how: pour.how } : {}
+    if (i === 0) return { ...bloom, atS: pour.atS, waterPct, ...how }
     const last = i === pours.length - 1
     return {
       id: `pour${i}`,
@@ -395,9 +415,10 @@ export function pourPlan(pours: { atS: number; waterPct: number }[], drawdownAtS
       atS: pour.atS,
       waterPct,
       hint: last ? FINAL_POUR_HINT : POUR_HINT,
+      ...how,
     }
   })
-  stages.push({ ...drawdown, atS: drawdownAtS })
+  stages.push({ ...drawdown, atS: drawdownAtS, ...(drawdownHow ? { how: drawdownHow } : {}) })
   return stages
 }
 

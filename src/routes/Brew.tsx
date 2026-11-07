@@ -1138,6 +1138,9 @@ function StageReadout({
   // Only stages whose duration is itself the instruction get a countdown, and
   // only toward a stage that has a time to count toward.
   const countdownTo = stage?.countdown && !overTarget && nextStage?.atS !== null ? nextStage : null
+  const countdown = countdownTo
+    ? `${countdownTo.label} in ${Math.max(0, Math.ceil((countdownTo.atS ?? 0) - elapsedS))}s`
+    : null
 
   return (
     /*
@@ -1160,10 +1163,21 @@ function StageReadout({
         <div className="tnum text-sm text-overrun">
           {formatDelta(elapsedS - targetS)} {overrunLabel}
         </div>
-      ) : countdownTo ? (
-        <div className="tnum text-sm text-muted">
-          {countdownTo.label} in {Math.max(0, Math.ceil((countdownTo.atS ?? 0) - elapsedS))}s
+      ) : stage?.how ? (
+        /*
+          What the hands do, from a suggested recipe, in the place the target
+          would be: the target is still on the clock face, and the step is
+          the thing to act on now. It shares the line with the bloom's
+          countdown rather than taking a line of its own, so a running brew
+          still fits on one screen; at a phone's width the two can wrap, and
+          balanced they wrap as two even lines.
+        */
+        <div className="tnum max-w-xs text-balance text-center text-sm text-muted">
+          <span className="text-ink">{stage.how}</span>
+          {countdown && ` · ${countdown}`}
         </div>
+      ) : countdown ? (
+        <div className="tnum text-sm text-muted">{countdown}</div>
       ) : targetS !== null ? (
         <div className="tnum text-sm text-muted">{formatClock(targetS)} target</div>
       ) : (

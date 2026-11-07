@@ -21,11 +21,12 @@
  *
  * A plan is one to five pours, the bloom first and at 0, one temperature, and
  * no field for what the hands do between pours. So a technique goes in as its
- * pours, and the swirl, the stir and the height of the kettle go in the
- * summary, the one place they can be said. That is also why a technique with
+ * pours, and the swirl, the stir and the height of the kettle go in each
+ * step's `how` (see `HOW` in index.ts), which the timer shows as the step
+ * comes round. That is also why a technique with
  * more than five pours, or one that changes the water's temperature half way
  * (Kasuya's hybrid recipes for the Switch), is not on the list. The second
- * bloom of a double bloom shows on the tab as "First pour"; the summary is
+ * bloom of a double bloom shows on the tab as "First pour"; its `how` is
  * what says it is a bloom.
  *
  * ## The sources, and how far each was read
@@ -58,7 +59,8 @@ const TECHNIQUES = `Pour-over techniques with a name and a record. Build the pla
 Choosing among them:
 - A gentler technique (Hoffmann's V60, Rao's) suits a cup wanted clean and bright; Kasuya's 4:6 with a smaller first pour, a sweeter cup; more, smaller pours (the one-cup, Winton's, 4:6 with three last pours), a fuller one. A double bloom is for coffee that is very fresh, which means days off roast is given and is low.
 - What they have brewed of this coffee before comes first: if their best-rated brew of it used a plan, keep its shape and move the figures.
-- In the summary, name the technique plainly when you built from one ("a double bloom", "Kasuya's 4:6"), and say in a sentence what the hands do that the timer cannot show: the swirl after the bloom, a stir, a gentle spin, pouring low. Never name one you did not follow.`
+- What the hands do goes on the step it belongs to, in "how": the swirl on the bloom, the gentle spin on the pour it follows, a stir or a last swirl in "drawdown_how". The second bloom of a double bloom says it is a bloom there. Only what the technique you built from does; a step with nothing to it is empty.
+- In the summary, name the technique plainly when you built from one ("a double bloom", "Kasuya's 4:6"). Never name one you did not follow.`
 
 /** Appended to the prompt for a pour-over. */
 export const TECHNIQUES_PROMPT = `\n\n${TECHNIQUES}`

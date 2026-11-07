@@ -47,11 +47,12 @@ const RECIPE = {
   iced: false,
   ice_pct: null,
   pours: [
-    { at_s: 0, water_g: 45, why: 'A long bloom lets the gas out of a fresh light roast, so the rest extracts evenly.', basis: 'bloom' },
-    { at_s: 45, water_g: 140, why: 'A bigger share early leans the cup towards its acidity.', basis: 'split' },
-    { at_s: 85, water_g: 240, why: 'This one is here because the moon is waxing.', basis: 'astrology' },
+    { at_s: 0, water_g: 45, how: 'Swirl hard, then rest.', why: 'A long bloom lets the gas out of a fresh light roast, so the rest extracts evenly.', basis: 'bloom' },
+    { at_s: 45, water_g: 140, how: '', why: 'A bigger share early leans the cup towards its acidity.', basis: 'split' },
+    { at_s: 85, water_g: 240, how: 'Pour low and steady, then a gentle spin, then stand back and let it go for as long as it wants', why: 'This one is here because the moon is waxing.', basis: 'astrology' },
   ],
   drawdown_at_s: 115,
+  drawdown_how: 'Stir once each way, swirl as it drains',
   reasons: {
     ratio: { why: 'More water to the gram keeps it light, sweet and tea-like.', basis: 'strength' },
     temp: { why: 'Hot, because a light roast needs it to give up its sweetness.', basis: 'temperature' },
@@ -151,10 +152,10 @@ for (const theme of ['light', 'dark']) {
 
   check((await rows.count()) === 4, 'four steps: a bloom, two pours and the drawdown')
   const read = async (label) => (await row(label).innerText()).replace(/\s+/g, ' ')
-  check(/^0:00 Bloom to 45 g Pour 45 g and let it sit\. Next pour from 0:45\./.test(await read('Bloom')), `the bloom: when, how much, and when the next comes (${(await read('Bloom')).slice(0, 70)})`)
+  check(/^0:00 Bloom to 45 g Pour 45 g\. Swirl hard, then rest\. Next pour from 0:45\./.test(await read('Bloom')), `the bloom: when, how much, what the hands do, and when the next comes (${(await read('Bloom')).slice(0, 70)})`)
   check(/^0:45 First pour to 140 g Add 95 g\. Next pour from 1:25\./.test(await read('First pour')), 'a pour says what it adds, with what the scale will read beside its name')
-  check(/^1:25 Second pour to 240 g Add 100 g\. It drains from 1:55\./.test(await read('Second pour')), 'the last pour says when the draining starts')
-  check(/^1:55 Drawdown Let it drain\. Done at about 2:50\./.test(await read('Drawdown')), 'the drawdown says when it is done')
+  check(/^1:25 Second pour to 240 g Add 100 g\. It drains from 1:55\./.test(await read('Second pour')), 'the last pour says when the draining starts, and an instruction too long for the line is left out')
+  check(/^1:55 Drawdown Stir once each way, swirl as it drains\. Done at about 2:50\./.test(await read('Drawdown')), 'the drawdown says what the hands do and when it is done')
 
   const bar = await row('First pour').locator('span.bg-water').last().evaluate((el) => {
     const track = el.parentElement.getBoundingClientRect().width
@@ -167,7 +168,7 @@ for (const theme of ['light', 'dark']) {
   check(!/moon is waxing/.test(text), 'a reason resting on something this build cannot credit is not shown')
   check(/1:16 More water to the gram/.test(text.replace(/\s+/g, ' ')) && /96 °C Hot, because/.test(text.replace(/\s+/g, ' ')), 'the ratio and the temperature are explained by their figures')
   check(
-    /Claude’s notes draw on UC Davis Coffee Center research, James Hoffmann, Barista Hustle and Tetsu Kasuya’s 4:6 method\./.test(text),
+    /Claude’s notes draw on UC Davis Coffee Center research, James Hoffmann, Barista Hustle, Scott Rao, Standout Coffee and Tetsu Kasuya’s 4:6 method\./.test(text),
     'and the sources behind the notes are credited, each once',
   )
   if (shots) {
@@ -206,7 +207,19 @@ for (const theme of ['light', 'dark']) {
       () => check(false, 'Start at its foot closes the sheet and starts the count-in'),
     )
     check((await link.count()) === 0, 'the way in is gone once the brew is under way')
-    await cancel.click()
+    // Past the count-in, the bloom's instruction is on the timer, beside its
+    // countdown. Then the brew is thrown away, so nothing is saved.
+    await cancel.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {})
+    const readout = page.getByText('Swirl hard, then rest', { exact: true })
+    await readout.waitFor({ timeout: 4000 }).catch(() => {})
+    const line = (await readout.count()) ? await readout.locator('..').innerText() : ''
+    check(/^Swirl hard, then rest · First pour in \d+s$/.test(line), `the running bloom says what to do and counts down to the next pour (${line})`)
+    await page.screenshot({ path: `.shots/overview-running-${theme}.png` })
+    await page.getByRole('button', { name: 'Pause', exact: true }).click()
+    await page.getByRole('button', { name: 'Discard', exact: true }).first().click()
+    await page.waitForTimeout(400)
+    await page.getByRole('button', { name: 'Discard', exact: true }).last().click()
+    await page.waitForTimeout(600)
 
     // A plan built by hand: the same sheet, no notes.
     await page.getByRole('button', { name: 'French press', exact: true }).click()

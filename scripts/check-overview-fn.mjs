@@ -128,7 +128,8 @@ for (const source of ['UC Davis Coffee Center', 'Hoffmann', 'Kasuya', 'Barista H
 const fields = Object.keys(schema.properties)
 check(fields.indexOf('reasons') === fields.indexOf('drawdown_at_s') + 1, 'the reasons are asked for straight after the plan they explain')
 const pour = schema.properties.pours.anyOf[0].items
-check(pour.required.join() === 'at_s,water_g,why,basis' && pour.properties.basis.enum.includes('none'), 'each pour is asked why, and what that rests on, with "none" allowed')
+check(pour.required.join() === 'at_s,water_g,how,why,basis' && pour.properties.basis.enum.includes('none'), 'each pour is asked what the hands do, why, and what that rests on, with "none" allowed')
+check(schema.properties.drawdown_how?.type === 'string' && schema.required.includes('drawdown_how'), 'and the drawdown what the hands do, as a plain string')
 check(unions(schema) === 16 && loose(schema) === 0, `still sixteen nullable fields and none optional (${unions(schema)}, ${loose(schema)})`)
 
 const [bloom, second, third] = out.suggestion.pours

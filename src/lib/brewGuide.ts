@@ -175,6 +175,8 @@ export interface OverviewStep {
   /** The water in the brewer before and after, as shares of the whole, for the bar. */
   from: number
   to: number
+  /** What the hands do, from a suggested recipe (`Stage.how`). */
+  how: string | null
 }
 
 export interface Overview {
@@ -209,6 +211,7 @@ export function overviewOf(setup: BrewSetup): Overview {
       addG: step.pourTo === null ? null : Math.max(0, step.pourTo - from),
       from: brewWaterG > 0 ? from / brewWaterG : 0,
       to: brewWaterG > 0 ? step.level / brewWaterG : 0,
+      how: stage.how ?? null,
     }
   })
   return {

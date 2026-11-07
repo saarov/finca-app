@@ -261,13 +261,23 @@ function Step({
  * What to do, in a sentence. The amount is what this pour adds, since the
  * total is already beside the name; the time is when the next thing
  * happens, since that is the moment to be ready for.
+ *
+ * A step from a suggested recipe can say what the hands do as well ("Swirl
+ * hard, then rest"), and then that stands in for the plain "let it sit" and
+ * "let it drain", which it would otherwise contradict.
  */
 function instruction(step: OverviewStep, next: OverviewStep | null, endS: number | null): string {
+  const how = step.how ? `${step.how}.` : null
   if (step.pourTo === null) {
-    return endS === null ? 'Let it drain.' : `Let it drain. Done at about ${formatClock(endS)}.`
+    const drain = how ?? 'Let it drain.'
+    return endS === null ? drain : `${drain} Done at about ${formatClock(endS)}.`
   }
   const first = step.from === 0
-  const pour = first ? `Pour ${step.addG} g and let it sit.` : `Add ${step.addG} g.`
+  const pour = how
+    ? `${first ? 'Pour' : 'Add'} ${step.addG} g. ${how}`
+    : first
+      ? `Pour ${step.addG} g and let it sit.`
+      : `Add ${step.addG} g.`
   if (!next || next.atS === null) return pour
   return `${pour} ${next.pourTo === null ? 'It drains' : 'Next pour'} from ${formatClock(next.atS)}.`
 }

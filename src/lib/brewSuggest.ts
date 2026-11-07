@@ -522,8 +522,8 @@ export function toSetup(method: MethodId, raw: Record<string, unknown>): BrewSet
 function pourStages(raw: Record<string, unknown>, targetS: number, brewWater: number) {
   if (!Array.isArray(raw.pours)) return null
   const pours = raw.pours
-    .map((pour) => ({ atS: num(pour?.at_s), waterG: num(pour?.water_g) }))
-    .filter((pour): pour is { atS: number | null; waterG: number } => pour.waterG !== null)
+    .map((pour) => ({ atS: num(pour?.at_s), waterG: num(pour?.water_g), how: stepHow(pour?.how) }))
+    .filter((pour): pour is { atS: number | null; waterG: number; how: string | undefined } => pour.waterG !== null)
   const range = METHODS.pourover.pourRange!
   if (pours.length < range.min || pours.length > range.max || pours.length !== raw.pours.length) {
     return null
@@ -565,10 +565,25 @@ function pourStages(raw: Record<string, unknown>, targetS: number, brewWater: nu
   return {
     timed,
     stages: pourPlan(
-      pours.map((pour, i) => ({ atS: starts[i], waterPct: pour.waterG / total })),
+      pours.map((pour, i) => ({ atS: starts[i], waterPct: pour.waterG / total, how: pour.how })),
       drawdown,
+      stepHow(raw.drawdown_how),
     ),
   }
+}
+
+/**
+ * A step's "how" fit to sit under the stage's name, or nothing. The tool asks
+ * for forty characters with no full stop; this keeps a longer one from
+ * pushing the running screen past one page (v1.20.1 made it fit), and drops
+ * the stop either way, since the readout and the overview each punctuate it
+ * their own way. A sentence that runs well past the limit is not cut, which
+ * would leave half an instruction, but left out.
+ */
+function stepHow(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const text = raw.trim().replace(/\s+/g, ' ').replace(/[.。]+$/, '')
+  return text && text.length <= 56 ? text : undefined
 }
 
 /** The method's own stages at the suggested times, or null if they do not fit. */

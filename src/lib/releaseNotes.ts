@@ -42,7 +42,8 @@ export const RELEASES: Release[] = [
     version: 'v1.20.3',
     date: '2026-11-07',
     notes: [
-      'Suggested pour-overs now draw on the named ways of brewing a V60: Hoffmann’s, Kasuya’s 4:6, Rao’s, Winton’s five pours, and a double bloom for very fresh beans. The summary says which one, and what to do with your hands between pours.',
+      'Suggested pour-overs now draw on the named ways of brewing a V60: Hoffmann’s, Kasuya’s 4:6, Rao’s, Winton’s five pours, and a double bloom for very fresh beans. The summary says which one.',
+      'Each step of a suggested pour-over now tells you what to do with your hands, a swirl or a gentle spin, right under the timer as it comes round.',
     ],
   },
   {
