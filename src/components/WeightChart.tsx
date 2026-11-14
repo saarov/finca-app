@@ -4,6 +4,7 @@ import { formatClock } from '../lib/format'
 import type { Stage } from '../lib/methods'
 import { planIsTimed, planSteps } from '../lib/pourPlan'
 import { PourChartFrame } from './pour/PourChartFrame'
+import { swirlLabel } from './PourGraph'
 
 const WEIGHT_CHART_H = 168
 
@@ -18,7 +19,8 @@ const WEIGHT_CHART_H = 168
  * can be seen on the saved brew, which the curve on its own never showed.
  *
  * There is no playhead, because the brew is over; the dot sits where the
- * scale's line ends. A brew with no timed plan has nothing to mark the side
+ * scale's line ends. A swirl the scale saw keeps its mark, a short wave over
+ * the line, where the live graph put it. A brew with no timed plan has nothing to mark the side
  * with, so the one mark is what ended up on the scale.
  *
  * Under it, the two figures worth having that the line does not say out
@@ -60,12 +62,13 @@ export function WeightChart({
   return (
     <div className="rounded-lg bg-surface px-5 pb-4 pt-5 shadow-sm">
       <PourChartFrame
-        label={`Weight over the brew: ${total} grams after ${formatClock(curveSpanS)}`}
+        label={`Weight over the brew: ${total} grams after ${formatClock(curveSpanS)}${swirlLabel(curve.swirls ?? [])}`}
         height={WEIGHT_CHART_H}
         steps={steps}
         topG={topG}
         spanS={spanS}
         poured={curve.g}
+        swirls={curve.swirls}
         stepS={curve.stepS}
         backdrop="surface"
         endMarkG={total}

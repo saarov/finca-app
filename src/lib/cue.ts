@@ -104,6 +104,28 @@ export function cueStop(): void {
   haptic({ notification: 'success' }, [30, 60, 30])
 }
 
+/**
+ * The scale has seen a swirl. Said while the brewer is still in the hand, so
+ * it is the quietest thing here: two short high ticks, softer than the tare's
+ * beep, and the soft tap. It answers "did it notice?", it does not ask for
+ * anything.
+ */
+export function cueSwirl(): void {
+  tone(990, 0.07, 0.05)
+  window.setTimeout(() => tone(1320, 0.09, 0.05), 90)
+  haptic({ impact: 'soft' }, 12)
+}
+
+/**
+ * The step said to swirl and the scale has seen none. A nudge, not an alarm:
+ * one low soft note and a light tap, well under a stage cue, so a swirl
+ * skipped on purpose costs a glance and nothing more.
+ */
+export function cueNudge(): void {
+  tone(520, 0.14, 0.05)
+  haptic({ impact: 'light' }, 12)
+}
+
 /** The target time has just been reached; the counter is now running over. */
 export function cueTarget(): void {
   tone(880, 0.16)

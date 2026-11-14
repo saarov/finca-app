@@ -67,6 +67,11 @@ export interface PourChartProps {
   stepS?: number
   /** What the chart stands on, for the ring that lifts the dot off the lines. */
   backdrop: 'ground' | 'surface'
+  /**
+   * Swirls the scale saw, in seconds of brew time (scale/swirl.ts). Each is
+   * marked over the line where it happened.
+   */
+  swirls?: readonly { s: number; e: number }[]
   /** With no plan to mark the side, the one weight worth marking. */
   endMarkG?: number | null
   /** Draw the outline in, for a graph arriving as the brew starts. */
@@ -80,6 +85,21 @@ const PAD = { top: 24, bottom: 22, left: 4 }
  * beside the top mark.
  */
 const GUTTER = 54
+/** The swirl mark: how wide, and how far each wave rises and falls. */
+const SWIRL_MARK_W = 18
+const SWIRL_MARK_RISE = 3.5
+
+/** Three waves, centred on (cx, cy). */
+function swirlWave(cx: number, cy: number): string {
+  const half = SWIRL_MARK_W / 6
+  let d = `M${(cx - SWIRL_MARK_W / 2).toFixed(1)} ${cy.toFixed(1)}`
+  for (let i = 0; i < 6; i++) {
+    const rise = i % 2 === 0 ? -SWIRL_MARK_RISE : SWIRL_MARK_RISE
+    d += ` q${(half / 2).toFixed(2)} ${rise * 2} ${half.toFixed(2)} 0`
+  }
+  return d
+}
+
 const MARK_LINE = 15
 const TICK_ROOM = 34
 
@@ -101,6 +121,7 @@ export function PourChart({
   poured = [],
   stepS = 0.5,
   backdrop,
+  swirls = [],
   endMarkG = null,
   drawIn = false,
 }: PourChartProps) {
@@ -287,6 +308,23 @@ export function PourChart({
     )
   }, [width, marks, steps, planPoints, x, y, plotBottom, plotRight, spanS, currentIndex, currentPour, drawIn])
 
+  // Each swirl as a place to draw its mark: over the middle of it, a little
+  // above the line, which by then has been drawn straight through it (see
+  // `CurveRecorder.swirl`). One with no reading under it, a swirl done with
+  // the brewer lifted off just before the stop, stands over the last reading
+  // before it.
+  const swirlMarks = swirls.map((swirl) => {
+    const mid = (swirl.s + swirl.e) / 2
+    let g: number | null = null
+    for (let i = Math.min(readings.length - 1, Math.round(mid / stepS)); i >= 0 && g === null; i--) g = readings[i].g
+    return {
+      key: swirl.s,
+      // Kept clear of both edges and of the top, whatever it is over.
+      x: Math.min(Math.max(x(mid), plotLeft + SWIRL_MARK_W / 2), plotRight - SWIRL_MARK_W / 2),
+      y: Math.max(8, yReading(g ?? 0) - 13),
+    }
+  })
+
   const playX = playheadS === null ? null : x(playheadS)
   const dot = lastReading
     ? { x: x(lastReading.s), y: yReading(lastReading.g), fill: 'var(--accent)' }
@@ -406,6 +444,23 @@ export function PourChart({
               strokeLinecap="round"
             />
           )}
+
+          {/* A swirl: a short wave over the line where the brewer was spun.
+              A wave because that is what the reading did, and because nothing
+              else on the graph is one, so it needs no key. Drawn twice, the
+              first time wide and in the colour of what the chart stands on,
+              which lifts it off the plan's outline and the playhead where it
+              crosses them. Plain coordinates and no transform: this graph has
+              been caught out before by what Safari will not draw. */}
+          {swirlMarks.map((mark) => {
+            const d = swirlWave(mark.x, mark.y)
+            return (
+              <g key={mark.key} className="swirl-mark" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path d={d} stroke={backdrop === 'surface' ? 'var(--surface)' : 'var(--ground)'} strokeWidth={5.5} />
+                <path d={d} stroke="var(--accent)" strokeWidth={1.75} />
+              </g>
+            )
+          })}
 
           {dot && (
             <circle

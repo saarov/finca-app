@@ -10,11 +10,13 @@ import {
 } from 'react'
 import { interruptedTimer, useBrewSession } from './brewSession'
 import { nativeApp } from './native'
-import { cueStart, cueStop, cueTare, primeAudio } from './cue'
+import { cueStart, cueStop, cueSwirl, cueTare, primeAudio } from './cue'
 import { elapsedMsOf, type TimerState } from './useTimer'
 import { CurveRecorder, type WeightCurve } from './scale/curve'
 import { PUT_BACK_MS, StopWatcher } from './scale/autoStop'
-import { iceSplit, targetWaterG } from './methods'
+import { asSwirls } from './scale/curve'
+import { SwirlWatcher, swirlKind, swirlWindows, type Swirl, type SwirlKind, type SwirlWindows } from './scale/swirl'
+import { iceSplit, stageWaterG, targetWaterG } from './methods'
 import type { ScaleReading } from './scale/reading'
 import type { ScaleDevice, ScaleLink } from './scale/link'
 import type { ScaleModel } from './scale/models'
@@ -82,6 +84,17 @@ interface ScaleValue {
   waiting: boolean
   arm: () => void
   disarm: () => void
+  /**
+   * The swirls of this brew that are over (scale/swirl.ts), in brew time, for
+   * the graph to mark. Pour-over only, and only the bloom's and the final one.
+   */
+  swirls: readonly Swirl[]
+  /**
+   * The swirl the scale has most lately recognised, from the moment it is
+   * sure, which is while the brewer is still moving: which one, and when in
+   * seconds of brew time. What the Brew tab says "seen" from.
+   */
+  swirlSeen: { kind: SwirlKind; s: number } | null
   /** The brew's weight curve so far. The save sheet keeps it with the brew. */
   curve: () => WeightCurve | null
   /** Steps recorded so far, for drawing live. Changes identity as it grows. */
@@ -115,6 +128,11 @@ const ZEROED_G = 0.5
 const TARE_CONFIRM_MS = 3000
 /** The window flow is measured over. */
 const FLOW_WINDOW_MS = 1200
+/**
+ * This long after a swirl's last turn the reading is still coming to rest,
+ * and what looks like flow is the brewer settling.
+ */
+const SWIRL_REST_MS = 600
 
 /**
  * Whether there is any Bluetooth to reach for. The iOS app always has it;
@@ -157,6 +175,7 @@ function writeJSON(key: string, value: unknown): void {
 interface PersistedCurve {
   startedAt: number
   g: (number | null)[]
+  swirls?: Swirl[]
 }
 
 const ScaleContext = createContext<ScaleValue | null>(null)
@@ -178,6 +197,8 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   )
   const [autoStop, setAutoStopState] = useState<boolean>(() => readJSON<boolean>(AUTO_STOP_KEY) ?? true)
   const [autoStopped, setAutoStopped] = useState<{ at: number; plateauG: number } | null>(null)
+  const [swirls, setSwirls] = useState<readonly Swirl[]>([])
+  const [swirlSeen, setSwirlSeen] = useState<{ kind: SwirlKind; s: number } | null>(null)
 
   const link = useRef<ScaleLink | null>(null)
   // Set when somebody disconnects on purpose, so coming back to the app does
@@ -207,7 +228,27 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   const watcher = useRef(new StopWatcher())
   // After a stop, until PUT_BACK_MS: the level that means the dripper is
   // back on, which takes the stop back.
-  const putBack = useRef<{ untilAt: number; aboveG: number } | null>(null)
+  const putBack = useRef<{ untilAt: number; aboveG: number; stoppedAt: number } | null>(null)
+
+  // What the swirl detector needs from the brew: a pour-over again, and the
+  // weights between which each of the two swirls happens. Read off the plan
+  // when there is one (the bloom's is before the second pour is half in),
+  // off the brew water when there is not. Unlike the stop there is no switch:
+  // seeing a swirl stops nothing and changes nothing but the line it was on.
+  const pourover = setup.method === 'pourover'
+  const brewWaterG = iceSplit(targetWaterG(setup.doseG, setup.ratio), setup.iced, setup.icePct).brewWaterG
+  const swirlFor = useRef<SwirlWindows | null>(null)
+  swirlFor.current = useMemo(() => {
+    if (!pourover || brewWaterG <= 0) return null
+    const levels = setup.useStages
+      ? setup.stages.map((stage) => stageWaterG(stage, brewWaterG)).filter((g): g is number => g !== null)
+      : []
+    return swirlWindows(levels, brewWaterG)
+  }, [pourover, brewWaterG, setup.useStages, setup.stages])
+  const swirlWatcher = useRef(new SwirlWatcher())
+  // The swirl under way, once it has been recognised, so that the kind it was
+  // given then is the kind it is filed under when it ends.
+  const swirlNow = useRef<SwirlKind | null>(null)
 
   const recorder = useRef(new CurveRecorder())
   const recordingFor = useRef<number | null>(null)
@@ -243,10 +284,11 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     const kept = readJSON<PersistedCurve>(CURVE_KEY)
     const interrupted = interruptedTimer()
     if (kept && interrupted && kept.startedAt === interrupted.startedAt) {
-      recorder.current.load(kept.g)
+      recorder.current.load(kept.g, asSwirls(kept.swirls))
       recordingFor.current = kept.startedAt
       awaitingTimer.current = true
       setLiveSteps(recorder.current.steps.slice())
+      setSwirls(recorder.current.swirls)
     } else if (kept) {
       writeJSON(CURVE_KEY, null)
     }
@@ -267,6 +309,10 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
       watcher.current.reset()
       putBack.current = null
       setAutoStopped(null)
+      swirlWatcher.current.reset()
+      swirlNow.current = null
+      setSwirls([])
+      setSwirlSeen(null)
     }
     if (startedAt !== null) recordingFor.current = startedAt
   }, [startedAt])
@@ -274,6 +320,16 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   /* ---------------------------------------------------------------------- */
   /* Readings                                                                */
   /* ---------------------------------------------------------------------- */
+
+  // The curve and its swirls into storage, tied to the run they belong to.
+  const persistCurve = useCallback((runStartedAt: number) => {
+    const marked = recorder.current.swirls
+    writeJSON(CURVE_KEY, {
+      startedAt: runStartedAt,
+      g: recorder.current.steps.slice(),
+      ...(marked.length > 0 ? { swirls: marked.slice() } : {}),
+    } satisfies PersistedCurve)
+  }, [])
 
   const onReading = useCallback((reading: ScaleReading) => {
     if (reading.kind === 'battery') {
@@ -329,6 +385,20 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
       if (now > back.untilAt) putBack.current = null
       else if (g >= back.aboveG) {
         putBack.current = null
+        // Off the scale for long enough to be taken for the end, and back:
+        // that was the final swirl, done in the hand. The stop's own cue has
+        // sounded and the brew carrying on says the rest, so it is noted and
+        // marked without a second sound. The time off the scale counts as
+        // brewing once the stop is taken back, so the swirl runs from the
+        // stop to now on that clock.
+        if (swirlFor.current) {
+          const from = back.stoppedAt - state.startedAt - state.pausedTotal
+          const to = now - state.startedAt - state.pausedTotal
+          recorder.current.swirl(from, to, 'final')
+          setSwirls(recorder.current.swirls)
+          setSwirlSeen({ kind: 'final', s: to / 1000 })
+          persistCurve(state.startedAt)
+        }
         keepBrewingRef.current()
         return
       }
@@ -345,26 +415,70 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
         pauseTimer.current(verdict.at)
         // The few seconds of making sure are the dripper off, not the brew.
         recorder.current.trimTo(elapsedMsOf(state, verdict.at))
-        const steps = recorder.current.steps.slice()
-        setLiveSteps(steps)
-        writeJSON(CURVE_KEY, { startedAt: state.startedAt, g: steps } satisfies PersistedCurve)
+        setLiveSteps(recorder.current.steps.slice())
+        setSwirls(recorder.current.swirls)
+        persistCurve(state.startedAt)
         setFlow(null)
         timerState.current = { ...state, status: 'paused', pausedAt: verdict.at }
-        putBack.current = { untilAt: now + PUT_BACK_MS, aboveG: verdict.plateauG - verdict.dropG / 2 }
+        putBack.current = {
+          untilAt: now + PUT_BACK_MS,
+          aboveG: verdict.plateauG - verdict.dropG / 2,
+          stoppedAt: verdict.at,
+        }
         setAutoStopped({ at: verdict.at, plateauG: Math.round(verdict.plateauG * 10) / 10 })
         cueStop()
         return
       }
     }
 
+    // A swirl, if this is a pour-over and it is one of the two looked for.
+    // Recognised while it is still going, which is when the phone says so;
+    // over a second and a half after the last of it, which is when the line
+    // it left on the curve is drawn straight and the graph gets its mark.
+    let swirling = false
+    const windows = swirlFor.current
+    if (windows) {
+      const seen = swirlWatcher.current.feed(now, g)
+      if (seen.kind === 'swirling') {
+        if (seen.fresh) {
+          swirlNow.current = swirlKind(seen.levelG, windows)
+          if (swirlNow.current) {
+            setSwirlSeen({ kind: swirlNow.current, s: elapsedMsOf(state, now) / 1000 })
+            cueSwirl()
+          }
+        }
+        swirling = swirlNow.current !== null && now - seen.lastTurnAt <= SWIRL_REST_MS
+      } else if (seen.kind === 'swirl') {
+        const kind = seen.told ? swirlNow.current : swirlKind(seen.levelG, windows)
+        swirlNow.current = null
+        if (kind) {
+          recorder.current.swirl(elapsedMsOf(state, seen.startAt), elapsedMsOf(state, seen.endAt), kind)
+          setSwirls(recorder.current.swirls)
+          setLiveSteps(recorder.current.steps.slice())
+          persistCurve(state.startedAt)
+          if (!seen.told) {
+            // A lift is only known for a swirl once the brewer is back.
+            setSwirlSeen({ kind, s: elapsedMsOf(state, now) / 1000 })
+            cueSwirl()
+          }
+          // The readings the flow was being worked out from are the swirl's.
+          recent.current = []
+        }
+      }
+    }
+
     // Flow over a short trailing window, from the readings themselves rather
-    // than from whatever the scale's own extra bytes might mean.
+    // than from whatever the scale's own extra bytes might mean. Not through
+    // a swirl: the weight being thrown about is not water arriving, and the
+    // figure beside the clock would flick to ten grams a second and back.
     const trail = recent.current
     trail.push({ at: now, grams: g })
     while (trail.length > 0 && now - trail[0].at > FLOW_WINDOW_MS) trail.shift()
     const oldest = trail[0]
     const span = (now - oldest.at) / 1000
-    if (span >= 0.6) {
+    if (swirling) {
+      setFlow(0)
+    } else if (span >= 0.6) {
       const rate = (g - oldest.grams) / span
       setFlow(Math.max(0, Math.round(rate * 10) / 10))
     }
@@ -377,9 +491,9 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     }
     if (now - lastPersist.current > 2000) {
       lastPersist.current = now
-      writeJSON(CURVE_KEY, { startedAt: state.startedAt, g: recorder.current.steps.slice() } satisfies PersistedCurve)
+      persistCurve(state.startedAt)
     }
-  }, [])
+  }, [persistCurve])
 
   /* ---------------------------------------------------------------------- */
   /* Connecting                                                              */
@@ -583,10 +697,12 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
       waiting,
       arm,
       disarm,
+      swirls,
+      swirlSeen,
       curve,
       liveSteps,
     }),
-    [status, device, grams, flow, battery, error, connect, choose, disconnect, forget, tare, autoStart, setAutoStart, autoStop, setAutoStop, autoStopped, keepBrewing, waiting, arm, disarm, curve, liveSteps],
+    [status, device, grams, flow, battery, error, connect, choose, disconnect, forget, tare, autoStart, setAutoStart, autoStop, setAutoStop, autoStopped, keepBrewing, waiting, arm, disarm, swirls, swirlSeen, curve, liveSteps],
   )
 
   return <ScaleContext.Provider value={value}>{children}</ScaleContext.Provider>

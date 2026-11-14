@@ -39,6 +39,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.21',
+    date: '2026-11-14',
+    notes: [
+      'With a scale, a pour-over now notices your swirls: the one in the bloom and the one after the last pour. A tick under the timer says it saw it, and each gets a small wave on the pour graph, kept with the brew.',
+      'A swirl no longer shows up as a burst of flow or a jagged line. And if a suggested recipe asks for a swirl and the scale sees none, it gives you a quiet nudge while there is still time.',
+    ],
+  },
+  {
     version: 'v1.20.4',
     date: '2026-11-07',
     notes: [

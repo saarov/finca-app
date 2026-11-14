@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { GrindInput } from '../components/GrindInput'
@@ -15,7 +15,7 @@ import {
   Ticker,
   revealAfterOpening,
 } from '../components/ui'
-import { IconChevron, IconSettings, IconSuggest } from '../components/Icons'
+import { IconCheck, IconChevron, IconSettings, IconSuggest } from '../components/Icons'
 import { SetupCard } from '../components/SetupCard'
 import { GrinderChoice } from '../components/GrinderChoice'
 import { GrinderHint } from '../components/GrinderHint'
@@ -28,6 +28,8 @@ import { prefetchPourChart } from '../components/pour/PourChartFrame'
 import { ScalePanel } from '../components/ScalePanel'
 import { useBrewSession } from '../lib/brewSession'
 import { useScale } from '../lib/scaleSession'
+import { NUDGE_FOR_S, swirlNudges } from '../lib/swirlNudge'
+import type { SwirlKind } from '../lib/scale/swirl'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
 import type { Grinder } from '../lib/types'
 import { cacheOwner } from '../lib/readCache'
@@ -50,7 +52,7 @@ import {
   targetWaterG,
   type Stage,
 } from '../lib/methods'
-import { cueCount, cueStage, cueTarget, primeAudio } from '../lib/cue'
+import { cueCount, cueNudge, cueStage, cueTarget, primeAudio } from '../lib/cue'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
 import { BrewOverview, OverviewTile } from '../components/BrewOverview'
@@ -174,6 +176,39 @@ export function Brew() {
 
   useStageCues(timer.running, timedStaged ? currentIndex : -1, overTarget)
 
+  // What the scale has made of the swirls, for the line under the stage. Two
+  // things it can say there, each for a few seconds and neither moving
+  // anything else on the screen: that it has just seen one, and, when a
+  // suggested recipe's step says to swirl and none has been seen with the
+  // moment for it going by, to give it one (lib/swirlNudge.ts). The second
+  // needs the scale connected: without it nobody knows whether the brewer
+  // was swirled, and saying so regardless would be nagging.
+  const seenSwirl = scale.swirlSeen
+  const justSwirled =
+    timer.started && seenSwirl !== null && elapsedS - seenSwirl.s > -1 && elapsedS - seenSwirl.s < SWIRL_SEEN_FOR_S
+  const nudges = useMemo(
+    () => (timedStaged && setup.method === 'pourover' ? swirlNudges(setup.stages, setup.targetS) : []),
+    [timedStaged, setup.method, setup.stages, setup.targetS],
+  )
+  const swirlDue =
+    scale.status === 'on' && timer.running
+      ? (nudges.find(
+          (nudge) =>
+            elapsedS >= nudge.dueS &&
+            elapsedS < nudge.dueS + NUDGE_FOR_S &&
+            seenSwirl?.kind !== nudge.kind &&
+            !scale.swirls.some((swirl) => swirl.k === nudge.kind),
+        )?.kind ?? null)
+      : null
+  useEffect(() => {
+    if (swirlDue) cueNudge()
+  }, [swirlDue])
+  const swirlNote: SwirlNoteValue | null = justSwirled
+    ? { say: 'seen', which: seenSwirl.kind }
+    : swirlDue
+      ? { say: 'nudge' }
+      : null
+
   // Up to the top the moment the brew begins: the count-in, the wait for the
   // first pour, or the clock itself (which the overview sheet's Start, or the
   // pour, can set going without the tab's button). Start sits under the
@@ -216,9 +251,11 @@ export function Brew() {
         overTarget={overTarget}
         targetS={targetS}
         overrunLabel={def.overrunLabel}
+        swirlNote={swirlNote}
       />
     ) : (
       <PlainReadout
+        swirlNote={swirlNote}
         ratio={setup.ratio}
         totalWater={brewWater}
         yieldMode={def.yieldMode}
@@ -396,6 +433,7 @@ export function Brew() {
             elapsedS={elapsedS}
             currentIndex={currentIndex}
             actual={scale.liveSteps}
+            swirls={scale.swirls}
             className="mt-1"
             compact={compact}
           />
@@ -1068,6 +1106,7 @@ function PlainReadout({
   elapsedS,
   targetS,
   overrunLabel,
+  swirlNote = null,
 }: {
   ratio: number
   totalWater: number
@@ -1076,6 +1115,7 @@ function PlainReadout({
   elapsedS: number
   targetS: number | null
   overrunLabel: string
+  swirlNote?: SwirlNoteValue | null
 }) {
   return (
     <div className="flex flex-col items-center gap-1.5">
@@ -1091,7 +1131,11 @@ function PlainReadout({
           1:{round(ratio, 1)}
         </div>
       </div>
-      {overTarget && targetS !== null ? (
+      {swirlNote ? (
+        <div className="text-sm text-muted">
+          <SwirlNote note={swirlNote} />
+        </div>
+      ) : overTarget && targetS !== null ? (
         <div className="tnum text-sm text-overrun">
           {formatDelta(elapsedS - targetS)} {overrunLabel}
         </div>
@@ -1115,6 +1159,7 @@ function StageReadout({
   overTarget,
   targetS,
   overrunLabel,
+  swirlNote = null,
 }: {
   stage: Stage | null
   nextStage: Stage | null
@@ -1124,6 +1169,7 @@ function StageReadout({
   overTarget: boolean
   targetS: number | null
   overrunLabel: string
+  swirlNote?: SwirlNoteValue | null
 }) {
   if (!started) {
     return (
@@ -1159,7 +1205,21 @@ function StageReadout({
         {stage?.label ?? 'Ready'}
         {water !== null && <span className="tnum text-muted"> · {water} g</span>}
       </div>
-      {overTarget && targetS !== null ? (
+      {swirlNote ? (
+        /*
+          What the scale has to say about the swirl, in the place of what the
+          hands were told to do, for the few seconds it says it: the step has
+          either just been done or is being asked for again. Ahead of the
+          overrun on purpose. The final swirl is often done with the clock
+          already past the target, and "seen" is over in five seconds where
+          the overrun has the rest of the brew. The countdown stays beside
+          it, since a swirl in the bloom is done against it.
+        */
+        <div className="tnum max-w-xs text-balance text-center text-sm text-muted">
+          <SwirlNote note={swirlNote} />
+          {countdown && ` · ${countdown}`}
+        </div>
+      ) : overTarget && targetS !== null ? (
         <div className="tnum text-sm text-overrun">
           {formatDelta(elapsedS - targetS)} {overrunLabel}
         </div>
@@ -1184,6 +1244,31 @@ function StageReadout({
         <div className="tnum text-sm text-muted">Pour to the weights below</div>
       )}
     </div>
+  )
+}
+
+/** How long "seen" stands under the stage after the scale recognises a swirl. */
+const SWIRL_SEEN_FOR_S = 5
+
+type SwirlNoteValue = { say: 'seen'; which: SwirlKind } | { say: 'nudge' }
+
+/**
+ * The swirl, as the scale has it: seen, with a tick, or asked for. A status,
+ * so a screen reader says it when it appears; the cue that comes with each
+ * (lib/cue.ts) is for everybody else, whose eyes are on the bed.
+ */
+function SwirlNote({ note }: { note: SwirlNoteValue }) {
+  return (
+    <span key={note.say} role="status" className="stage-in inline-flex items-center gap-1 align-bottom">
+      {note.say === 'seen' ? (
+        <>
+          <IconCheck className="h-3.5 w-3.5 shrink-0 text-good" strokeWidth={2.4} />
+          <span className="text-ink">{note.which === 'bloom' ? 'Bloom swirl' : 'Final swirl'}</span>
+        </>
+      ) : (
+        <span className="font-medium text-accent">Give it a swirl</span>
+      )}
+    </span>
   )
 }
 

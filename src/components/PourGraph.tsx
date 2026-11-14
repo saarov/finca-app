@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import type { Stage } from '../lib/methods'
 import { planLabel, planSteps } from '../lib/pourPlan'
 import { CURVE_STEP_S } from '../lib/scale/curve'
+import type { Swirl } from '../lib/scale/swirl'
+import { formatClock } from '../lib/format'
 import { PourChartFrame } from './pour/PourChartFrame'
 
 /**
@@ -47,6 +49,7 @@ export function PourGraph({
   elapsedS,
   currentIndex,
   actual = [],
+  swirls = [],
   className = 'mt-6',
   compact = false,
 }: {
@@ -61,9 +64,11 @@ export function PourGraph({
   currentIndex: number
   /** The scale's readings so far, one per curve step. Empty without a scale. */
   actual?: readonly (number | null)[]
+  /** The swirls the scale has seen so far, marked over the line. */
+  swirls?: readonly Swirl[]
 }) {
   const steps = useMemo(() => planSteps(stages, totalWaterG, targetS), [stages, totalWaterG, targetS])
-  const label = useMemo(() => planLabel(steps, stages), [steps, stages])
+  const label = useMemo(() => planLabel(steps, stages) + swirlLabel(swirls), [steps, stages, swirls])
 
   return (
     <div className={`w-full ${className}`}>
@@ -82,10 +87,17 @@ export function PourGraph({
         over={elapsedS >= targetS}
         currentIndex={currentIndex}
         poured={actual}
+        swirls={swirls}
         stepS={CURVE_STEP_S}
         backdrop="ground"
         drawIn
       />
     </div>
   )
+}
+
+/** The swirls in words, to go on the end of a graph's label. Nothing when there are none. */
+export function swirlLabel(swirls: readonly Swirl[]): string {
+  if (swirls.length === 0) return ''
+  return `. Swirled at ${swirls.map((swirl) => formatClock(Math.round(swirl.s))).join(' and ')}`
 }

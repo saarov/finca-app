@@ -1,3 +1,5 @@
+import type { Swirl } from './swirl'
+
 /**
  * What the scale read over the course of a brew, kept with the brew.
  *
@@ -20,6 +22,14 @@ export interface WeightCurve {
   stepS: number
   /** Grams, to a tenth, one per step from the start of the brew. */
   g: (number | null)[]
+  /**
+   * The swirls the scale saw (scale/swirl.ts), in seconds of brew time.
+   * Absent on a brew with none, and on every brew from before they were
+   * looked for. It rides in the curve rather than in a column of its own
+   * because it is only ever read beside it, and because a version of the app
+   * that does not know the key reads the curve exactly as before.
+   */
+  swirls?: Swirl[]
 }
 
 export const CURVE_STEP_S = 0.5
@@ -33,6 +43,7 @@ const BRIDGE_STEPS = 2
 
 export class CurveRecorder {
   private g: (number | null)[] = []
+  private swirled: Swirl[] = []
 
   /** Keeps the latest reading in each step. */
   record(elapsedMs: number, grams: number): void {
@@ -46,6 +57,43 @@ export class CurveRecorder {
 
   reset(): void {
     this.g = []
+    this.swirled = []
+  }
+
+  /**
+   * A swirl, from `fromMs` to `toMs` of brew time: noted, and the line drawn
+   * straight through it.
+   *
+   * While the brewer is being spun the scale reads its weight being thrown
+   * about, which is not water going in or coming out. Left in, it is a burst
+   * of spikes on the graph and, worse, the steepest second of the brew, so
+   * "Fastest pour" on the saved brew would report the swirl. The steps it
+   * covers are redrawn as a straight run from the reading before it to the
+   * reading after: level for a swirl on a settled bed, and the pour's own
+   * slope for one that began as the kettle lifted. A step with no reading
+   * stays one; a swirl does not invent the scale having been there.
+   */
+  swirl(fromMs: number, toMs: number, kind: Swirl['k']): void {
+    const stepMs = CURVE_STEP_S * 1000
+    const first = Math.max(0, Math.floor(fromMs / stepMs))
+    const last = Math.min(this.g.length - 1, Math.ceil(toMs / stepMs))
+    this.swirled = [...this.swirled, { s: Math.round(fromMs / 100) / 10, e: Math.round(toMs / 100) / 10, k: kind }]
+    if (last < first) return
+    let before = first - 1
+    while (before >= 0 && this.g[before] === null) before--
+    let after = last + 1
+    while (after < this.g.length && this.g[after] === null) after++
+    const from = before >= 0 ? this.g[before] : null
+    const to = after < this.g.length ? this.g[after] : null
+    // Nothing either side to draw between: one end is held across.
+    const a = from ?? to
+    const b = to ?? from
+    if (a === null || b === null) return
+    for (let i = first; i <= last; i++) {
+      if (this.g[i] === null) continue
+      const share = (i - before) / (after - before)
+      this.g[i] = Math.round((a + (b - a) * share) * 10) / 10
+    }
   }
 
   /**
@@ -56,10 +104,17 @@ export class CurveRecorder {
   trimTo(elapsedMs: number): void {
     const index = Math.ceil(elapsedMs / (CURVE_STEP_S * 1000))
     if (index < this.g.length) this.g.length = Math.max(0, index)
+    this.swirled = this.swirled.filter((swirl) => swirl.s * 1000 < elapsedMs)
   }
 
-  load(g: (number | null)[]): void {
+  load(g: (number | null)[], swirls: Swirl[] = []): void {
     this.g = g.slice()
+    this.swirled = swirls.slice()
+  }
+
+  /** The swirls so far. A new array each time one is added, so it can be state. */
+  get swirls(): readonly Swirl[] {
+    return this.swirled
   }
 
   /** The steps so far, for persisting and for drawing live. */
@@ -70,7 +125,13 @@ export class CurveRecorder {
   /** The curve to save, or null when there is nothing worth saving. */
   curve(): WeightCurve | null {
     const readings = this.g.filter((v) => v !== null).length
-    return readings >= 2 ? { v: 1, stepS: CURVE_STEP_S, g: this.g.slice() } : null
+    if (readings < 2) return null
+    return {
+      v: 1,
+      stepS: CURVE_STEP_S,
+      g: this.g.slice(),
+      ...(this.swirled.length > 0 ? { swirls: this.swirled.slice() } : {}),
+    }
   }
 }
 
@@ -96,7 +157,23 @@ export function asWeightCurve(value: unknown): WeightCurve | null {
     return null
   }
   if (!raw.g.every((v) => v === null || typeof v === 'number')) return null
-  return { v: 1, stepS: raw.stepS, g: raw.g }
+  const swirls = asSwirls(raw.swirls)
+  return { v: 1, stepS: raw.stepS, g: raw.g, ...(swirls.length > 0 ? { swirls } : {}) }
+}
+
+/** The swirls of a stored curve, the ones that make sense; never a reason to refuse the curve. */
+export function asSwirls(value: unknown): Swirl[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (w): w is Swirl =>
+      !!w &&
+      typeof w === 'object' &&
+      typeof w.s === 'number' &&
+      typeof w.e === 'number' &&
+      w.s >= 0 &&
+      w.e >= w.s &&
+      (w.k === 'bloom' || w.k === 'final'),
+  )
 }
 
 /**
