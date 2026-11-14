@@ -15,7 +15,7 @@ import {
   Ticker,
   revealAfterOpening,
 } from '../components/ui'
-import { IconCheck, IconChevron, IconSettings, IconSuggest } from '../components/Icons'
+import { IconCheck, IconChevron, IconSettings, IconSuggest, IconVoice, IconVoiceOff } from '../components/Icons'
 import { SetupCard } from '../components/SetupCard'
 import { GrinderChoice } from '../components/GrinderChoice'
 import { GrinderHint } from '../components/GrinderHint'
@@ -37,7 +37,16 @@ import { useOnline } from '../lib/connection'
 import { adviceLabel } from '../lib/grindAdvice'
 import { DialInReference } from '../components/DialInSheet'
 import { useAsync } from '../lib/useAsync'
-import { usePlanView, useStartDelay } from '../lib/theme'
+import { usePlanView, useStartDelay, useVoice } from '../lib/theme'
+import { hush, primeVoice, say, voiceHere } from '../lib/voice'
+import {
+  SWIRL_LINE,
+  TARGET_LINE,
+  VOICE_ON_LINE,
+  headsUpDue,
+  headsUpLine,
+  stageLine,
+} from '../lib/spokenSteps'
 import {
   MAX_ICE_PCT,
   METHOD_LIST,
@@ -92,6 +101,8 @@ export function Brew() {
   const online = useOnline()
   const { startDelayS } = useStartDelay()
   const { planView, setPlanView } = usePlanView()
+  const { voiceOn, setVoiceOn } = useVoice()
+  const canSpeak = useMemo(voiceHere, [])
   const compact = useShortScreen()
 
   const leadIn = useLeadIn(startDelayS, timer.start)
@@ -148,6 +159,9 @@ export function Brew() {
   // overview.
   const start = () => {
     primeAudio()
+    // The same door for the voice: every step is said from the clock, long
+    // after this tap, and Safari only speaks once it has spoken inside one.
+    if (voiceOn) primeVoice()
     if (startsOnPour) scale.arm()
     else leadIn.begin()
   }
@@ -175,6 +189,16 @@ export function Brew() {
   )
 
   useStageCues(timer.running, timedStaged ? currentIndex : -1, overTarget)
+  useSpokenSteps({
+    on: voiceOn && canSpeak,
+    running: timer.running,
+    stage,
+    nextStage,
+    currentIndex: timedStaged ? currentIndex : -1,
+    elapsedS,
+    stageWater: stage ? stageWaterG(stage, brewWater) : null,
+    overTarget,
+  })
 
   // What the scale has made of the swirls, for the line under the stage. Two
   // things it can say there, each for a few seconds and neither moving
@@ -183,6 +207,8 @@ export function Brew() {
   // moment for it going by, to give it one (lib/swirlNudge.ts). The second
   // needs the scale connected: without it nobody knows whether the brewer
   // was swirled, and saying so regardless would be nagging.
+  const voiceRef = useRef(voiceOn && canSpeak)
+  voiceRef.current = voiceOn && canSpeak
   const seenSwirl = scale.swirlSeen
   const justSwirled =
     timer.started && seenSwirl !== null && elapsedS - seenSwirl.s > -1 && elapsedS - seenSwirl.s < SWIRL_SEEN_FOR_S
@@ -201,7 +227,11 @@ export function Brew() {
         )?.kind ?? null)
       : null
   useEffect(() => {
-    if (swirlDue) cueNudge()
+    if (!swirlDue) return
+    cueNudge()
+    // Read at the moment it comes due, not as a dependency: muting while the
+    // nudge is on screen should not have it said or cued a second time.
+    if (voiceRef.current) say(SWIRL_LINE)
   }, [swirlDue])
   const swirlNote: SwirlNoteValue | null = justSwirled
     ? { say: 'seen', which: seenSwirl.kind }
@@ -272,9 +302,35 @@ export function Brew() {
         title="Finca"
         mark={egg.mark}
         action={
-          <Link to="/settings" aria-label="Settings" className="-m-0.5 block p-3 text-muted">
-            <IconSettings className="h-5 w-5" />
-          </Link>
+          <div className="flex items-center">
+            {/* The voice's mute, where it can be reached mid-pour with one
+                tap: a brew is exactly when somebody walks in, or the phone
+                turns out to be louder than the room wants. Beside Settings
+                rather than among the brew's own controls, because it is
+                about the phone and not this brew, and it is there before
+                Start as well as after. Turning it on says so out loud, which
+                is both the confirmation and, on an iPhone, the tap that lets
+                the later lines be spoken. Not offered where the browser has
+                no voice. */}
+            {canSpeak && (
+              <button
+                type="button"
+                aria-pressed={voiceOn}
+                aria-label="Spoken steps"
+                onClick={() => {
+                  if (voiceOn) hush()
+                  else say(VOICE_ON_LINE)
+                  setVoiceOn(!voiceOn)
+                }}
+                className={`press -m-0.5 block p-3 ${voiceOn ? 'text-muted' : 'text-faint'}`}
+              >
+                {voiceOn ? <IconVoice className="h-5 w-5" /> : <IconVoiceOff className="h-5 w-5" />}
+              </button>
+            )}
+            <Link to="/settings" aria-label="Settings" className="-m-0.5 block p-3 text-muted">
+              <IconSettings className="h-5 w-5" />
+            </Link>
+          </div>
         }
       >
         {/* Folded away once the clock runs, with the setup under it. Every
@@ -1725,6 +1781,86 @@ function useLeadIn(delayS: number, onElapsed: () => void) {
 }
 
 /** Sounds a cue when a stage boundary or the target time is crossed. */
+/**
+ * The steps, said out loud (lib/voice.ts, lib/spokenSteps.ts): each stage as
+ * it starts, a warning ten seconds before the pour that follows a wait, and
+ * the target. The same moments `useStageCues` marks with a tone, and kept
+ * the same way: a stage is announced when the clock crosses into it, never
+ * because the tab was opened or a brew put back with the stage already
+ * running, which would have the phone start talking on a reload.
+ *
+ * Pausing stops it mid-word, as does muting. A line belongs to the moment
+ * it was due; it is not held back and said late.
+ */
+/** A clock that starts running with less than this on it is a brew beginning. */
+const FIRST_STEP_WITHIN_S = 2
+
+function useSpokenSteps({
+  on,
+  running,
+  stage,
+  nextStage,
+  currentIndex,
+  elapsedS,
+  stageWater,
+  overTarget,
+}: {
+  on: boolean
+  running: boolean
+  stage: Stage | null
+  nextStage: Stage | null
+  /** -1 when the plan does not divide the clock: then only the target is said. */
+  currentIndex: number
+  elapsedS: number
+  stageWater: number | null
+  overTarget: boolean
+}) {
+  const lastStage = useRef(currentIndex)
+  const targetSaid = useRef(false)
+  const warnedOf = useRef<string | null>(null)
+
+  // The first step is not crossed into: a stage that starts at zero is
+  // already the current one while the clock is idle. So it is said when the
+  // clock starts running with next to nothing on it, which is a brew
+  // beginning and not one being put back or resumed.
+  const wasRunning = useRef(running)
+  useEffect(() => {
+    const began = running && !wasRunning.current && elapsedS < FIRST_STEP_WITHIN_S
+    wasRunning.current = running
+    if (on && running && stage && (began || currentIndex > lastStage.current)) say(stageLine(stage, stageWater))
+    lastStage.current = currentIndex
+    // The stage's words are read when its index changes, not whenever they do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, running, currentIndex])
+
+  const warn = running && currentIndex >= 0 && headsUpDue(stage, nextStage, elapsedS) ? nextStage : null
+  useEffect(() => {
+    if (!warn || warnedOf.current === warn.id) return
+    warnedOf.current = warn.id
+    if (on) say(headsUpLine(warn))
+  }, [on, warn])
+
+  useEffect(() => {
+    if (!overTarget) {
+      targetSaid.current = false
+      return
+    }
+    if (running && !targetSaid.current) {
+      targetSaid.current = true
+      if (on) say(TARGET_LINE)
+    }
+  }, [on, running, overTarget])
+
+  // A new brew can be warned of the same step again.
+  useEffect(() => {
+    if (currentIndex < 0) warnedOf.current = null
+  }, [currentIndex])
+
+  useEffect(() => {
+    if (!running || !on) hush()
+  }, [running, on])
+}
+
 function useStageCues(running: boolean, currentIndex: number, overTarget: boolean) {
   const lastStage = useRef(currentIndex)
   const targetFired = useRef(false)

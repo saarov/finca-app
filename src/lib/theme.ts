@@ -116,6 +116,38 @@ export function usePlanView() {
   return { planView: view, setPlanView: set }
 }
 
+const VOICE_KEY = 'brew:voice'
+
+/**
+ * Whether the steps of a brew are said out loud (lib/voice.ts). On unless
+ * muted: a voice nobody knows about is a feature nobody has, and the mute is
+ * one tap away on the Brew tab and a switch in Settings. Only the mute is
+ * stored, so "never chose" stays different from "chose quiet". About the
+ * phone and where it is being used, like the theme, so it lives here and not
+ * in the brew.
+ */
+export function useVoice() {
+  const [on, setOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(VOICE_KEY) !== 'off'
+    } catch {
+      return true
+    }
+  })
+
+  const set = useCallback((next: boolean) => {
+    try {
+      if (next) localStorage.removeItem(VOICE_KEY)
+      else localStorage.setItem(VOICE_KEY, 'off')
+    } catch {
+      // Private mode: the choice holds for this visit and no longer.
+    }
+    setOn(next)
+  }, [])
+
+  return { voiceOn: on, setVoiceOn: set }
+}
+
 export function useTheme() {
   const [preference, setPreference] = useState<ThemePreference>(read)
 

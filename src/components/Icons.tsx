@@ -154,6 +154,26 @@ export function IconEdit(props: IconProps) {
   )
 }
 
+/** A speaker, sounding. The voice that says the steps of a brew, on. */
+export function IconVoice(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 9.5v5h3.2l4.3 3.7V5.8L7.2 9.5H4Z" />
+      <path d="M15 9.2a4 4 0 0 1 0 5.6M17.7 6.6a7.6 7.6 0 0 1 0 10.8" />
+    </Svg>
+  )
+}
+
+/** The same speaker with its sound crossed out: muted. */
+export function IconVoiceOff(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 9.5v5h3.2l4.3 3.7V5.8L7.2 9.5H4Z" />
+      <path d="m15.5 9.5 5 5M20.5 9.5l-5 5" />
+    </Svg>
+  )
+}
+
 export function IconClose(props: IconProps) {
   return (
     <Svg {...props}>

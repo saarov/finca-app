@@ -39,6 +39,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.22',
+    date: '2026-11-14',
+    notes: [
+      'Finca can now talk you through a brew: each step as it starts, the weight to pour to, a heads-up ten seconds before the next pour, and the target. Handy when your eyes are on the kettle.',
+      'Rather it kept quiet? Tap the speaker at the top of the Brew tab, or switch it off in Settings.',
+    ],
+  },
+  {
     version: 'v1.21',
     date: '2026-11-14',
     notes: [
