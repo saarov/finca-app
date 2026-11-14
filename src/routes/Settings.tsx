@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { FincaMark } from '../components/FincaMark'
-import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, Switch, TextInput } from '../components/ui'
+import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { useIsAdmin } from '../lib/adminAccess'
 import { IconChevron } from '../components/Icons'
@@ -10,11 +10,9 @@ import { deleteAccount } from '../lib/db'
 import { GrindersSettings } from '../components/GrindersSettings'
 import { ScaleSettings } from '../components/ScaleSettings'
 import { formatVersion } from '../lib/format'
-import { voiceHere } from '../lib/voice'
 import {
   START_DELAY_OPTIONS,
   useStartDelay,
-  useVoice,
   useTheme,
   type ThemePreference,
 } from '../lib/theme'
@@ -30,8 +28,6 @@ export function Settings() {
   const navigate = useNavigate()
   const { preference, setPreference } = useTheme()
   const { startDelayS, setStartDelayS } = useStartDelay()
-  const { voiceOn, setVoiceOn } = useVoice()
-  const canSpeak = voiceHere()
   const admin = useIsAdmin()
 
 
@@ -92,24 +88,6 @@ export function Settings() {
           ))}
         </div>
       </section>
-
-      {canSpeak && (
-        <section className="mt-9">
-          <SectionHeading>Spoken steps</SectionHeading>
-          <div className="rounded-lg bg-surface px-5 shadow-sm">
-            <div className="flex items-center justify-between gap-4 py-3">
-              <div className="min-w-0">
-                <p className="text-body text-ink">Say each step out loud</p>
-                <p className="mt-0.5 text-caption leading-snug text-muted">
-                  The step, the weight to pour to, and the target. The speaker on the Brew tab
-                  mutes it too.
-                </p>
-              </div>
-              <Switch checked={voiceOn} label="Say each step out loud" onChange={setVoiceOn} />
-            </div>
-          </div>
-        </section>
-      )}
 
       <section id="scale" className="mt-9 scroll-mt-24">
         <SectionHeading>Scale</SectionHeading>
