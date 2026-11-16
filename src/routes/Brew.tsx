@@ -56,6 +56,8 @@ import { cueCount, cueNudge, cueStage, cueTarget, primeAudio } from '../lib/cue'
 import { formatClock, formatDelta, formatElapsed, round } from '../lib/format'
 import { BrewFinish } from './BrewFinish'
 import { BrewOverview, OverviewTile } from '../components/BrewOverview'
+import { WorkCard } from '../components/WorkCard'
+import { useWorkMode } from '../lib/work'
 import { hasOverview } from '../lib/brewGuide'
 
 /**
@@ -84,6 +86,12 @@ const SuggestSheet = lazy(() => loadSuggestSheet().then((mod) => ({ default: mod
 export function Brew() {
   const { setup, timer, patchSetup, selectMethod } = useBrewSession()
   const [finishing, setFinishing] = useState(false)
+  // Work mode (lib/work.ts): the café's coffees in place of the method row
+  // and the recipe card, V60 only, and nothing saved at the end.
+  const work = useWorkMode()
+  useEffect(() => {
+    if (work && setup.method !== 'pourover' && !timer.started) selectMethod('pourover')
+  }, [work, setup.method, timer.started, selectMethod])
   const [suggesting, setSuggesting] = useState(false)
   const [overviewing, setOverviewing] = useState(false)
   // Mounted from the first open on, so later openings do not wait on Suspense.
@@ -281,7 +289,7 @@ export function Brew() {
             other method is locked mid-brew anyway, so all the row said then
             was the method's name, at the cost of the height that let the
             pour's controls fit on a short screen. */}
-        <Collapse open={!timer.started} animateOnMount={false}>
+        <Collapse open={!timer.started && !work} animateOnMount={false}>
           <MethodPicker value={setup.method} disabled={timer.started} onChange={selectMethod} />
         </Collapse>
 
@@ -303,6 +311,10 @@ export function Brew() {
             the card rather than a card of its own because it is about the
             recipe directly above it. */}
         <Collapse open={!timer.started} animateOnMount={false}>
+          {work ? (
+            <WorkCard />
+          ) : (
+          <>
           {/* Offline it folds away rather than answering every tap with an
               error; it comes back on a height when the connection does. */}
           <Collapse open={online} animateOnMount={false}>
@@ -323,6 +335,8 @@ export function Brew() {
               })
             }
           />
+          </>
+          )}
         </Collapse>
         {suggestWanted && (
           <Suspense fallback={null}>
@@ -463,6 +477,7 @@ export function Brew() {
             if (startNow) timer.start()
           }}
           onFinish={() => setFinishing(true)}
+          work={work}
         />
 
         {/* Editable at every point in the brew — an explicit requirement. */}
@@ -588,7 +603,7 @@ export function Brew() {
         </div>
       </Screen>
 
-      <GrinderHint grinders={grinders} brewing={timer.started} />
+      {!work && <GrinderHint grinders={grinders} brewing={timer.started} />}
 
       <BrewOverview
         open={overviewing && hasOverview(setup) && !timer.started}
@@ -600,7 +615,7 @@ export function Brew() {
       />
 
       <BrewFinish
-        open={finishing}
+        open={finishing && !work}
         onClose={() => setFinishing(false)}
         onSaved={() => setFinishing(false)}
       />
@@ -1313,7 +1328,10 @@ function Controls({
   onStopWaiting,
   onFinish,
   onOverview,
+  work = false,
 }: {
+  /** Work mode: nothing is logged, so Stop only stops and Done clears the clock. */
+  work?: boolean
   /** Opens the overview of the plan; absent when there is no plan to go over. */
   onOverview?: () => void
   timer: ReturnType<typeof useBrewSession>['timer']
@@ -1380,7 +1398,7 @@ function Controls({
             // Freeze the clock, then go straight into the log sheet. Closing
             // the sheet leaves the brew paused, so nothing is lost either way.
             timer.pause()
-            onFinish()
+            if (!work) onFinish()
           }}
         >
           Stop
@@ -1400,14 +1418,16 @@ function Controls({
           tab bar in Safari with its toolbars showing. Discard is the quiet
           link under them, since it is the one nobody should hit by reaching. */}
       <Collapse open={!confirmingDiscard} animateOnMount={false}>
+        {/* In Work mode Done already throws the brew away, so Discard would be a second Done. */}
         <div className="grid grid-cols-2 gap-3">
           <Button onClick={timer.resume} className="py-3.5">
             Resume
           </Button>
-          <Button variant="primary" onClick={onFinish} className="py-3.5">
-            Finish and log
+          <Button variant="primary" onClick={work ? timer.reset : onFinish} className="py-3.5">
+            {work ? 'Done' : 'Finish and log'}
           </Button>
         </div>
+        {!work && (
         <button
           type="button"
           onClick={() => setConfirmingDiscard(true)}
@@ -1415,6 +1435,7 @@ function Controls({
         >
           Discard
         </button>
+        )}
       </Collapse>
 
       <Collapse open={confirmingDiscard} animateOnMount={false}>

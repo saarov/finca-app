@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { IconBeans, IconHistory } from './Icons'
 import { FincaTabIcon } from './FincaMark'
+import { useWorkMode } from '../lib/work'
 
 const TABS = [
   // Brew wears the app's mark, as an outline like its neighbours (FincaTabIcon).
@@ -10,6 +11,9 @@ const TABS = [
 ]
 
 export function BottomNav() {
+  // Work mode keeps no journal and no shelf, so the bar is only the Brew tab
+  // and the routes are still there for whoever types them; see lib/work.ts.
+  const tabs = useWorkMode() ? TABS.slice(0, 1) : TABS
   return (
     // A hairline along the top, always: this bar sits over scrolling content
     // on every screen, and under an 85% blur the rows passing beneath it
@@ -18,7 +22,7 @@ export function BottomNav() {
     // that floats above it is measured against that.
     <nav className="safe-bar-b fixed inset-x-0 bottom-0 z-30 bg-ground/85 shadow-[inset_0_1px_0_var(--hairline)] backdrop-blur-xl">
       <div className="mx-auto flex max-w-[680px]">
-        {TABS.map(({ to, label, Icon, end }) => (
+        {tabs.map(({ to, label, Icon, end }) => (
           <NavLink
             key={to}
             to={to}

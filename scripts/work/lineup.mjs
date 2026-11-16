@@ -1,0 +1,314 @@
+/**
+ * The first Work lineup: Unico's specialty coffees as the shop listed them on
+ * 2026-11-16, and three V60 recipes for each, written by hand.
+ *
+ * By hand rather than through suggest-brew so that the first fill spends
+ * nothing on the API; every coffee added after this comes from the admin
+ * screen through the function, as any suggestion does. To make the two
+ * indistinguishable to the app, each recipe here is written in the
+ * function's own answer shape (the pour-over tool with reasons: see
+ * suggest-brew/index.ts and brewing.ts), and the app reads both through
+ * `toSetup` and `guideFrom` in src/lib/brewSuggest.ts and brewGuide.ts.
+ *
+ * The rules the function's prompt sets were kept as if they applied here,
+ * because the overview shows these the same way and credits the same
+ * sources:
+ *
+ * - Every reason names the line of brewing.ts's reference it rests on, and
+ *   says only what that line supports. A reason given once is not repeated
+ *   on the pours that share it.
+ * - Nothing about a coffee the shop does not say. Freshness is never claimed
+ *   (no roast date is known), and where the shop gives no roast level
+ *   (Monsoon Malabar) no reason leans on one.
+ * - The plans are the named techniques in techniques.ts, scaled to the house
+ *   dose of 15 g, which the owner chose so that every recipe is one
+ *   cup:
+ *     Clarity   — Hoffmann's V60 at 1:16.5: bloom, to 60%, to 100%, stir and swirl.
+ *     Sweetness — Kasuya's 4:6 at 1:16, the first two fifths split small-then-large.
+ *     Body      — Hoffmann's one-cup at 1:15: a bloom and four equal pours.
+ *   What changes per coffee is the temperature, the grind and the words.
+ *
+ * Grinds are EK43 dial numbers, from the usual V60 range on its standard
+ * burrs (about 9 to 11.5): coarser for the 4:6, which is a coarse method,
+ * finer for the five-pour body recipe, and half a step finer for the dense,
+ * high-grown washed coffees (Kenya, Yirgacheffe). Each one says it is a
+ * starting point, because a café EK43's dial is only as true as its last
+ * alignment.
+ */
+
+export const DOSE_G = 15
+
+/** Shop products, in the order the list shows them. */
+export const COFFEES = [
+  {
+    shop_id: 955,
+    name: 'Yirgacheffe Chelchel',
+    origin: 'Ethiopia',
+    process: 'Washed',
+    roast: 'Light',
+    flavours: 'Jasmine, lemon, peach, tea, bergamot',
+    link: 'https://unicoffee.co.il/product/ethiopia-yirgacheffe/',
+    temps: { clarity: 97, sweetness: 96, body: 96 },
+    grinds: { clarity: '9.5', sweetness: '10', body: '9' },
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, so the jasmine, lemon and bergamot stay clean and easy to pick apart.',
+      sweetness:
+        'Kasuya’s 4:6 with a small first pour, to bring the peach forward and soften the lemon.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a fuller, tea-like cup with more weight.',
+    },
+  },
+  {
+    shop_id: 75295,
+    name: 'Thirikwa Gakuyu-ini PB',
+    origin: 'Kenya',
+    process: 'Washed',
+    roast: 'Light',
+    flavours: 'Red fruit, biscuit',
+    link: 'https://unicoffee.co.il/product/specialty-coffee-kenya-pb-thirikwa-gakuyuini/',
+    temps: { clarity: 97, sweetness: 96, body: 96 },
+    grinds: { clarity: '9.5', sweetness: '10', body: '9' },
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, to keep this Kenya juicy and bright, the red fruit up front.',
+      sweetness:
+        'Kasuya’s 4:6 with a small first pour, to round the acidity and bring out the biscuit sweetness.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a dense, juicy cup with more weight to it.',
+    },
+  },
+  {
+    shop_id: 87474,
+    name: 'Las Flores Caturra Chiroso',
+    origin: 'Colombia',
+    process: 'Two-stage fermentation, thermal shock',
+    roast: 'Light',
+    flavours: 'Mandarin, yellow fruit, rose tea',
+    link: 'https://unicoffee.co.il/product/specialty-coffee-colombia-las-flores-caturra-chiroso/',
+    temps: { clarity: 96, sweetness: 95, body: 95 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, so the rose and mandarin read clearly over the sweetness.',
+      sweetness:
+        'Kasuya’s 4:6 with a small first pour, leaning into the yellow fruit and the sweetness under it.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a rounder, heavier cup of the same fruit.',
+    },
+  },
+  {
+    shop_id: 80542,
+    name: 'La Esperanza Aji Bourbon',
+    origin: 'Colombia',
+    process: 'Honey',
+    roast: 'Light',
+    flavours: 'Guava, caramel, floral, cinnamon, maple',
+    link: 'https://unicoffee.co.il/product/colombia-la-esperanza-aji-bourbon/',
+    temps: { clarity: 96, sweetness: 95, body: 94 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, to separate the guava and florals from the caramel.',
+      sweetness:
+        'Kasuya’s 4:6 with a small first pour, for the caramel and maple side of this honey coffee.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a heavier cup with the cinnamon and maple deeper.',
+    },
+  },
+  {
+    shop_id: 85375,
+    name: 'El Diviso Ombligón',
+    origin: 'Colombia',
+    process: 'Natural anaerobic, thermal shock',
+    roast: 'Light',
+    flavours: 'Vanilla, marzipan, orange, cranberry, lavender',
+    link: 'https://unicoffee.co.il/product/colombia-el-diviso-ombligon/',
+    temps: { clarity: 95, sweetness: 94, body: 94 },
+    grinds: { clarity: '10.5', sweetness: '11', body: '9.5' },
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, so this very aromatic coffee stays clear, the orange and lavender distinct.',
+      sweetness:
+        'Kasuya’s 4:6 with a small first pour, for the vanilla, marzipan and candy-like sweetness.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a rich, heavy cup of a very intense coffee.',
+    },
+  },
+  {
+    shop_id: 78042,
+    name: 'Guji Shakiso',
+    origin: 'Ethiopia',
+    process: 'Natural anaerobic',
+    roast: 'Light',
+    flavours: 'Blueberry, raspberry, red wine, floral',
+    link: 'https://unicoffee.co.il/product/specialty-coffee-ethiopia-guji-shakiso-natural-anaerobic/',
+    temps: { clarity: 95, sweetness: 94, body: 94 },
+    grinds: { clarity: '10.5', sweetness: '11', body: '9.5' },
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, so the berries and florals stay bright rather than jammy.',
+      sweetness:
+        'Kasuya’s 4:6 with a small first pour, leaning into the blueberry and rounding the winey edge.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a jammy, red-wine cup with real weight.',
+    },
+  },
+  {
+    shop_id: 81017,
+    name: 'Caballero Bomba de Fruta',
+    origin: 'Honduras',
+    process: 'Natural',
+    roast: 'Light',
+    flavours: 'Dried fruit, apple, brown sugar',
+    link: 'https://unicoffee.co.il/product/honduras-caballero-bomba-de-fruta/',
+    temps: { clarity: 95, sweetness: 94, body: 94 },
+    grinds: { clarity: '10.5', sweetness: '11', body: '9.5' },
+    light: true,
+    summaries: {
+      clarity: 'A gentle Hoffmann V60 with plenty of water, to bring the apple up bright and clean.',
+      sweetness:
+        'Kasuya’s 4:6 with a small first pour, for the brown sugar and dried fruit.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a full, syrupy cup of dried fruit.',
+    },
+  },
+  {
+    shop_id: 87481,
+    name: 'Kigasali',
+    origin: 'Rwanda',
+    process: 'Fully washed',
+    roast: 'Medium',
+    flavours: 'Roasted nuts, cocoa, tobacco, caramel',
+    link: 'https://unicoffee.co.il/product/specialty-coffee-rwanda-kigasali-fully-washed/',
+    temps: { clarity: 93, sweetness: 92, body: 92 },
+    grinds: { clarity: '10.5', sweetness: '11', body: '10' },
+    light: false,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, for a lighter, cleaner cup of nuts and cocoa.',
+      sweetness: 'Kasuya’s 4:6 with a small first pour, to bring the caramel forward.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a cocoa-heavy cup with a full body.',
+    },
+  },
+  {
+    shop_id: 420,
+    name: 'Monsoon Malabar AA',
+    origin: 'India',
+    process: 'Monsooned',
+    roast: null,
+    flavours: 'Spice, low acidity, heavy body',
+    link: 'https://unicoffee.co.il/product/indian-monsooned/',
+    temps: { clarity: 92, sweetness: 91, body: 91 },
+    grinds: { clarity: '11', sweetness: '11.5', body: '10.5' },
+    light: false,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, for the lightest, cleanest take on a heavy, spicy coffee.',
+      sweetness: 'Kasuya’s 4:6 with a small first pour, to find the sweetness under the spice.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for the heavy, spicy cup this coffee is known for.',
+    },
+  },
+]
+
+const GRIND_NOTE =
+  'A starting point on the EK43. Finer if it drains well before the time, coarser if it runs long.'
+
+const r = (why, basis) => ({ why, basis })
+const none = { why: '', basis: 'none' }
+
+/** What temperature is doing, for the roast the shop states, or for none. */
+function tempReason(coffee) {
+  if (coffee.light) return r('Hot water extracts more and faster, which a light roast needs to open up.', 'temperature')
+  return r('Hotter water extracts more and faster; a little under boiling keeps the extraction in hand.', 'temperature')
+}
+
+/** The three cups, each a named technique scaled to the house dose. */
+const SHAPES = {
+  clarity: (coffee) => ({
+    name: 'Clean V60',
+    ratio: 16.5,
+    target_s: 195,
+    drawdown_at_s: 105,
+    pours: [
+      { at_s: 0, water_g: 30, how: 'Swirl at once so all of it is wet, then rest',
+        ...r('A bloom of twice the coffee lets the gas out, so the pours after it run through evenly.', 'bloom') },
+      { at_s: 45, water_g: 149, how: 'A steady pour, a little agitation',
+        ...r('Fewer, larger pours stir the bed less, for a lighter, cleaner cup.', 'pours') },
+      { at_s: 75, water_g: 248, how: 'Slower and gentler, keep the cone topped up', ...none },
+    ],
+    drawdown_how: 'Stir once each way, then a gentle swirl',
+    reasons: {
+      drawdown: r('The stir frees grounds from the paper, and the swirl leaves a flat bed that drains evenly.', 'drawdown'),
+      ratio: r('More water to each gram makes a lighter brew, which tastes cleaner and more tea-like.', 'strength'),
+      temp: tempReason(coffee),
+    },
+  }),
+  sweetness: (coffee) => ({
+    name: '4:6, sweet side',
+    ratio: 16,
+    target_s: 225,
+    drawdown_at_s: 205,
+    pours: [
+      { at_s: 0, water_g: 40, how: 'Wet all of it, a gentle swirl',
+        ...r('A smaller first pour of the opening two leans the cup toward sweetness.', 'split') },
+      { at_s: 45, water_g: 96, how: '', ...none },
+      { at_s: 90, water_g: 144, how: '',
+        ...r('Three separate pours after the first two build the strength back up.', 'pours') },
+      { at_s: 135, water_g: 192, how: '', ...none },
+      { at_s: 180, water_g: 240, how: '', ...none },
+    ],
+    drawdown_how: '',
+    reasons: {
+      drawdown: none,
+      ratio: r('A slightly weaker brew tastes sweeter and rounder, which is what this cup is after.', 'strength'),
+      temp: tempReason(coffee),
+    },
+  }),
+  body: (coffee) => ({
+    name: 'Five-pour one-cup',
+    ratio: 15,
+    target_s: 180,
+    drawdown_at_s: 125,
+    pours: [
+      { at_s: 0, water_g: 45, how: 'Swirl so all of it is wet, then rest',
+        ...r('The bloom lets the gas out first, so the four pours after it extract evenly.', 'bloom') },
+      { at_s: 45, water_g: 90, how: '',
+        ...r('More, smaller pours stir the bed each time, for a stronger, heavier cup.', 'pours') },
+      { at_s: 70, water_g: 135, how: '', ...none },
+      { at_s: 90, water_g: 180, how: '', ...none },
+      { at_s: 110, water_g: 225, how: '', ...none },
+    ],
+    drawdown_how: 'A gentle swirl, then let it drain',
+    reasons: {
+      drawdown: r('A swirl levels the bed, so it drains evenly to the end.', 'drawdown'),
+      ratio: r('Less water to each gram makes a stronger brew, heavier in the mouth.', 'strength'),
+      temp: tempReason(coffee),
+    },
+  }),
+}
+
+export const CUPS = ['clarity', 'sweetness', 'body']
+
+/** One recipe, in the function's answer shape. */
+export function suggestionFor(coffee, cup) {
+  const shape = SHAPES[cup](coffee)
+  return {
+    verdict: 'ok',
+    name: shape.name,
+    summary: coffee.summaries[cup],
+    dose_g: DOSE_G,
+    ratio: shape.ratio,
+    target_s: shape.target_s,
+    temp_c: coffee.temps[cup],
+    grind: coffee.grinds[cup],
+    grind_note: GRIND_NOTE,
+    iced: false,
+    ice_pct: null,
+    pours: shape.pours,
+    drawdown_at_s: shape.drawdown_at_s,
+    drawdown_how: shape.drawdown_how,
+    reasons: shape.reasons,
+    cup,
+    written_by: 'hand',
+  }
+}

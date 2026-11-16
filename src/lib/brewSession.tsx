@@ -98,6 +98,12 @@ export interface BrewSetup {
    * RECIPE_FIELDS); a recipe has a name of its own.
    */
   suggestedName?: string | null
+  /**
+   * The Work recipe this setup was loaded from (lib/work.ts), so the Work
+   * card can say which coffee and cup are on the tab. Session only, like
+   * `coffeeId`: a saved recipe or a repeated brew never carries it.
+   */
+  workRecipeId?: string | null
 }
 
 const STORAGE_KEY = 'brew:session'

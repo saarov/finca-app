@@ -1,0 +1,202 @@
+/**
+ * Work mode, without the Work tables.
+ *
+ * The database is answered here: `works_here` says yes, and `work_coffees`
+ * answers with the first lineup exactly as scripts/work-seed.mjs would write
+ * it (scripts/work/lineup.mjs), so this runs before the schema block is
+ * applied and writes nothing. What it checks is the phone's half:
+ *
+ * - Settings shows the Work switch to someone who works there, and not to
+ *   someone who does not.
+ * - With it on, the tab bar is the Brew tab alone, the method row and the
+ *   suggester are gone, and the coffees are listed.
+ * - Choosing a coffee puts its Clarity recipe on the tab, through the
+ *   suggester's own reading: the figures, the plan of pours, the EK43
+ *   setting; and each cup puts its own on.
+ * - The overview opens with the recipe's notes and credits.
+ * - Stop only stops, and Done clears the clock with no log sheet.
+ *
+ * Every recipe is also run through that reading, in the page: each must come
+ * out as a timed plan with the pours it was written with and its notes, or
+ * the app would have quietly dropped it to a plain target time.
+ *
+ * `--shots <dir>` saves the tab, light and dark.
+ */
+import { chromium, devices } from 'playwright'
+import { readFile, mkdir } from 'node:fs/promises'
+import { fakeRealtime } from './support.mjs'
+import { COFFEES, CUPS, suggestionFor } from './work/lineup.mjs'
+
+const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
+const shotsAt = process.argv.indexOf('--shots')
+const shots = shotsAt > -1 ? process.argv[shotsAt + 1] : null
+if (shots) await mkdir(shots, { recursive: true })
+const raw = await readFile(new URL('../.e2e.local', import.meta.url), 'utf8')
+const get = (k) => raw.match(new RegExp(`^${k}=(.*)$`, 'm'))[1].trim()
+
+let failures = 0
+const check = (ok, msg) => {
+  if (!ok) failures++
+  console.log((ok ? '  ok   ' : '  FAIL ') + msg)
+}
+
+const now = new Date().toISOString()
+const LINEUP = COFFEES.map((c, position) => {
+  const id = `00000000-0000-4000-8000-${String(c.shop_id).padStart(12, '0')}`
+  return {
+    id,
+    shop_id: c.shop_id,
+    name: c.name,
+    origin: c.origin,
+    process: c.process,
+    roast: c.roast,
+    flavours: c.flavours,
+    link: c.link,
+    in_stock: true,
+    listed: true,
+    position,
+    created_at: now,
+    updated_at: now,
+    work_recipes: CUPS.map((cup, i) => ({
+      id: `${id.slice(0, -1)}${i}`,
+      coffee_id: id,
+      cup,
+      suggestion: suggestionFor(c, cup),
+      created_at: now,
+      updated_at: now,
+    })),
+  }
+})
+
+const browser = await chromium.launch()
+
+async function open(theme, worksHere) {
+  const context = await browser.newContext({ ...devices['iPhone 15 Pro'], viewport: { width: 393, height: 852 } })
+  const page = await context.newPage()
+  page.on('pageerror', (e) => console.log('  pageerror: ' + e.message))
+  await fakeRealtime(page)
+  await page.addInitScript((t) => {
+    localStorage.setItem('finca:installHintSeen', '1')
+    localStorage.setItem('finca:grinderHintSeen', '1')
+    localStorage.setItem('brew:theme', t)
+    localStorage.setItem('brew:startDelay', '0')
+  }, theme)
+  const json = (body) => ({
+    status: 200,
+    contentType: 'application/json',
+    headers: { 'access-control-allow-origin': '*' },
+    body: JSON.stringify(body),
+  })
+  await page.route('**/rest/v1/rpc/works_here', (route) => route.fulfill(json(worksHere)))
+  await page.route('**/rest/v1/work_coffees*', (route) => route.fulfill(json(LINEUP)))
+
+  await page.goto(base, { waitUntil: 'networkidle' })
+  if (await page.getByPlaceholder('you@example.com').isVisible().catch(() => false)) {
+    await page.getByPlaceholder('you@example.com').fill(get('E2E_EMAIL'))
+    await page.locator('input[type="password"]').fill(get('E2E_PASSWORD'))
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  }
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  return { page, context }
+}
+
+// Someone who does not work there sees nothing of it.
+{
+  console.log('\nNot at the café')
+  const { page, context } = await open('light', false)
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByText('Appearance').waitFor()
+  await page.waitForTimeout(600)
+  check((await page.getByRole('switch', { name: 'Work mode' }).count()) === 0, 'no Work switch in Settings')
+  await context.close()
+}
+
+for (const theme of ['light', 'dark']) {
+  console.log(`\nAt the café, ${theme}`)
+  const { page, context } = await open(theme, true)
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  const toggle = page.getByRole('switch', { name: 'Work mode' })
+  await toggle.waitFor()
+  check(true, 'Settings shows the Work switch')
+  await toggle.click()
+  await page.getByRole('link', { name: 'Brew' }).click()
+
+  const nav = page.locator('nav').last()
+  check((await nav.getByRole('link').count()) === 1, 'the tab bar is the Brew tab alone')
+  check((await page.getByRole('button', { name: 'Espresso' }).count()) === 0, 'no method row')
+  check((await page.getByText('Suggest a recipe').count()) === 0, 'no suggester tile')
+
+  const list = page.getByRole('region', { name: 'Coffees' })
+  await list.waitFor()
+  check((await list.getByRole('button').count()) === COFFEES.length, `${COFFEES.length} coffees listed`)
+  if (shots && theme === 'light') await page.screenshot({ path: `${shots}/work-list-${theme}.png` })
+
+  if (theme === 'light') {
+    // Every recipe through the app's own reading of it, the dev server's
+    // module, so a plan the clamps would drop is caught here and not at the bar.
+    const read = await page.evaluate(async (lineup) => {
+      const { setupForWorkRecipe } = await import('/src/lib/work.ts')
+      return lineup.flatMap((coffee) =>
+        coffee.work_recipes.map((recipe) => {
+          const setup = setupForWorkRecipe(recipe)
+          return {
+            what: `${coffee.name} ${recipe.cup}`,
+            pours: recipe.suggestion.pours.length,
+            staged: setup.useStages && setup.timedStages,
+            stages: setup.stages.length,
+            notes: setup.guide ? Object.keys(setup.guide.steps).length : 0,
+            ratio: !!setup.guide?.ratio && !!setup.guide?.temp,
+          }
+        }),
+      )
+    }, LINEUP)
+    const bad = read.filter((r) => !r.staged || r.stages !== r.pours + 1 || r.notes < 2 || !r.ratio)
+    check(bad.length === 0, `all ${read.length} recipes read as timed plans with their notes${bad.length ? `: ${bad.map((b) => b.what).join(', ')}` : ''}`)
+  }
+
+  await list.getByRole('button', { name: /Yirgacheffe Chelchel/ }).click()
+  const card = page.getByRole('region', { name: 'Work recipe' })
+  await card.waitFor()
+  const text = await card.innerText()
+  check(/Yirgacheffe Chelchel/.test(text), 'the card names the coffee')
+  check(/Clean V60/.test(text), 'Clarity is on first')
+  check(/15 g · 248 g water · 97 °C · EK43 9\.5 · 3:15/.test(text), `the figures: ${text.split('\n').pop()}`)
+  if (shots) await page.screenshot({ path: `${shots}/work-card-${theme}.png` })
+
+  await card.getByRole('button', { name: 'Body' }).click()
+  const body = await card.innerText()
+  check(/Five-pour one-cup/.test(body) && /225 g water · 96 °C · EK43 9 · 3:00/.test(body), 'Body puts its own recipe on')
+  await card.getByRole('button', { name: 'Sweetness' }).click()
+  check(/4:6, sweet side/.test(await card.innerText()), 'Sweetness puts its own recipe on')
+
+  await page.getByRole('button', { name: /Go over the steps/ }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.waitFor()
+  const over = await sheet.innerText()
+  check(/smaller first pour/i.test(over), 'the overview shows the recipe’s notes')
+  check(/Kasuya/.test(over), 'and credits the sources')
+  if (shots) await page.screenshot({ path: `${shots}/work-overview-${theme}.png` })
+  await page.keyboard.press('Escape')
+  await sheet.waitFor({ state: 'hidden' }).catch(() => {})
+
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Stop' }).waitFor()
+  await page.waitForTimeout(1200)
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.waitForTimeout(500)
+  check((await page.getByRole('dialog').count()) === 0, 'Stop opens no log sheet')
+  check((await page.getByRole('button', { name: 'Discard' }).count()) === 0, 'no Discard beside Done')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Start' }).waitFor()
+  check(/4:6, sweet side/.test(await card.innerText()), 'Done clears the clock and keeps the recipe')
+
+  // Off again, so the e2e account is left as it was found.
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('switch', { name: 'Work mode' }).click()
+  await context.close()
+}
+
+await browser.close()
+console.log(failures ? `\n${failures} failed` : '\nAll passed')
+process.exit(failures ? 1 : 0)

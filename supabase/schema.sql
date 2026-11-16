@@ -1213,4 +1213,107 @@ $$;
 revoke all on function public.admin_recall_notice(uuid) from public, anon;
 grant execute on function public.admin_recall_notice(uuid) to authenticated;
 
+-- ---------------------------------------------------------------------------
+-- Work — the café's coffees and their recipes, shared by whoever works there
+--
+-- Work mode (src/lib/work.ts) is the Brew tab for a café bar: V60 only,
+-- the shop's specialty coffees only, and a few recipes for each one, ready
+-- to start. Nothing brewed in it is saved.
+--
+-- These are the only rows in the app that more than one account reads.
+-- Everything else is `auth.uid() = user_id`; here the question is whether
+-- the account works there, which is a row in `account_roles` with the role
+-- `cafe`, written by hand like the other two roles (an admin reads them too,
+-- since the admin is who keeps the list). Reading is a policy that asks
+-- `works_here()`; writing is a policy that asks `is_admin()`, so a barista
+-- can brew every recipe and change none.
+--
+-- A coffee is the shop's product (`shop_id` is its WooCommerce id), kept as
+-- the app shows it: names in English, the flavours in English, and whether
+-- the shop says it is in stock. `listed` is the owner's: a coffee can be
+-- taken off the list without forgetting its recipes.
+--
+-- A recipe is the suggester's own answer, kept whole in `suggestion`, the
+-- jsonb the suggest-brew function returns, so the phone turns it into a
+-- setup with the same code that handles a suggestion (`toSetup` and
+-- `guideFrom`), clamps and all. One per cup per coffee: Clarity, Sweetness
+-- and Body (suggest-brew/cups.ts). The first set was written by hand, in
+-- that same shape, so as not to spend the API on them; later ones come from
+-- the admin screen through the function, as any suggestion does.
+-- ---------------------------------------------------------------------------
+
+alter table public.account_roles drop constraint if exists account_roles_role_check;
+alter table public.account_roles
+  add constraint account_roles_role_check check (role in ('admin', 'internal', 'cafe'));
+
+create or replace function public.works_here()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.account_roles r
+     where r.user_id = auth.uid() and r.role in ('cafe', 'admin')
+  )
+$$;
+
+revoke all on function public.works_here() from public, anon;
+grant execute on function public.works_here() to authenticated;
+
+create table if not exists public.work_coffees (
+  id          uuid primary key default gen_random_uuid(),
+  shop_id     bigint unique,
+  name        text not null check (length(trim(name)) > 0),
+  origin      text,
+  process     text,
+  roast       text,
+  flavours    text,
+  link        text,
+  in_stock    boolean not null default true,
+  listed      boolean not null default true,
+  position    integer not null default 0,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create table if not exists public.work_recipes (
+  id          uuid primary key default gen_random_uuid(),
+  coffee_id   uuid not null references public.work_coffees (id) on delete cascade,
+  cup         text not null check (cup in ('clarity', 'sweetness', 'body')),
+  suggestion  jsonb not null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (coffee_id, cup)
+);
+
+alter table public.work_coffees enable row level security;
+alter table public.work_recipes enable row level security;
+
+drop policy if exists "work coffees: read" on public.work_coffees;
+create policy "work coffees: read" on public.work_coffees
+  for select to authenticated using (public.works_here());
+drop policy if exists "work coffees: admin writes" on public.work_coffees;
+create policy "work coffees: admin writes" on public.work_coffees
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "work recipes: read" on public.work_recipes;
+create policy "work recipes: read" on public.work_recipes
+  for select to authenticated using (public.works_here());
+drop policy if exists "work recipes: admin writes" on public.work_recipes;
+create policy "work recipes: admin writes" on public.work_recipes
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+revoke all on public.work_coffees, public.work_recipes from anon;
+grant select, insert, update, delete on public.work_coffees, public.work_recipes to authenticated;
+grant all on public.work_coffees, public.work_recipes to service_role;
+
+drop trigger if exists work_coffees_touch on public.work_coffees;
+create trigger work_coffees_touch before update on public.work_coffees
+  for each row execute function public.touch_updated_at();
+drop trigger if exists work_recipes_touch on public.work_recipes;
+create trigger work_recipes_touch before update on public.work_recipes
+  for each row execute function public.touch_updated_at();
+
 notify pgrst, 'reload schema';

@@ -232,7 +232,7 @@ export async function suggestBrew({
  * the recipe is asked for in one request, the way it always was, and the
  * function looks the coffee up itself.
  */
-async function askForRecipe(
+export async function askForRecipe(
   body: Record<string, unknown>,
   source: 'photo' | 'coffee' | 'text',
 ): Promise<{ suggestion?: unknown } | null> {

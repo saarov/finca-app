@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.23',
+    date: '2026-11-16',
+    notes: [
+      'Work mode, for a café bar. Pick the coffee, pick a cup (Clarity, Sweetness or Body), and the V60 recipe is ready to start. Nothing you brew in it is saved, and it lives in Settings for whoever works there.',
+    ],
+  },
+  {
     version: 'v1.22',
     date: '2026-11-16',
     notes: [

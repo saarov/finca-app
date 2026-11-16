@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { NoticeComposer, EMPTY_DRAFT, type Draft } from '../components/admin/NoticeComposer'
 import { PeopleList } from '../components/admin/PeopleList'
 import { SentNotices } from '../components/admin/SentNotices'
+import { WorkLineup } from '../components/admin/WorkLineup'
 import { Screen } from '../components/Screen'
 import { Chip, Loading } from '../components/ui'
 import { loadPeople, loadSent, type Person, type SentNotice } from '../lib/admin'
@@ -25,7 +26,7 @@ import { useIsAdmin } from '../lib/adminAccess'
  *
  * ## Sections
  *
- * Two for now, Notices and People, as tabs. A third is a component under
+ * Three: Notices, People, and Work (the café's coffees, lib/work.ts). Another is a component under
  * `components/admin/`, an entry in `SECTIONS`, and a branch in the render
  * below. What a section may show is the question to settle first: this
  * screen reads accounts and notices and deliberately nothing of anyone's
@@ -44,6 +45,7 @@ import { useIsAdmin } from '../lib/adminAccess'
 const SECTIONS = [
   { id: 'notices', label: 'Notices' },
   { id: 'people', label: 'People' },
+  { id: 'work', label: 'Work' },
 ] as const
 type SectionId = (typeof SECTIONS)[number]['id']
 
@@ -136,6 +138,8 @@ function AdminScreen() {
           />
           <SentNotices sent={sent} error={sent === null ? sentError : null} onChanged={() => void refresh()} />
         </>
+      ) : section === 'work' ? (
+        <WorkLineup />
       ) : (
         <PeopleList
           people={people}

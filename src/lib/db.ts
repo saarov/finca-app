@@ -93,6 +93,9 @@ async function cached<T>(key: string, read: () => Promise<T>): Promise<T> {
   }
 }
 
+/** The same, for a read that lives outside this file (lib/work.ts). */
+export const cachedRead = cached
+
 /**
  * Every row a list read returned, kept under the key its own detail page will
  * ask for.

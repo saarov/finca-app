@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { FincaMark } from '../components/FincaMark'
-import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, TextInput } from '../components/ui'
+import { Button, Chip, ErrorNote, Field, Label, Row, SectionHeading, Switch, TextInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { useIsAdmin } from '../lib/adminAccess'
+import { setWorkMode, useWorkMode, useWorksHere } from '../lib/work'
 import { IconChevron } from '../components/Icons'
 import { deleteAccount } from '../lib/db'
 import { GrindersSettings } from '../components/GrindersSettings'
@@ -29,6 +30,8 @@ export function Settings() {
   const { preference, setPreference } = useTheme()
   const { startDelayS, setStartDelayS } = useStartDelay()
   const admin = useIsAdmin()
+  const worksHere = useWorksHere()
+  const work = useWorkMode()
 
 
   // Typed out in full rather than a second tap. Everything here goes at once
@@ -69,6 +72,23 @@ export function Settings() {
           ))}
         </div>
       </section>
+
+      {/* Only for whoever works at the café (lib/work.ts). Not shown while
+          the question is out, so it never flashes up for anybody else. */}
+      {worksHere && (
+        <section className="mt-9">
+          <SectionHeading>Work</SectionHeading>
+          <div className="flex items-start justify-between gap-4 rounded-lg bg-surface px-5 py-4 shadow-sm">
+            <span className="min-w-0">
+              <span className="block text-body font-semibold text-ink">Work mode</span>
+              <span className="mt-0.5 block text-caption leading-relaxed text-muted">
+                Unico’s coffees and their V60 recipes on the Brew tab. Nothing brewed is saved.
+              </span>
+            </span>
+            <Switch checked={work} label="Work mode" onChange={setWorkMode} />
+          </div>
+        </section>
+      )}
 
       <section className="mt-9">
         <SectionHeading>Start delay</SectionHeading>
