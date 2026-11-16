@@ -1306,6 +1306,10 @@ create policy "work recipes: admin writes" on public.work_recipes
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 revoke all on public.work_coffees, public.work_recipes from anon;
+-- The project's default grants also hand the signed-in role truncate,
+-- references and trigger. Truncate is not subject to row-level security, so
+-- it goes: these are the one set of rows that other accounts depend on.
+revoke truncate, references, trigger on public.work_coffees, public.work_recipes from authenticated;
 grant select, insert, update, delete on public.work_coffees, public.work_recipes to authenticated;
 grant all on public.work_coffees, public.work_recipes to service_role;
 
