@@ -1046,10 +1046,12 @@ notify pgrst, 'reload schema';
 -- token: a token is good for an hour after it is issued, and taking the role
 -- away should take effect on the next request, not the next refresh.
 --
--- Rows are written by hand — the SQL editor, or the Management API — and
--- there is deliberately no function that grants a role. Nothing a signed-in
--- account can call adds to this table, so the only way to become an admin is
--- to already administer the project.
+-- `admin` and `internal` rows are written by hand — the SQL editor, or the
+-- Management API — and no function grants either. Nothing a signed-in
+-- account can call adds an admin, so the only way to become one is to
+-- already administer the project. The third role, `cafe` (Work mode), is the
+-- exception: an admin grants it from the screen, through admin_set_work() in
+-- the Work block, which can write that role and no other.
 --
 -- The second role, `internal`, marks an account as one of ours: the e2e and
 -- demo accounts the check scripts and screenshots sign in as. The admin
@@ -1105,6 +1107,10 @@ grant execute on function public.is_admin() to authenticated;
 -- Every account, oldest first. `online` is decided here, by the same window
 -- send_notice() uses, so the screen and a send cannot disagree about it by
 -- more than the seconds between them.
+-- Dropped first because its columns grew (`cafe`, for Work mode), and a
+-- function's result columns cannot change in place. Extra columns are
+-- ignored by an app from before them.
+drop function if exists public.admin_people();
 create or replace function public.admin_people()
 returns table (
   id            uuid,
@@ -1114,7 +1120,8 @@ returns table (
   last_seen_at  timestamptz,
   online        boolean,
   internal      boolean,
-  admin         boolean
+  admin         boolean,
+  cafe          boolean
 )
 language plpgsql
 stable
@@ -1134,7 +1141,8 @@ begin
            p.seen_at,
            coalesce(p.seen_at > now() - public.presence_window(), false),
            exists (select 1 from public.account_roles r where r.user_id = u.id and r.role = 'internal'),
-           exists (select 1 from public.account_roles r where r.user_id = u.id and r.role = 'admin')
+           exists (select 1 from public.account_roles r where r.user_id = u.id and r.role = 'admin'),
+           exists (select 1 from public.account_roles r where r.user_id = u.id and r.role = 'cafe')
       from auth.users u
       left join public.presence p on p.user_id = u.id
      order by u.created_at;
@@ -1261,6 +1269,36 @@ $$;
 
 revoke all on function public.works_here() from public, anon;
 grant execute on function public.works_here() to authenticated;
+
+-- Giving someone Work mode, from the admin screen (Admin → Work).
+--
+-- The one function that writes `account_roles`, and it writes only `cafe`.
+-- The rule above, that no function grants a role, was about `admin`, which
+-- is the key to every address and every phone; `cafe` opens the bar's
+-- coffees and nothing else, and the owner asked to hand it out from his
+-- phone. `admin` and `internal` stay hand-written. Same three lines first as
+-- every admin function, and the same test (scripts/check-notices-sql.mjs).
+create or replace function public.admin_set_work(p_user uuid, p_on boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if p_on then
+    insert into public.account_roles (user_id, role) values (p_user, 'cafe')
+      on conflict do nothing;
+  else
+    delete from public.account_roles r where r.user_id = p_user and r.role = 'cafe';
+  end if;
+end;
+$$;
+
+revoke all on function public.admin_set_work(uuid, boolean) from public, anon;
+grant execute on function public.admin_set_work(uuid, boolean) to authenticated;
 
 create table if not exists public.work_coffees (
   id          uuid primary key default gen_random_uuid(),

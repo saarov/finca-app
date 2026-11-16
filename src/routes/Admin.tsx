@@ -139,7 +139,7 @@ function AdminScreen() {
           <SentNotices sent={sent} error={sent === null ? sentError : null} onChanged={() => void refresh()} />
         </>
       ) : section === 'work' ? (
-        <WorkLineup />
+        <WorkLineup people={people} onPeopleChanged={() => void refresh()} />
       ) : (
         <PeopleList
           people={people}

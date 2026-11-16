@@ -34,6 +34,8 @@ export interface Person {
   /** One of ours (the e2e and demo accounts). Left out of "everyone". */
   internal: boolean
   admin: boolean
+  /** Has Work mode (the `cafe` role). False from a database from before it. */
+  cafe: boolean
 }
 
 export interface Receipt {
@@ -148,7 +150,14 @@ export async function loadPeople(): Promise<Person[]> {
     online: r.online === true,
     internal: r.internal === true,
     admin: r.admin === true,
+    cafe: r.cafe === true,
   }))
+}
+
+/** Gives Work mode to an account, or takes it away. The server writes only the `cafe` role. */
+export async function setWork(id: string, on: boolean): Promise<void> {
+  const { error } = await supabase.rpc('admin_set_work', { p_user: id, p_on: on })
+  if (error) fail(error)
 }
 
 export async function loadSent(): Promise<SentNotice[]> {

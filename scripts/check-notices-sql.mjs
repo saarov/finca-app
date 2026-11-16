@@ -109,6 +109,9 @@ await db.exec(`
       raise warning 'WarnSendingBroadcastMessage: %', sqlerrm;
     end;
   end; $f$;
+  -- From earlier in schema.sql, which the Work block's triggers use.
+  create function public.touch_updated_at() returns trigger language plpgsql as $$
+    begin new.updated_at = now(); return new; end $$;
   -- Supabase's default: every API role may execute and touch whatever is created.
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
@@ -333,6 +336,39 @@ r = await as('authenticated', B, `select public.admin_recall_notice($1)`, [scree
 check(!r.error && (await count('notices')) === sentBefore, 'the admin can')
 r = await as('authenticated', B, `select * from public.check_in()`)
 check(!r.rows?.some((n) => n.id === screenId), 'and it is no longer waiting for anyone')
+
+// Work mode: the one role an admin can hand out, and only that one.
+console.log('work')
+await db.exec(`insert into public.work_coffees (name) values ('Kigasali')`)
+r = await as('authenticated', A, `select public.admin_set_work('${A}', true)`)
+check(/not allowed/.test(r.error ?? ''), 'an ordinary account cannot give itself Work mode: ' + (r.error ?? 'DID'))
+r = await as('authenticated', A, `select public.works_here() as yes`)
+check(r.rows?.[0]?.yes === false, 'and does not work here')
+r = await as('authenticated', A, `select * from public.work_coffees`)
+check(!r.error && r.rows.length === 0, 'so it reads no coffees' + (r.error ? ': ' + r.error : ''))
+r = await as('authenticated', B, `select public.admin_set_work('${A}', true)`)
+check(!r.error, 'the admin gives A Work mode' + (r.error ? ': ' + r.error : ''))
+r = await as('authenticated', B, `select public.admin_set_work('${A}', true)`)
+check(!r.error, 'twice is harmless')
+const rolesOfA = (await db.query(`select role from public.account_roles where user_id = $1`, [A])).rows.map((x) => x.role)
+check(rolesOfA.join() === 'cafe', 'which writes the cafe role and nothing else: ' + rolesOfA.join())
+r = await as('authenticated', A, `select public.works_here() as yes`)
+check(r.rows?.[0]?.yes === true, 'A now works here')
+r = await as('authenticated', A, `select * from public.work_coffees`)
+check(!r.error && r.rows.length === 1, 'and reads the coffees')
+r = await as('authenticated', A, `insert into public.work_coffees (name) values ('Mine')`)
+check(/row-level security/.test(r.error ?? ''), 'but cannot add one: ' + (r.error ?? 'DID'))
+r = await as('authenticated', A, `update public.work_coffees set name = 'x'`)
+check(!r.error && (await db.query(`select name from public.work_coffees`)).rows[0].name === 'Kigasali', 'or change one')
+r = await as('authenticated', A, `select public.is_admin() as yes`)
+check(r.rows?.[0]?.yes === false, 'and is not an admin for it')
+r = await as('authenticated', B, `select * from public.admin_people()`)
+check(r.rows?.find((p) => p.id === A)?.cafe === true && r.rows?.find((p) => p.id === B)?.cafe === false, 'the account list says who has it')
+r = await as('authenticated', A, `truncate public.work_coffees cascade`)
+check(/permission denied/.test(r.error ?? ''), 'nobody signed in can empty the table: ' + (r.error ?? 'DID'))
+r = await as('authenticated', B, `select public.admin_set_work('${A}', false)`)
+r = await as('authenticated', A, `select * from public.work_coffees`)
+check(!r.error && r.rows.length === 0 && (await count('account_roles')) === 2, 'taken away, A reads nothing on the next call')
 
 await db.exec(`delete from public.account_roles where user_id = '${B}'`)
 r = await as('authenticated', B, `select * from public.admin_people()`)

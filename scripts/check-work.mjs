@@ -197,6 +197,51 @@ for (const theme of ['light', 'dark']) {
   await context.close()
 }
 
+// The admin's Work section: who works here, switched on and off.
+{
+  console.log('\nAdmin, who works here')
+  const { page, context } = await open('light', true)
+  const people = [
+    { id: '11111111-1111-4111-8111-111111111111', email: 'owner@example.com', confirmed: true, joined_at: now, last_seen_at: now, online: true, internal: false, admin: true, cafe: false },
+    { id: '22222222-2222-4222-8222-222222222222', email: 'barista@example.com', confirmed: true, joined_at: now, last_seen_at: null, online: false, internal: false, admin: false, cafe: false },
+    { id: '33333333-3333-4333-8333-333333333333', email: 'e2e@example.com', confirmed: true, joined_at: now, last_seen_at: null, online: false, internal: true, admin: false, cafe: false },
+  ]
+  const asked = []
+  const reply = (route, body) =>
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) })
+  await page.route('**/rest/v1/rpc/is_admin', (route) => reply(route, true))
+  await page.route('**/rest/v1/rpc/admin_people', (route) => reply(route, people))
+  await page.route('**/rest/v1/rpc/admin_notices', (route) => reply(route, []))
+  await page.route('**/rest/v1/rpc/admin_set_work', (route) => {
+    const body = route.request().postDataJSON()
+    asked.push(body)
+    const person = people.find((p) => p.id === body.p_user)
+    if (person) person.cafe = body.p_on
+    return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' }, body: '' })
+  })
+  await page.route('https://unicoffee.co.il/**', (route) => reply(route, []))
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('link', { name: /Notices and people/ }).click()
+  await page.getByRole('button', { name: 'Work', exact: true }).click()
+  await page.getByText('Who works here').waitFor()
+
+  check((await page.getByRole('switch', { name: /e2e@example.com/ }).count()) === 0, 'our own test account is left out')
+  const owner = page.getByRole('switch', { name: 'Work mode for owner@example.com' })
+  check((await owner.isDisabled()) && (await owner.getAttribute('aria-checked')) === 'true', 'the admin is shown on, and cannot be switched off')
+  const barista = page.getByRole('switch', { name: 'Work mode for barista@example.com' })
+  check((await barista.getAttribute('aria-checked')) === 'false', 'a barista starts off')
+  await barista.click()
+  await page.waitForTimeout(600)
+  check(asked.length === 1 && asked[0].p_user === people[1].id && asked[0].p_on === true, 'switching on asks for exactly that account')
+  check((await barista.getAttribute('aria-checked')) === 'true' && !(await barista.isDisabled()), 'and stays on once the list agrees')
+  if (shots) await page.screenshot({ path: `${shots}/work-admin-people.png` })
+  await barista.click()
+  await page.waitForTimeout(600)
+  check(asked.length === 2 && asked[1].p_on === false && (await barista.getAttribute('aria-checked')) === 'false', 'and off again')
+  await context.close()
+}
+
 await browser.close()
 console.log(failures ? `\n${failures} failed` : '\nAll passed')
 process.exit(failures ? 1 : 0)

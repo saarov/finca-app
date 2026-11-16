@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, ErrorNote, Loading, SectionHeading } from '../ui'
+import { Button, ErrorNote, Loading, SectionHeading, Switch } from '../ui'
 import { Tag } from './bits'
 import { WORK_CUPS, type WorkCoffee } from '../../lib/work'
+import { setWork, type Person } from '../../lib/admin'
 import {
   addWorkCoffee,
   loadWorkCoffees,
@@ -28,8 +29,13 @@ import {
  * is opened, so the bar can say "out of stock" without reading the shop
  * itself. Nothing is taken off the bar for being out of stock: that is for
  * the owner to decide, since the café may still have a bag.
+ *
+ * Under them, who works here: a switch per account for Work mode, which is
+ * the `cafe` role and nothing else (admin_set_work in schema.sql). The
+ * accounts come from the screen's own list, refreshed with it. An admin
+ * already has Work mode and our own test accounts are left out.
  */
-export function WorkLineup() {
+export function WorkLineup({ people, onPeopleChanged }: { people: Person[] | null; onPeopleChanged: () => void }) {
   const [coffees, setCoffees] = useState<WorkCoffee[] | null>(null)
   const [shop, setShop] = useState<ShopCoffee[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -207,6 +213,81 @@ export function WorkLineup() {
           </>
         )}
       </section>
+
+      <WhoWorksHere people={people} onChanged={onPeopleChanged} />
     </>
+  )
+}
+
+function WhoWorksHere({ people, onChanged }: { people: Person[] | null; onChanged: () => void }) {
+  // Switched here before the list catches up, so the switch moves on the tap.
+  const [pending, setPending] = useState<Record<string, boolean>>({})
+  const [error, setError] = useState<string | null>(null)
+
+  const flip = async (person: Person, on: boolean) => {
+    setError(null)
+    setPending((prev) => ({ ...prev, [person.id]: on }))
+    try {
+      await setWork(person.id, on)
+      onChanged()
+    } catch (e: unknown) {
+      setPending((prev) => {
+        const next = { ...prev }
+        delete next[person.id]
+        return next
+      })
+      setError(e instanceof Error ? e.message : 'Could not change it.')
+    }
+  }
+
+  // Once the list says what was asked for, the pending answer is no longer needed.
+  useEffect(() => {
+    if (!people) return
+    setPending((prev) => {
+      const next = { ...prev }
+      for (const person of people) if (next[person.id] === person.cafe) delete next[person.id]
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next
+    })
+  }, [people])
+
+  const accounts = (people ?? []).filter((p) => p.confirmed && !p.internal)
+  const sorted = [...accounts].sort(
+    (a, b) => Number(b.admin || b.cafe) - Number(a.admin || a.cafe) || a.email.localeCompare(b.email),
+  )
+
+  return (
+    <section className="mt-9">
+      <SectionHeading>Who works here</SectionHeading>
+      <p className="mb-3 text-caption leading-relaxed text-muted">
+        Work mode appears in Settings for these accounts. Turning it off takes it away on their
+        next launch.
+      </p>
+      {error && (
+        <div className="mb-3">
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      )}
+      {!people ? (
+        <Loading label="" />
+      ) : (
+        <div className="rounded-lg bg-surface px-5 shadow-sm">
+          {sorted.map((person) => {
+            const on = person.admin || (pending[person.id] ?? person.cafe)
+            return (
+              <div key={person.id} className="flex min-h-14 items-center gap-3 border-b border-hairline py-2 last:border-b-0">
+                <span className="min-w-0 flex-1 truncate text-body text-ink">{person.email}</span>
+                {person.admin && <Tag>Admin</Tag>}
+                <Switch
+                  checked={on}
+                  disabled={person.admin || person.id in pending}
+                  label={`Work mode for ${person.email}`}
+                  onChange={(next) => void flip(person, next)}
+                />
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
   )
 }
