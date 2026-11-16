@@ -169,6 +169,14 @@ for (const theme of ['light', 'dark']) {
   check(/Five-pour one-cup/.test(body) && /225 g water · 96 °C · EK43 9 · 3:00/.test(body), 'Body puts its own recipe on')
   await card.getByRole('button', { name: 'Sweetness' }).click()
   check(/4:6, sweet side/.test(await card.innerText()), 'Sweetness puts its own recipe on')
+  await card.getByRole('button', { name: 'Double bloom' }).click()
+  const double = await card.innerText()
+  check(/Standout Coffee/.test(double) && /251 g water · 97 °C · EK43 9\.5 · 3:00/.test(double), `Double bloom puts its own recipe on: ${double.split('\n').pop()}`)
+  if (shots) {
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: `${shots}/work-double-${theme}.png` })
+  }
+  await card.getByRole('button', { name: 'Sweetness' }).click()
 
   await page.getByRole('button', { name: /Go over the steps/ }).click()
   const sheet = page.getByRole('dialog')

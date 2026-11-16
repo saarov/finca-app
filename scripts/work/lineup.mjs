@@ -26,7 +26,14 @@
  *     Clarity   — Hoffmann's V60 at 1:16.5: bloom, to 60%, to 100%, stir and swirl.
  *     Sweetness — Kasuya's 4:6 at 1:16, the first two fifths split small-then-large.
  *     Body      — Hoffmann's one-cup at 1:15: a bloom and four equal pours.
+ *     Double bloom — Standout Coffee's, which is written for 15 g to 250 g
+ *                 already: 50 g, 50 g more at 0:30, the rest in one pour at
+ *                 1:00, done around 3:00. Added the same day at the owner's
+ *                 asking, as a fourth recipe beside the three cups.
  *   What changes per coffee is the temperature, the grind and the words.
+ *   The double bloom takes the Clarity cup's temperature and grind, since it
+ *   is the same gentle shape (few pours, one of them long) and Standout's
+ *   only advice on grind is to hit the times.
  *
  * Grinds are EK43 dial numbers, from the usual V60 range on its standard
  * burrs (about 9 to 11.5): coarser for the 4:6, which is a coarse method,
@@ -224,6 +231,28 @@ function tempReason(coffee) {
 
 /** The three cups, each a named technique scaled to the house dose. */
 const SHAPES = {
+  double: (coffee) => ({
+    name: 'Double bloom',
+    summary:
+      'Standout Coffee’s double bloom: two short blooms, then the rest in one steady pour. Most worth it when the bag is only days off roast.',
+    ratio: 16.7,
+    target_s: 180,
+    drawdown_at_s: 100,
+    pours: [
+      { at_s: 0, water_g: 50, how: 'Swirl so all of it is wet, then rest',
+        ...r('The bloom wets every grain and lets the gas out, so the water after it runs through evenly.', 'bloom') },
+      { at_s: 30, water_g: 100, how: 'A second bloom: pour, then rest',
+        ...r('A second small pour before the main one lets more gas out first, which is the case for it with very fresh coffee.', 'bloom') },
+      { at_s: 60, water_g: 250, how: 'One steady pour to the top',
+        ...r('One long pour stirs the bed less than several, for a lighter, cleaner cup.', 'pours') },
+    ],
+    drawdown_how: 'A gentle swirl, then let it drain',
+    reasons: {
+      drawdown: r('A swirl levels the bed, so it drains evenly to the end.', 'drawdown'),
+      ratio: r('About 1:16.7 is a middling strength, neither thin nor heavy.', 'strength'),
+      temp: tempReason(coffee),
+    },
+  }),
   clarity: (coffee) => ({
     name: 'Clean V60',
     ratio: 16.5,
@@ -287,7 +316,7 @@ const SHAPES = {
   }),
 }
 
-export const CUPS = ['clarity', 'sweetness', 'body']
+export const CUPS = ['clarity', 'sweetness', 'body', 'double']
 
 /** One recipe, in the function's answer shape. */
 export function suggestionFor(coffee, cup) {
@@ -295,12 +324,12 @@ export function suggestionFor(coffee, cup) {
   return {
     verdict: 'ok',
     name: shape.name,
-    summary: coffee.summaries[cup],
+    summary: coffee.summaries[cup] ?? shape.summary,
     dose_g: DOSE_G,
     ratio: shape.ratio,
     target_s: shape.target_s,
-    temp_c: coffee.temps[cup],
-    grind: coffee.grinds[cup],
+    temp_c: coffee.temps[cup] ?? coffee.temps.clarity,
+    grind: coffee.grinds[cup] ?? coffee.grinds.clarity,
     grind_note: GRIND_NOTE,
     iced: false,
     ice_pct: null,

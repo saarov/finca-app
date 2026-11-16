@@ -21,7 +21,8 @@ import { WORK_CUPS, type WorkCoffee, type WorkCup } from './work'
  * ## Recipes cost what a suggestion costs
  *
  * Each cup is one ordinary suggestion through suggest-brew, claimed from the
- * same daily allowance, so a coffee is three. The house dose is set on what
+ * same daily allowance, so a coffee is four (the three cups and the double
+ * bloom). The house dose is set on what
  * comes back rather than trusted to the prompt: the pours are kept as shares
  * of the last one (`pourStages`), so changing the dose scales the plan and
  * the ratio, the times and the reasons stay true.
@@ -30,8 +31,7 @@ import { WORK_CUPS, type WorkCoffee, type WorkCup } from './work'
  * a row would put it on the owner's own Brew tab. So the request names it
  * and carries an id that matches no row, which is what makes the function
  * take the name it was sent over the profile's grinder. How an EK43 is set
- * is looked up on the first of the three and sent back on the other two
- * (`grinder_scale`), so one coffee pays for one lookup at most.
+ * is looked up on the first and sent back on the rest (`grinder_scale`), so one coffee pays for one lookup at most.
  */
 
 const SHOP = 'unicoffee.co.il'
@@ -149,11 +149,16 @@ let ek43Scale: unknown = null
  * with a sentence to show when the function refuses, as the sheet's does.
  */
 export async function writeWorkRecipe(coffee: WorkCoffee, facts: string, cup: WorkCup): Promise<void> {
+  // The double bloom is not one of the function's cups, which would drop it
+  // as unknown, so it is asked for in words: the function's techniques list
+  // already has Standout's, and the prompt says to name the one built from.
+  const double = cup === 'double'
   const text = [
     `${coffee.name}${coffee.origin ? `, ${coffee.origin}` : ''}, from Unico (${SHOP}).`,
     `A one-cup V60 at a café: ${HOUSE_DOSE_G} g of coffee.`,
+    double ? 'Build it as the double bloom (Standout Coffee), and call it "Double bloom".' : null,
     facts,
-  ].join('\n')
+  ].filter(Boolean).join('\n')
   const data = (await askForRecipe(
     {
       method: 'pourover',
@@ -161,7 +166,7 @@ export async function writeWorkRecipe(coffee: WorkCoffee, facts: string, cup: Wo
       media_type: 'image/jpeg',
       text,
       saved_coffee: null,
-      cup,
+      cup: double ? null : cup,
       explain: true,
       context: {
         grinder: EK43,

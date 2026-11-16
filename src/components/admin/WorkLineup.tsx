@@ -18,10 +18,11 @@ import {
  * adding the shop's new ones.
  *
  * Two lists. On the bar: every coffee in Work mode, with whether the shop
- * still has it and how many of its three recipes exist, and a way to take it
+ * still has it and how many of its recipes exist, and a way to take it
  * off the list without losing its recipes. In the shop: the specialty
  * coffees that are not on the bar yet, each with Add, which puts it on the
- * list and asks Claude for its three cups one after another, saying which it
+ * list and asks Claude for its recipes (the three cups and the double bloom)
+ * one after another, saying which it
  * is on. A recipe that fails leaves the others; the coffee shows what is
  * missing and the same button writes the rest.
  *
@@ -137,7 +138,7 @@ export function WorkLineup({ people, onPeopleChanged }: { people: Person[] | nul
                   {!coffee.listed && <Tag>Hidden</Tag>}
                 </div>
                 <p className="mt-0.5 text-caption text-muted">
-                  {[coffee.origin, `${coffee.work_recipes.length} of 3 recipes`].filter(Boolean).join(' · ')}
+                  {[coffee.origin, `${coffee.work_recipes.length} of ${WORK_CUPS.length} recipes`].filter(Boolean).join(' · ')}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4">
                   <button
@@ -181,8 +182,8 @@ export function WorkLineup({ people, onPeopleChanged }: { people: Person[] | nul
         ) : (
           <>
             <p className="mb-3 text-caption leading-relaxed text-muted">
-              Unico’s specialty coffees not on the bar yet. Adding one asks Claude for its three
-              cups, which is three suggestions.
+              Unico’s specialty coffees not on the bar yet. Adding one asks Claude for its four
+              recipes, which is four suggestions.
             </p>
             <ul className="rounded-lg bg-surface shadow-sm">
               {fresh.map((found) => {
