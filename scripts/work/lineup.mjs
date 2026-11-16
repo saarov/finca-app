@@ -30,7 +30,17 @@
  *                 already: 50 g, 50 g more at 0:30, the rest in one pour at
  *                 1:00, done around 3:00. Added the same day at the owner's
  *                 asking, as a fourth recipe beside the three cups.
+ *     Iced      — Japanese style, as the suggester's own iced request asks:
+ *                 brewed hot straight onto ice, 30% of the water as ice in
+ *                 the carafe (the owner's choice, at the low end of the usual
+ *                 30 to 40), at 1:16 counting it. The hot part is a bloom
+ *                 and two pours in Hoffmann's manner, done by about 2:45. Added the day after, like the
+ *                 double bloom, at the owner's asking.
  *   What changes per coffee is the temperature, the grind and the words.
+ *   The iced recipe takes the Clarity temperature and half a step finer,
+ *   since less water has to extract as much (brewing.ts,
+ *   grind). Its reasons say nothing about ice itself: the reference has no
+ *   line on it, and a reason with no line is not given.
  *   The double bloom takes the Clarity cup's temperature and grind, since it
  *   is the same gentle shape (few pours, one of them long) and Standout's
  *   only advice on grind is to hit the times.
@@ -231,6 +241,28 @@ function tempReason(coffee) {
 
 /** The three cups, each a named technique scaled to the house dose. */
 const SHAPES = {
+  iced: (coffee) => ({
+    name: 'Iced V60',
+    summary: `Iced, Japanese style: 72 g of ice in the carafe and the hot water poured straight onto it, in a bloom and two pours.`,
+    ratio: 16,
+    iced: true,
+    ice_pct: 30,
+    target_s: 165,
+    drawdown_at_s: 110,
+    pours: [
+      { at_s: 0, water_g: 30, how: 'Swirl at once so all of it is wet, then rest',
+        ...r('A bloom of twice the coffee lets the gas out, so the pours after it run through evenly.', 'bloom') },
+      { at_s: 45, water_g: 100, how: 'A steady pour, a little agitation',
+        ...r('A grind a little finer than usual extracts more, which the smaller amount of hot water needs.', 'grind') },
+      { at_s: 75, water_g: 168, how: 'Gently, to the top', ...none },
+    ],
+    drawdown_how: 'A gentle swirl, then swirl the carafe to melt the last ice',
+    reasons: {
+      drawdown: r('A swirl levels the bed, so it drains evenly to the end.', 'drawdown'),
+      ratio: r('Counting the ice, 1:16 is a middling strength; the hot part alone is strong, and the ice brings it down as it melts.', 'strength'),
+      temp: tempReason(coffee),
+    },
+  }),
   double: (coffee) => ({
     name: 'Double bloom',
     summary:
@@ -316,7 +348,7 @@ const SHAPES = {
   }),
 }
 
-export const CUPS = ['clarity', 'sweetness', 'body', 'double']
+export const CUPS = ['clarity', 'sweetness', 'body', 'double', 'iced']
 
 /** One recipe, in the function's answer shape. */
 export function suggestionFor(coffee, cup) {
@@ -329,10 +361,10 @@ export function suggestionFor(coffee, cup) {
     ratio: shape.ratio,
     target_s: shape.target_s,
     temp_c: coffee.temps[cup] ?? coffee.temps.clarity,
-    grind: coffee.grinds[cup] ?? coffee.grinds.clarity,
+    grind: coffee.grinds[cup] ?? (cup === 'iced' ? String(Number(coffee.grinds.clarity) - 0.5) : coffee.grinds.clarity),
     grind_note: GRIND_NOTE,
-    iced: false,
-    ice_pct: null,
+    iced: shape.iced ?? false,
+    ice_pct: shape.ice_pct ?? null,
     pours: shape.pours,
     drawdown_at_s: shape.drawdown_at_s,
     drawdown_how: shape.drawdown_how,

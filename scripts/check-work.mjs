@@ -169,9 +169,9 @@ for (const theme of ['light', 'dark']) {
   const oneLine = () =>
     row.evaluate((el) => {
       const tops = [...el.querySelectorAll('button')].map((b) => b.offsetTop)
-      return tops.length === 4 && tops.every((t) => t === tops[0]) && el.scrollWidth <= el.clientWidth
+      return tops.length === 5 && tops.every((t) => t === tops[0]) && el.scrollWidth <= el.clientWidth
     })
-  check(await oneLine(), 'all four recipes on one line at 393 wide')
+  check(await oneLine(), 'all five recipes on one line at 393 wide')
   await page.setViewportSize({ width: 320, height: 700 })
   await page.waitForTimeout(100)
   check(await oneLine(), `and at 320 wide: ${await row.evaluate((el) => `${el.scrollWidth}/${el.clientWidth} ` + [...el.querySelectorAll('button')].map((b) => b.offsetWidth).join(','))}`)
@@ -193,6 +193,14 @@ for (const theme of ['light', 'dark']) {
   check(fading !== null && fading < 1, `the recipe's words fade in (opacity ${fading} partway)`)
   const body = await card.innerText()
   check(/Five-pour one-cup/.test(body) && /225 g water · 96 °C · EK43 9 · 3:00/.test(body), 'Body puts its own recipe on')
+  await card.getByRole('button', { name: 'Iced' }).click()
+  const iced = await card.innerText()
+  check(/Iced V60/.test(iced) && /15 g · 168 g water · 72 g ice · 97 °C · EK43 9 · 2:45/.test(iced), `Iced puts its own recipe on: ${iced.split('\n').pop()}`)
+  check((await page.getByRole('switch', { name: 'Brew onto ice' }).count()) === 0, 'no Iced switch in Work mode')
+  if (shots) {
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: `${shots}/work-iced-${theme}.png` })
+  }
   await card.getByRole('button', { name: 'Sweetness' }).click()
   check(/4:6, sweet side/.test(await card.innerText()), 'Sweetness puts its own recipe on')
   await card.getByRole('button', { name: 'Double bloom' }).click()

@@ -42,7 +42,7 @@ import type { BrewSetup } from './brewSession'
  * overview.
  */
 
-export type WorkCup = 'clarity' | 'sweetness' | 'body' | 'double'
+export type WorkCup = 'clarity' | 'sweetness' | 'body' | 'double' | 'iced'
 /** `short` is for a row too narrow for the label (see RecipeRow in WorkCard.tsx). */
 export const WORK_CUPS: { id: WorkCup; label: string; short?: string }[] = [
   { id: 'clarity', label: 'Clarity' },
@@ -52,6 +52,9 @@ export const WORK_CUPS: { id: WorkCup; label: string; short?: string }[] = [
   // the owner wanted at the bar for every coffee. It sits in the same row
   // because to whoever is brewing it is the same choice: which recipe.
   { id: 'double', label: 'Double bloom', short: 'Double' },
+  // Brewed onto ice, which comes from the recipe: Work mode has no Iced
+  // switch, so the four above are always hot and this one always iced.
+  { id: 'iced', label: 'Iced' },
 ]
 
 export interface WorkRecipe {

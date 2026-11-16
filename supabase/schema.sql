@@ -1319,7 +1319,7 @@ create table if not exists public.work_coffees (
 create table if not exists public.work_recipes (
   id          uuid primary key default gen_random_uuid(),
   coffee_id   uuid not null references public.work_coffees (id) on delete cascade,
-  cup         text not null check (cup in ('clarity', 'sweetness', 'body', 'double')),
+  cup         text not null check (cup in ('clarity', 'sweetness', 'body', 'double', 'iced')),
   suggestion  jsonb not null,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
@@ -1327,11 +1327,11 @@ create table if not exists public.work_recipes (
 );
 
 -- The double bloom came a day after the three cups, as a fourth recipe per
--- coffee. `create table if not exists` leaves an existing table's check as it
+-- coffee, and the iced recipe after it as a fifth. `create table if not exists` leaves an existing table's check as it
 -- was, so the check is put back here with the new name in it.
 alter table public.work_recipes drop constraint if exists work_recipes_cup_check;
 alter table public.work_recipes add constraint work_recipes_cup_check
-  check (cup in ('clarity', 'sweetness', 'body', 'double'));
+  check (cup in ('clarity', 'sweetness', 'body', 'double', 'iced'));
 
 alter table public.work_coffees enable row level security;
 alter table public.work_recipes enable row level security;

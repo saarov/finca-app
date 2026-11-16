@@ -583,6 +583,7 @@ export function Brew() {
 
         <div ref={recipeRef} className="scroll-mt-20">
           <Recipe
+            work={work}
             iced={iced}
             icePct={setup.icePct}
             iceG={iceG}
@@ -1464,6 +1465,7 @@ function Controls({
 /* -------------------------------------------------------------------------- */
 
 function Recipe({
+  work,
   doseG,
   ratio,
   tempC,
@@ -1481,6 +1483,12 @@ function Recipe({
   scaleGrams,
   onPatch,
 }: {
+  /**
+   * Work mode, where whether a brew is iced is the recipe's to say (the Iced
+   * recipe is, the others are not) and the switch and its panel are not
+   * shown, so nobody turns ice on under a hot recipe on a busy bar.
+   */
+  work: boolean
   doseG: number
   ratio: number
   tempC: number | null
@@ -1635,7 +1643,7 @@ function Recipe({
           screen, where there is a cup to answer about. */}
       <DialInReference open={dialIn} method={def.id} onClose={() => setDialIn(false)} />
 
-      {def.supportsIce && (
+      {def.supportsIce && !work && (
         <div className="border-t border-hairline pt-5">
           <div className="flex items-center justify-between gap-3">
             <div>

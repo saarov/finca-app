@@ -3,7 +3,7 @@ import { useBrewSession } from '../lib/brewSession'
 import { useAsync } from '../lib/useAsync'
 import { cacheOwner } from '../lib/readCache'
 import { formatClock } from '../lib/format'
-import { targetWaterG } from '../lib/methods'
+import { iceSplit, targetWaterG } from '../lib/methods'
 import {
   WORK_CUPS,
   listWorkLineup,
@@ -133,7 +133,9 @@ export function WorkCard() {
   }
 
   const { coffee, recipe } = current
-  const water = Math.round(targetWaterG(setup.doseG, setup.ratio))
+  // Iced, the water is what is poured and the ice is said beside it, as the
+  // Brew tab's own readout does: 168 g poured onto 72 g of ice, not 240 g.
+  const { iceG, brewWaterG: water } = iceSplit(targetWaterG(setup.doseG, setup.ratio), setup.iced, setup.icePct)
   return (
     <section className="mt-4 rounded-lg bg-surface p-5 shadow-sm" aria-label="Work recipe">
       <div className="flex items-start justify-between gap-3">
@@ -173,16 +175,25 @@ export function WorkCard() {
         {recipeSummary(recipe) && (
           <p className="mt-1 text-caption leading-relaxed text-muted">{recipeSummary(recipe)}</p>
         )}
-        <p className="tnum mt-3 text-caption text-muted">
+        {/* Each figure kept whole ("72 g ice", never "72 g" and "ice"), and the
+            lines balanced, so an iced recipe's longer line breaks between
+            figures, evenly, rather than leaving the time alone on a second. */}
+        <p className="tnum mt-3 text-caption text-balance text-muted">
           {[
             `${setup.doseG} g`,
             `${water} g water`,
+            iceG > 0 ? `${iceG} g ice` : null,
             setup.tempC !== null ? `${setup.tempC} °C` : null,
             setup.grind ? `EK43 ${setup.grind}` : null,
             formatClock(setup.targetS),
           ]
             .filter(Boolean)
-            .join(' · ')}
+            .map((figure, i) => (
+              <span key={i}>
+                {i > 0 && ' · '}
+                <span className="whitespace-nowrap">{figure}</span>
+              </span>
+            ))}
         </p>
       </div>
     </section>
@@ -197,11 +208,14 @@ export function WorkCard() {
  * a wide row seems to have costs nothing on a narrow one. Each is the full
  * 44 pt a thumb needs.
  *
- * Even so the four full labels need about 270 px, and the row on a 320 pt
- * phone has 232. So under 17rem of row (a container query, since it is the
- * row's width that matters, not the screen's) a label with a `short` form
- * uses it: "Double" for the double bloom, whose full name is in the line
- * under the row and in the button's accessible name either way.
+ * Even so five full labels need about 310 px, which is more than the row has
+ * on any phone but the largest (393 pt gives it 305). So the row's own width
+ * decides, by container query, since it is the row and not the screen that
+ * matters: from 20rem a label is in full; under it a label with a `short`
+ * form uses it, "Double" for the double bloom, whose full name is in the line
+ * under the row and in the button's accessible name either way; and under
+ * 17rem, a 320 pt phone, the labels drop to micro size and the padding to
+ * almost none, which is what fits five across 232 px.
  *
  * The filled pill is one element behind the labels, not a fill on each
  * button, so choosing another recipe slides it across rather than switching
@@ -271,14 +285,14 @@ function RecipeRow({
             aria-pressed={on}
             aria-label={option.label}
             onClick={() => onChoose(option.recipe)}
-            className={`press relative min-h-11 flex-auto whitespace-nowrap rounded-full px-1 text-caption font-medium transition-colors duration-(--duration-quick) ${
+            className={`press relative min-h-11 flex-auto whitespace-nowrap rounded-full px-0.5 text-micro @min-[17rem]:px-1 @min-[17rem]:text-caption font-medium transition-colors duration-(--duration-quick) ${
               on ? 'text-on-accent' : 'text-muted'
             }`}
           >
             {option.short ? (
               <>
-                <span className="@min-[17rem]:hidden">{option.short}</span>
-                <span className="hidden @min-[17rem]:inline">{option.label}</span>
+                <span className="@min-[20rem]:hidden">{option.short}</span>
+                <span className="hidden @min-[20rem]:inline">{option.label}</span>
               </>
             ) : (
               option.label

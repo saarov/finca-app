@@ -21,8 +21,8 @@ import { WORK_CUPS, type WorkCoffee, type WorkCup } from './work'
  * ## Recipes cost what a suggestion costs
  *
  * Each cup is one ordinary suggestion through suggest-brew, claimed from the
- * same daily allowance, so a coffee is four (the three cups and the double
- * bloom). The house dose is set on what
+ * same daily allowance, so a coffee is five (the three cups, the double
+ * bloom and the iced one). The house dose is set on what
  * comes back rather than trusted to the prompt: the pours are kept as shares
  * of the last one (`pourStages`), so changing the dose scales the plan and
  * the ratio, the times and the reasons stay true.
@@ -153,10 +153,12 @@ export async function writeWorkRecipe(coffee: WorkCoffee, facts: string, cup: Wo
   // as unknown, so it is asked for in words: the function's techniques list
   // already has Standout's, and the prompt says to name the one built from.
   const double = cup === 'double'
+  const iced = cup === 'iced'
   const text = [
     `${coffee.name}${coffee.origin ? `, ${coffee.origin}` : ''}, from Unico (${SHOP}).`,
     `A one-cup V60 at a café: ${HOUSE_DOSE_G} g of coffee.`,
     double ? 'Build it as the double bloom (Standout Coffee), and call it "Double bloom".' : null,
+    iced ? 'Call it "Iced V60".' : null,
     facts,
   ].filter(Boolean).join('\n')
   const data = (await askForRecipe(
@@ -166,7 +168,9 @@ export async function writeWorkRecipe(coffee: WorkCoffee, facts: string, cup: Wo
       media_type: 'image/jpeg',
       text,
       saved_coffee: null,
-      cup: double ? null : cup,
+      cup: double || iced ? null : cup,
+      // The suggester's own Iced button, which asks for the Japanese method.
+      ...(iced ? { iced: true } : {}),
       explain: true,
       context: {
         grinder: EK43,
