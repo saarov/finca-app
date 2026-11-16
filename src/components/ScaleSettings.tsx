@@ -1,6 +1,7 @@
 import { Button, Row, Switch } from './ui'
 import { prefetchScale, useScale } from '../lib/scaleSession'
 import { SCALE_MODELS } from '../lib/scale/models'
+import { CUP_MAX_G, CUP_MIN_G } from '../lib/scale/cupWatch'
 
 /**
  * The scale, in Settings: where one is connected for the first time, and
@@ -105,6 +106,7 @@ export function ScaleSettings() {
             onChange={scale.setAutoStop}
           />
         </div>
+        <BeanCup />
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -121,5 +123,67 @@ export function ScaleSettings() {
       </div>
       {scale.error && <p className="mt-2 text-caption text-muted">{scale.error}</p>}
     </>
+  )
+}
+
+/**
+ * The cup the beans are weighed in, so the scale can tare itself when it
+ * goes on (lib/scale/cupWatch.ts).
+ *
+ * Weighed here, once, off the live reading: tare with the scale empty, put
+ * the cup on, remember what it reads. The button carries the figure, so what
+ * is about to be kept is on it, and it only takes a reading that could be a
+ * cup. Weighing again forgets the cup first, because a remembered cup put
+ * back on the scale would be tared to nothing before it could be read.
+ */
+function BeanCup() {
+  const scale = useScale()
+  const on = scale.status === 'on'
+
+  if (scale.cup) {
+    return (
+      <div className="flex items-center justify-between gap-4 border-t border-hairline py-3">
+        <div className="min-w-0">
+          <p className="text-body text-ink">Tare when the bean cup goes on</p>
+          <p className="mt-0.5 text-caption leading-snug text-muted">
+            Your cup weighs <span className="tnum">{scale.cup.grams.toFixed(1)}</span> g.{' '}
+            <button
+              type="button"
+              onClick={() => scale.setCup(null)}
+              className="press -my-2 py-2 font-medium text-accent"
+            >
+              Weigh it again
+            </button>
+          </p>
+        </div>
+        <Switch
+          checked={scale.cup.tare}
+          label="Tare when the bean cup goes on"
+          onChange={scale.setCupTare}
+        />
+      </div>
+    )
+  }
+
+  const grams = on ? scale.grams : null
+  const cupLike = grams !== null && grams >= CUP_MIN_G && grams <= CUP_MAX_G
+
+  return (
+    <div className="border-t border-hairline py-3">
+      <p className="text-body text-ink">Bean cup</p>
+      <p className="mt-0.5 text-caption leading-snug text-muted">
+        {on
+          ? 'Tare the empty scale, put the cup you weigh beans in on it, and remember it. The scale tares itself whenever the cup goes on.'
+          : 'Connect the scale to weigh the cup you weigh beans in, and the scale tares itself whenever it goes on.'}
+      </p>
+      {on && (
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <Button onClick={() => void scale.tare()}>Tare</Button>
+          <Button variant="primary" disabled={!cupLike} onClick={() => cupLike && scale.setCup(grams)}>
+            {cupLike ? <>Remember <span className="tnum">{grams.toFixed(1)}</span> g</> : 'Put the cup on'}
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }

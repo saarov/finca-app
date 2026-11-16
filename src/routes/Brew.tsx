@@ -341,6 +341,7 @@ export function Brew() {
             battery={scale.battery}
             error={scale.error}
             onTare={() => void scale.tare()}
+            cupTaredAt={scale.cupTaredAt}
             elapsedMs={timer.elapsedMs}
             targetS={targetS}
             overTarget={overTarget}
@@ -803,6 +804,23 @@ function useJustBecame(value: boolean, ms: number): boolean {
   return fresh
 }
 
+/**
+ * True for `ms` after the moment given, and false again once it has passed;
+ * for a word said beside the thing it is about and then put away.
+ */
+function useRecently(at: number | null, ms: number): boolean {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (at === null) return
+    setNow(Date.now())
+    const left = at + ms - Date.now()
+    if (left <= 0) return
+    const timer = window.setTimeout(() => setNow(Date.now()), left)
+    return () => window.clearTimeout(timer)
+  }, [at, ms])
+  return at !== null && now < at + ms
+}
+
 /* -------------------------------------------------------------------------- */
 
 function TimerFace({
@@ -925,6 +943,7 @@ function ScaleFace({
   battery,
   error,
   onTare,
+  cupTaredAt = null,
   elapsedMs,
   targetS,
   overTarget,
@@ -941,6 +960,8 @@ function ScaleFace({
   battery: number | null
   error: string | null
   onTare: () => void
+  /** When the scale last tared itself for the bean cup. */
+  cupTaredAt?: number | null
   elapsedMs: number
   targetS: number | null
   overTarget: boolean
@@ -954,6 +975,7 @@ function ScaleFace({
   const waking = useJustBecame(started, 460)
   const { fill, counting } = trackFill(elapsedMs, targetS, leadIn, leadInTotal)
   const weight = (grams ?? 0).toFixed(1)
+  const cupTared = useRecently(cupTaredAt, 2500)
   const flowing = running && flow !== null
 
   return (
@@ -984,13 +1006,22 @@ function ScaleFace({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onTare}
-          className="press min-h-11 shrink-0 rounded-sm border border-hairline bg-surface px-4 text-small font-semibold text-ink shadow-xs"
-        >
-          Tare
-        </button>
+        <div className="flex items-center gap-3">
+          {/* Nobody touched the phone, so the zero needs a reason beside the
+              button that would have been touched. The tare's own beep says
+              it happened; this says why. Polite, so a screen reader hears it
+              without being cut off. */}
+          <span role="status" aria-live="polite" className="text-caption text-muted">
+            {cupTared && <span className="rise inline-block">Cup tared</span>}
+          </span>
+          <button
+            type="button"
+            onClick={onTare}
+            className="press min-h-11 shrink-0 rounded-sm border border-hairline bg-surface px-4 text-small font-semibold text-ink shadow-xs"
+          >
+            Tare
+          </button>
+        </div>
       </div>
 
       <div

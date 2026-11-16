@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.22',
+    date: '2026-11-16',
+    notes: [
+      'With a scale, Finca can tare for your bean cup. Weigh the empty cup once in Settings, and from then on it zeroes by itself whenever the cup goes on, ready for the beans.',
+    ],
+  },
+  {
     version: 'v1.21',
     date: '2026-11-14',
     notes: [

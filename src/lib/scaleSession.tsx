@@ -14,6 +14,7 @@ import { cueStart, cueStop, cueSwirl, cueTare, primeAudio } from './cue'
 import { elapsedMsOf, type TimerState } from './useTimer'
 import { CurveRecorder, type WeightCurve } from './scale/curve'
 import { PUT_BACK_MS, StopWatcher } from './scale/autoStop'
+import { CupWatcher } from './scale/cupWatch'
 import { asSwirls } from './scale/curve'
 import { SwirlWatcher, swirlKind, swirlWindows, type Swirl, type SwirlKind, type SwirlWindows } from './scale/swirl'
 import { iceSplit, stageWaterG, targetWaterG } from './methods'
@@ -78,6 +79,16 @@ interface ScaleValue {
    * what went through (the live reading, after, is the server without it).
    */
   autoStopped: { at: number; plateauG: number } | null
+  /**
+   * The bean cup (scale/cupWatch.ts): what it weighs, once it has been
+   * weighed in Settings, and whether the scale tares itself when it goes on.
+   */
+  cup: BeanCup | null
+  /** Remembers the cup at this weight, tared for from now on; null forgets it. */
+  setCup: (grams: number | null) => void
+  setCupTare: (on: boolean) => void
+  /** When the scale last tared for the cup by itself, for the Brew tab to say so. */
+  cupTaredAt: number | null
   /** Takes the scale's stop back, the time since counted as brewing. */
   keepBrewing: () => void
   /** Armed: tared, and waiting for water to start the clock. */
@@ -105,6 +116,17 @@ const DEVICE_KEY = 'scale:device'
 const AUTO_START_KEY = 'scale:autoStart'
 const AUTO_STOP_KEY = 'scale:autoStop'
 const CURVE_KEY = 'scale:curve'
+const CUP_KEY = 'scale:cup'
+
+/**
+ * The cup the beans are weighed in. On this phone, like the scale it is
+ * weighed on: it is about the kitchen, not the account.
+ */
+export interface BeanCup {
+  grams: number
+  /** Whether the scale tares itself when the cup goes on. */
+  tare: boolean
+}
 
 /**
  * What counts as the first pour: this much on the scale, twice running.
@@ -199,6 +221,11 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   const [autoStopped, setAutoStopped] = useState<{ at: number; plateauG: number } | null>(null)
   const [swirls, setSwirls] = useState<readonly Swirl[]>([])
   const [swirlSeen, setSwirlSeen] = useState<{ kind: SwirlKind; s: number } | null>(null)
+  const [cup, setCupState] = useState<BeanCup | null>(() => {
+    const kept = readJSON<BeanCup>(CUP_KEY)
+    return kept && typeof kept.grams === 'number' ? kept : null
+  })
+  const [cupTaredAt, setCupTaredAt] = useState<number | null>(null)
 
   const link = useRef<ScaleLink | null>(null)
   // Set when somebody disconnects on purpose, so coming back to the app does
@@ -246,6 +273,14 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     return swirlWindows(levels, brewWaterG)
   }, [pourover, brewWaterG, setup.useStages, setup.stages])
   const swirlWatcher = useRef(new SwirlWatcher())
+
+  // The cup's weight while the scale should tare for it, as of the last
+  // render; null with no cup, or the switch off.
+  const cupFor = useRef<number | null>(null)
+  cupFor.current = cup?.tare ? cup.grams : null
+  const cupWatcher = useRef(new CupWatcher())
+  // The tare, as of the last render, for the reading handler to send.
+  const tareRef = useRef<() => Promise<boolean>>(async () => false)
   // The swirl under way, once it has been recognised, so that the kind it was
   // given then is the kind it is filed under when it ends.
   const swirlNow = useRef<SwirlKind | null>(null)
@@ -378,6 +413,20 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
 
     const state = timerState.current
 
+    // The bean cup, only while nothing else has a claim on the scale: no
+    // brew on the clock, and Start not waiting for the water (it tares by
+    // itself). Anything else and the watching starts over when it is free.
+    const cupG = cupFor.current
+    if (cupG !== null && state.status === 'idle' && !arming.current) {
+      if (cupWatcher.current.feed(now, g, cupG)) {
+        void tareRef.current().then((ok) => {
+          if (ok) setCupTaredAt(Date.now())
+        })
+      }
+    } else {
+      cupWatcher.current.reset()
+    }
+
     // Stopped by the scale a moment ago, and the reading is back up where it
     // was: the dripper is back on, so it was a long swirl, not the end.
     const back = putBack.current
@@ -503,6 +552,7 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     link.current = null
     arming.current = null
     setWaiting(false)
+    cupWatcher.current.reset()
     setStatus('off')
     setGrams(null)
     setFlow(null)
@@ -572,6 +622,7 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     link.current = null
     arming.current = null
     setWaiting(false)
+    cupWatcher.current.reset()
     setStatus(available ? 'off' : 'unavailable')
     setGrams(null)
     setFlow(null)
@@ -611,6 +662,9 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     // zero arrives a moment later. Start primes it too; the Tare button is
     // the other way in.
     primeAudio()
+    // Before the send, not after: the zero can arrive before the promise
+    // settles, and the cup watcher must take it for the tare.
+    cupWatcher.current.tared(Date.now())
     try {
       await current.tare()
       tareUntil.current = Date.now() + TARE_CONFIRM_MS
@@ -621,6 +675,8 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
       return false
     }
   }, [])
+
+  tareRef.current = tare
 
   const arm = useCallback(() => {
     if (!link.current) return
@@ -650,6 +706,23 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   const setAutoStop = useCallback((on: boolean) => {
     writeJSON(AUTO_STOP_KEY, on)
     setAutoStopState(on)
+  }, [])
+
+  const setCup = useCallback((grams: number | null) => {
+    const next = grams === null ? null : { grams: Math.round(grams * 10) / 10, tare: true }
+    writeJSON(CUP_KEY, next)
+    setCupState(next)
+    cupWatcher.current.reset()
+  }, [])
+
+  const setCupTare = useCallback((on: boolean) => {
+    setCupState((current) => {
+      if (!current) return current
+      const next = { ...current, tare: on }
+      writeJSON(CUP_KEY, next)
+      return next
+    })
+    cupWatcher.current.reset()
   }, [])
 
   // Taken back: by the dripper going back on, or by "Keep brewing". The brew
@@ -693,6 +766,10 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
       autoStop,
       setAutoStop,
       autoStopped,
+      cup,
+      setCup,
+      setCupTare,
+      cupTaredAt,
       keepBrewing,
       waiting,
       arm,
@@ -702,7 +779,7 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
       curve,
       liveSteps,
     }),
-    [status, device, grams, flow, battery, error, connect, choose, disconnect, forget, tare, autoStart, setAutoStart, autoStop, setAutoStop, autoStopped, keepBrewing, waiting, arm, disarm, swirls, swirlSeen, curve, liveSteps],
+    [status, device, grams, flow, battery, error, connect, choose, disconnect, forget, tare, autoStart, setAutoStart, autoStop, setAutoStop, autoStopped, cup, setCup, setCupTare, cupTaredAt, keepBrewing, waiting, arm, disarm, swirls, swirlSeen, curve, liveSteps],
   )
 
   return <ScaleContext.Provider value={value}>{children}</ScaleContext.Provider>
