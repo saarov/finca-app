@@ -43,14 +43,15 @@ import type { BrewSetup } from './brewSession'
  */
 
 export type WorkCup = 'clarity' | 'sweetness' | 'body' | 'double'
-export const WORK_CUPS: { id: WorkCup; label: string }[] = [
+/** `short` is for a row too narrow for the label (see RecipeRow in WorkCard.tsx). */
+export const WORK_CUPS: { id: WorkCup; label: string; short?: string }[] = [
   { id: 'clarity', label: 'Clarity' },
   { id: 'sweetness', label: 'Sweetness' },
   { id: 'body', label: 'Body' },
   // Not a cup like the other three but a technique, Standout Coffee's, which
   // the owner wanted at the bar for every coffee. It sits in the same row
   // because to whoever is brewing it is the same choice: which recipe.
-  { id: 'double', label: 'Double bloom' },
+  { id: 'double', label: 'Double bloom', short: 'Double' },
 ]
 
 export interface WorkRecipe {

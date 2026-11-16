@@ -164,7 +164,33 @@ for (const theme of ['light', 'dark']) {
   check(/15 g · 248 g water · 97 °C · EK43 9\.5 · 3:15/.test(text), `the figures: ${text.split('\n').pop()}`)
   if (shots) await page.screenshot({ path: `${shots}/work-card-${theme}.png` })
 
+  // The recipes are one row, and choosing another slides the pill across.
+  const row = card.getByRole('group', { name: 'Recipe' })
+  const oneLine = () =>
+    row.evaluate((el) => {
+      const tops = [...el.querySelectorAll('button')].map((b) => b.offsetTop)
+      return tops.length === 4 && tops.every((t) => t === tops[0]) && el.scrollWidth <= el.clientWidth
+    })
+  check(await oneLine(), 'all four recipes on one line at 393 wide')
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.waitForTimeout(100)
+  check(await oneLine(), `and at 320 wide: ${await row.evaluate((el) => `${el.scrollWidth}/${el.clientWidth} ` + [...el.querySelectorAll('button')].map((b) => b.offsetWidth).join(','))}`)
+  await page.setViewportSize({ width: 393, height: 852 })
+  await page.waitForTimeout(100)
+  const pillX = () =>
+    row.evaluate((el) => new DOMMatrix(getComputedStyle(el.querySelector('span[aria-hidden]')).transform).m41)
+  const from = await pillX()
   await card.getByRole('button', { name: 'Body' }).click()
+  await page.waitForTimeout(90)
+  const during = await pillX()
+  const fading = await card.evaluate((el) => {
+    const words = el.querySelector('.route-in')
+    return words ? Number(getComputedStyle(words).opacity) : null
+  })
+  await page.waitForTimeout(500)
+  const to = await pillX()
+  check(from < during && during < to, `the pill slides: ${Math.round(from)} → ${Math.round(during)} → ${Math.round(to)}`)
+  check(fading !== null && fading < 1, `the recipe's words fade in (opacity ${fading} partway)`)
   const body = await card.innerText()
   check(/Five-pour one-cup/.test(body) && /225 g water · 96 °C · EK43 9 · 3:00/.test(body), 'Body puts its own recipe on')
   await card.getByRole('button', { name: 'Sweetness' }).click()

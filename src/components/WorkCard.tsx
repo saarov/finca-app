@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useBrewSession } from '../lib/brewSession'
 import { useAsync } from '../lib/useAsync'
 import { cacheOwner } from '../lib/readCache'
@@ -13,7 +13,7 @@ import {
   type WorkCoffee,
   type WorkRecipe,
 } from '../lib/work'
-import { Chip, ErrorNote, Label } from './ui'
+import { ErrorNote, Label } from './ui'
 import { IconChevron } from './Icons'
 
 /**
@@ -43,8 +43,13 @@ export function WorkCard() {
   const [choosing, setChoosing] = useState(false)
 
   const current =
-    lineup?.flatMap((coffee) => coffee.work_recipes.map((recipe) => ({ coffee, recipe })))
+    lineup
+      ?.flatMap((coffee) => coffee.work_recipes.map((recipe) => ({ coffee, recipe })))
       .find(({ recipe }) => recipe.id === setup.workRecipeId) ?? null
+
+  // Set once a recipe is chosen on this card, for the fade below; a coffee
+  // picked from the list shows its card with no fade, as on first showing.
+  const [switched, setSwitched] = useState(false)
 
   const choose = (recipe: WorkRecipe) => {
     applyRecipe(setupForWorkRecipe(recipe))
@@ -103,7 +108,11 @@ export function WorkCard() {
                 <button
                   type="button"
                   disabled={!first}
-                  onClick={() => first && choose(first)}
+                  onClick={() => {
+                    if (!first) return
+                    setSwitched(false)
+                    choose(first)
+                  }}
                   className="press flex w-full items-center gap-3 px-5 py-3.5 text-left disabled:opacity-40"
                 >
                   <span className="min-w-0 flex-1">
@@ -111,9 +120,7 @@ export function WorkCard() {
                     <span className="mt-0.5 block text-caption text-muted">
                       {[coffee.origin, coffee.process].filter(Boolean).join(' · ')}
                     </span>
-                    {coffee.flavours && (
-                      <span className="mt-0.5 block text-caption text-faint">{coffee.flavours}</span>
-                    )}
+                    {coffee.flavours && <span className="mt-0.5 block text-caption text-faint">{coffee.flavours}</span>}
                   </span>
                   <IconChevron className="h-4 w-4 shrink-0 text-faint" />
                 </button>
@@ -144,33 +151,141 @@ export function WorkCard() {
         </button>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Cup">
-        {WORK_CUPS.map((cup) => {
+      <RecipeRow
+        options={WORK_CUPS.flatMap((cup) => {
           const option = coffee.work_recipes.find((r) => r.cup === cup.id)
-          if (!option) return null
-          return (
-            <Chip choice key={cup.id} selected={option.id === recipe.id} onClick={() => choose(option)}>
-              {cup.label}
-            </Chip>
-          )
+          return option ? [{ id: option.id, label: cup.label, short: cup.short, recipe: option }] : []
         })}
-      </div>
+        selected={recipe.id}
+        onChoose={(option) => {
+          setSwitched(true)
+          choose(option)
+        }}
+      />
 
-      <p className="mt-4 text-small font-semibold text-ink">{recipeName(recipe)}</p>
-      {recipeSummary(recipe) && (
-        <p className="mt-1 text-caption leading-relaxed text-muted">{recipeSummary(recipe)}</p>
-      )}
-      <p className="tnum mt-3 text-caption text-muted">
-        {[
-          `${setup.doseG} g`,
-          `${water} g water`,
-          setup.tempC !== null ? `${setup.tempC} °C` : null,
-          setup.grind ? `EK43 ${setup.grind}` : null,
-          formatClock(setup.targetS),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
+      {/* Keyed on the recipe, so a switch mounts it afresh and it fades in
+          as the pill arrives, rather than the words changing under the eye.
+          Not on the first showing (`switched`): the card itself arriving is
+          not a change to mark. Opacity only, `route-in`, so nothing in the
+          card shifts. */}
+      <div key={recipe.id} className={switched ? 'route-in' : undefined}>
+        <p className="mt-4 text-small font-semibold text-ink">{recipeName(recipe)}</p>
+        {recipeSummary(recipe) && (
+          <p className="mt-1 text-caption leading-relaxed text-muted">{recipeSummary(recipe)}</p>
+        )}
+        <p className="tnum mt-3 text-caption text-muted">
+          {[
+            `${setup.doseG} g`,
+            `${water} g water`,
+            setup.tempC !== null ? `${setup.tempC} °C` : null,
+            setup.grind ? `EK43 ${setup.grind}` : null,
+            formatClock(setup.targetS),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      </div>
     </section>
+  )
+}
+
+/**
+ * The recipes of one coffee as a segmented row, one line however many there
+ * are: with the double bloom a fourth chip wrapped onto a line of its own,
+ * which read as a separate kind of thing. The segments are their labels'
+ * width with almost no padding and share out what is left, so the padding
+ * a wide row seems to have costs nothing on a narrow one. Each is the full
+ * 44 pt a thumb needs.
+ *
+ * Even so the four full labels need about 270 px, and the row on a 320 pt
+ * phone has 232. So under 17rem of row (a container query, since it is the
+ * row's width that matters, not the screen's) a label with a `short` form
+ * uses it: "Double" for the double bloom, whose full name is in the line
+ * under the row and in the button's accessible name either way.
+ *
+ * The filled pill is one element behind the labels, not a fill on each
+ * button, so choosing another recipe slides it across rather than switching
+ * one off and another on. It is placed from the chosen button's measured box
+ * (the segments are not equal, so no percentage would do) and moves by
+ * transform and width. Its first placement, and any made while the row is
+ * resized, are not animated: a pill sweeping in from the left edge on every
+ * visit to the tab would be motion that marks nothing.
+ */
+function RecipeRow({
+  options,
+  selected,
+  onChoose,
+}: {
+  options: { id: string; label: string; short?: string; recipe: WorkRecipe }[]
+  selected: string
+  onChoose: (recipe: WorkRecipe) => void
+}) {
+  const row = useRef<HTMLDivElement>(null)
+  const [pill, setPill] = useState<{
+    x: number
+    w: number
+    animate: boolean
+  } | null>(null)
+  const placed = useRef(false)
+
+  useLayoutEffect(() => {
+    const el = row.current
+    if (!el) return
+    const place = (animate: boolean) => {
+      const button = el.querySelector<HTMLElement>(`[data-id="${selected}"]`)
+      if (!button) return
+      setPill({ x: button.offsetLeft, w: button.offsetWidth, animate })
+    }
+    place(placed.current)
+    placed.current = true
+    // An observer reports once as soon as it starts watching, which here is
+    // the moment the pill sets off; only a real change of width re-places it.
+    let width = el.offsetWidth
+    const observer = new ResizeObserver(() => {
+      if (el.offsetWidth === width) return
+      width = el.offsetWidth
+      place(false)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [selected, options.length])
+
+  return (
+    <div ref={row} className="@container relative mt-4 flex gap-0.5 rounded-full bg-raised p-0.5" role="group" aria-label="Recipe">
+      {pill && (
+        <span
+          aria-hidden="true"
+          className={`absolute top-0.5 bottom-0.5 left-0 rounded-full bg-accent-fill shadow-sm ${
+            pill.animate ? 'transition-[transform,width] duration-(--duration-quick) ease-out' : ''
+          }`}
+          style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
+        />
+      )}
+      {options.map((option) => {
+        const on = option.id === selected
+        return (
+          <button
+            key={option.id}
+            data-id={option.id}
+            type="button"
+            aria-pressed={on}
+            aria-label={option.label}
+            onClick={() => onChoose(option.recipe)}
+            className={`press relative min-h-11 flex-auto whitespace-nowrap rounded-full px-1 text-caption font-medium transition-colors duration-(--duration-quick) ${
+              on ? 'text-on-accent' : 'text-muted'
+            }`}
+          >
+            {option.short ? (
+              <>
+                <span className="@min-[17rem]:hidden">{option.short}</span>
+                <span className="hidden @min-[17rem]:inline">{option.label}</span>
+              </>
+            ) : (
+              option.label
+            )}
+          </button>
+        )
+      })}
+    </div>
   )
 }
