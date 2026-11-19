@@ -21,8 +21,8 @@ import { WORK_CUPS, type WorkCoffee, type WorkCup } from './work'
  * ## Recipes cost what a suggestion costs
  *
  * Each cup is one ordinary suggestion through suggest-brew, claimed from the
- * same daily allowance, so a coffee is five (the three cups, the double
- * bloom and the iced one). The house dose is set on what
+ * same daily allowance, so a coffee is six (the three cups, the double
+ * bloom, the iced one, and the 2-cup one at twice the house dose). The house dose is set on what
  * comes back rather than trusted to the prompt: the pours are kept as shares
  * of the last one (`pourStages`), so changing the dose scales the plan and
  * the ratio, the times and the reasons stay true.
@@ -154,11 +154,14 @@ export async function writeWorkRecipe(coffee: WorkCoffee, facts: string, cup: Wo
   // already has Standout's, and the prompt says to name the one built from.
   const double = cup === 'double'
   const iced = cup === 'iced'
+  const two = cup === 'two'
+  const dose = two ? HOUSE_DOSE_G * 2 : HOUSE_DOSE_G
   const text = [
     `${coffee.name}${coffee.origin ? `, ${coffee.origin}` : ''}, from Unico (${SHOP}).`,
-    `A one-cup V60 at a café: ${HOUSE_DOSE_G} g of coffee.`,
+    `A ${two ? 'two' : 'one'}-cup V60 at a café: ${dose} g of coffee.`,
     double ? 'Build it as the double bloom (Standout Coffee), and call it "Double bloom".' : null,
     iced ? 'Call it "Iced V60".' : null,
+    two ? 'Build it as Hoffmann’s V60 at its own size (30 g to 500 g), and call it "2-cup V60".' : null,
     facts,
   ].filter(Boolean).join('\n')
   const data = (await askForRecipe(
@@ -168,7 +171,7 @@ export async function writeWorkRecipe(coffee: WorkCoffee, facts: string, cup: Wo
       media_type: 'image/jpeg',
       text,
       saved_coffee: null,
-      cup: double || iced ? null : cup,
+      cup: double || iced || two ? null : cup,
       // The suggester's own Iced button, which asks for the Japanese method.
       ...(iced ? { iced: true } : {}),
       explain: true,
@@ -187,7 +190,7 @@ export async function writeWorkRecipe(coffee: WorkCoffee, facts: string, cup: Wo
   if (data?.grinder_scale) ek43Scale = data.grinder_scale
   const suggestion = data?.suggestion
   if (!suggestion || typeof suggestion !== 'object') throw new Error('Claude sent no recipe.')
-  const kept = { ...(suggestion as Record<string, unknown>), dose_g: HOUSE_DOSE_G, cup, written_by: 'claude' }
+  const kept = { ...(suggestion as Record<string, unknown>), dose_g: dose, cup, written_by: 'claude' }
   const { error } = await supabase
     .from('work_recipes')
     .upsert({ coffee_id: coffee.id, cup, suggestion: kept }, { onConflict: 'coffee_id,cup' })

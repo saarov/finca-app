@@ -42,11 +42,11 @@ import type { BrewSetup } from './brewSession'
  * overview.
  */
 
-export type WorkCup = 'clarity' | 'sweetness' | 'body' | 'double' | 'iced'
+export type WorkCup = 'clarity' | 'sweetness' | 'body' | 'double' | 'iced' | 'two'
 /** `short` is for a row too narrow for the label (see RecipeRow in WorkCard.tsx). */
 export const WORK_CUPS: { id: WorkCup; label: string; short?: string }[] = [
   { id: 'clarity', label: 'Clarity' },
-  { id: 'sweetness', label: 'Sweetness' },
+  { id: 'sweetness', label: 'Sweetness', short: 'Sweet' },
   { id: 'body', label: 'Body' },
   // Not a cup like the other three but a technique, Standout Coffee's, which
   // the owner wanted at the bar for every coffee. It sits in the same row
@@ -55,6 +55,10 @@ export const WORK_CUPS: { id: WorkCup; label: string; short?: string }[] = [
   // Brewed onto ice, which comes from the recipe: Work mode has no Iced
   // switch, so the four above are always hot and this one always iced.
   { id: 'iced', label: 'Iced' },
+  // The one recipe for more than a cup: Hoffmann's V60 at 30 g, its own
+  // recipe rather than another's doubled. A V60 is never made for more than
+  // two at the bar, which is why this replaced a 1-to-3 cups stepper.
+  { id: 'two', label: '2 cups' },
 ]
 
 export interface WorkRecipe {

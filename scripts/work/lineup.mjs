@@ -36,6 +36,10 @@
  *                 30 to 40), at 1:16 counting it. The hot part is a bloom
  *                 and two pours in Hoffmann's manner, done by about 2:45. Added the day after, like the
  *                 double bloom, at the owner's asking.
+ *     2 cups    — Hoffmann's V60 as he wrote it, 30 g to 500 g, added on
+ *                 2026-11-19 in place of a cups stepper, since the bar never
+ *                 makes one V60 for more than two. The Clarity temperature,
+ *                 half a step coarser for the deeper bed.
  *   What changes per coffee is the temperature, the grind and the words.
  *   The iced recipe takes the Clarity temperature and half a step finer,
  *   since less water has to extract as much (brewing.ts,
@@ -241,6 +245,34 @@ function tempReason(coffee) {
 
 /** The three cups, each a named technique scaled to the house dose. */
 const SHAPES = {
+  // Hoffmann's V60 at the size he wrote it for, 30 g to 500 g, which is two
+  // cups: the bar's only batch bigger than one, since a V60 is never made for
+  // more than two there. Its own recipe rather than the 1-cup ones doubled,
+  // because a bed twice as deep drains slower: a touch coarser (brewing.ts,
+  // grind) and Hoffmann's own times, done by about 3:30.
+  two: (coffee) => ({
+    name: '2-cup V60',
+    summary:
+      'Hoffmann’s V60 at its own size, 30 g to 500 g: a bloom and two pours, a stir and a swirl, for two cups.',
+    dose_g: 30,
+    ratio: 16.7,
+    target_s: 210,
+    drawdown_at_s: 105,
+    pours: [
+      { at_s: 0, water_g: 60, how: 'Swirl at once so all of it is wet, then rest',
+        ...r('A bloom of twice the coffee lets the gas out, so the pours after it run through evenly.', 'bloom') },
+      { at_s: 45, water_g: 300, how: 'A steady pour, a little agitation',
+        ...r('Fewer, larger pours stir the bed less, for a lighter, cleaner cup.', 'pours') },
+      { at_s: 75, water_g: 500, how: 'Slower and gentler, keep the cone topped up',
+        ...r('A grind a touch coarser lets the deeper bed drain in about the same time, so it extracts no further.', 'grind') },
+    ],
+    drawdown_how: 'Stir once each way, then a gentle swirl',
+    reasons: {
+      drawdown: r('The stir frees grounds from the paper, and the swirl leaves a flat bed that drains evenly.', 'drawdown'),
+      ratio: r('About 1:16.7 is a middling strength, neither thin nor heavy.', 'strength'),
+      temp: tempReason(coffee),
+    },
+  }),
   iced: (coffee) => ({
     name: 'Iced V60',
     summary: `Iced, Japanese style: ice in the carafe, 30% of the water, and the hot water poured straight onto it in a bloom and two pours.`,
@@ -348,7 +380,7 @@ const SHAPES = {
   }),
 }
 
-export const CUPS = ['clarity', 'sweetness', 'body', 'double', 'iced']
+export const CUPS = ['clarity', 'sweetness', 'body', 'double', 'iced', 'two']
 
 /** One recipe, in the function's answer shape. */
 export function suggestionFor(coffee, cup) {
@@ -357,11 +389,17 @@ export function suggestionFor(coffee, cup) {
     verdict: 'ok',
     name: shape.name,
     summary: coffee.summaries[cup] ?? shape.summary,
-    dose_g: DOSE_G,
+    dose_g: shape.dose_g ?? DOSE_G,
     ratio: shape.ratio,
     target_s: shape.target_s,
     temp_c: coffee.temps[cup] ?? coffee.temps.clarity,
-    grind: coffee.grinds[cup] ?? (cup === 'iced' ? String(Number(coffee.grinds.clarity) - 0.5) : coffee.grinds.clarity),
+    grind:
+      coffee.grinds[cup] ??
+      (cup === 'iced'
+        ? String(Number(coffee.grinds.clarity) - 0.5)
+        : cup === 'two'
+          ? String(Number(coffee.grinds.clarity) + 0.5)
+          : coffee.grinds.clarity),
     grind_note: GRIND_NOTE,
     iced: shape.iced ?? false,
     ice_pct: shape.ice_pct ?? null,

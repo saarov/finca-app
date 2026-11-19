@@ -177,37 +177,11 @@ for (const theme of ['light', 'dark']) {
     await page.keyboard.press('Escape')
     await sheet.waitFor({ state: 'hidden' })
 
-    // Cups: one by default, up to three, scaling the dose and the water.
-    const figures = async () => (await card.innerText()).match(/\d+ g · [^\n]*/)?.[0] ?? ''
-    const cupsRow = card.getByRole('group', { name: 'Cups' })
-    const less = cupsRow.getByRole('button', { name: 'One cup fewer' })
-    const more = cupsRow.getByRole('button', { name: 'One cup more' })
-    check((await cupsRow.innerText()).includes('1 cup'), 'the card has a Cups stepper at 1 cup')
-    check(await less.isDisabled(), 'minus is off at 1')
-    await more.click()
-    check((await cupsRow.innerText()).includes('2 cups'), 'plus makes it 2 cups')
-    check(/^30 g · 495 g water · 97 °C · EK43 9\.5 · 3:15/.test(await figures()), `2 cups doubles it: ${await figures()}`)
-    const dose = await page.evaluate(() => JSON.parse(localStorage.getItem('brew:session') ?? '{}').setup?.doseG)
-    check(dose === 30, `the Brew tab's dose follows: ${dose} g`)
-    const sameLine = await card.evaluate((el) => {
-      const name = [...el.querySelectorAll('p')].find((p) => /Clean V60/.test(p.textContent))
-      const group = el.querySelector('[aria-label="Cups"]')
-      const a = name.getBoundingClientRect(),
-        b = group.getBoundingClientRect()
-      return a.top < b.bottom && b.top < a.bottom
-    })
-    check(sameLine, 'Cups shares the line of the recipe name')
-    await card.getByRole('button', { name: 'Body' }).click()
-    check(/^30 g · 450 g water/.test(await figures()), `another recipe keeps 2 cups: ${await figures()}`)
-    await card.getByRole('button', { name: 'Iced' }).click()
-    check(/^30 g · 336 g water · 144 g ice/.test(await figures()), `and the iced one scales its ice: ${await figures()}`)
-    await more.click()
-    check(/^45 g · /.test(await figures()) && (await more.isDisabled()), `3 cups, and plus is off: ${await figures()}`)
+    // No cups stepper any more: 2 cups is a recipe of its own.
+    check((await card.getByRole('group', { name: 'Cups' }).count()) === 0, 'no Cups stepper on the card')
+    await card.getByRole('button', { name: '2 cups' }).click()
     await page.waitForTimeout(500)
-    if (shots) await card.screenshot({ path: `${shots}/cups-3.png` })
-    await less.click()
-    await less.click()
-    check(/^15 g · 168 g water · 72 g ice/.test(await figures()), `minus back to 1: ${await figures()}`)
+    if (shots) await card.screenshot({ path: `${shots}/two-cups.png` })
     await card.getByRole('button', { name: 'Clarity' }).click()
 
     await pick(page, 'El Diviso')
@@ -228,6 +202,11 @@ for (const theme of ['light', 'dark']) {
     check(fits, 'nothing runs off the screen at 320 wide')
     if (shots) await page.screenshot({ path: `${shots}/about-he-320.png`, fullPage: true })
     if (shots) await card.screenshot({ path: `${shots}/card-320.png` })
+    const sixOnLine = await card.getByRole('group', { name: 'Recipe' }).evaluate((el) => {
+      const tops = [...el.querySelectorAll('button')].map((b) => b.offsetTop)
+      return tops.length === 6 && tops.every((t) => t === tops[0]) && el.scrollWidth <= el.clientWidth
+    })
+    check(sixOnLine, 'six recipes on one line at 320 wide')
     await page.setViewportSize({ width: 393, height: 852 })
 
     await pick(page, 'Kigasali')

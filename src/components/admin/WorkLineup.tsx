@@ -183,8 +183,8 @@ export function WorkLineup({ people, onPeopleChanged }: { people: Person[] | nul
         ) : (
           <>
             <p className="mb-3 text-caption leading-relaxed text-muted">
-              Unico’s specialty coffees not on the bar yet. Adding one asks Claude for its five
-              recipes, which is five suggestions.
+              Unico’s specialty coffees not on the bar yet. Adding one asks Claude for its six
+              recipes, which is six suggestions.
             </p>
             <ul className="rounded-lg bg-surface shadow-sm">
               {fresh.map((found) => {
