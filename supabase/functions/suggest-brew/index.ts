@@ -269,6 +269,7 @@ Is there enough to go on?
 
 How to decide:
 - Use what you know about the coffee (origin, process, roast level, tasting notes) to choose dose, ratio, temperature and time. A description may instead ask for a style of cup ("something sweet for iced", "a bigger mug") — honour it.
+- The temperature, for a filter brew (pour-over, AeroPress, French press), is what the kettle reads, and the coffee in the brewer is always cooler. A light roast, washed or honey, near boiling: 94 to 97 °C. A heavily fermented one (anaerobic, thermal shock, carbonic maceration, co-fermented or infused) dissolves faster and runs harsh hot: about 90 to 92 °C, with the grind a touch finer to keep the time. A plain natural sits between, about 93 to 94. A medium roast about 89 to 91, a dark one 85 to 88. Brewed to the same strength, temperature has no taste of its own; it sets how fast the coffee extracts, so move the grind with it. A technique that names its own temperature (Kasuya's 4:6) keeps it.
 - If they have brewed this same coffee before, start from their best-rated brew of it and adjust using its rating and their grind note rather than starting over.
 - The grind: {grind_rule}
 - Keep it practical for a home brewer: round numbers, nothing exotic.

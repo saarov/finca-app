@@ -41,6 +41,15 @@
  *                 makes one V60 for more than two. The Clarity temperature,
  *                 half a step coarser for the deeper bed.
  *   What changes per coffee is the temperature, the grind and the words.
+ *
+ * Temperatures were brought down on 2026-11-19, after a look at what is
+ * brewed now (brewing.ts, temperature): the heavily fermented coffees
+ * (anaerobic, thermal shock) to about 90–92, since they dissolve readily and
+ * run harsh hot; the honey and the plain natural to 93–94; Kasuya's 4:6 to his
+ * own 93 on the light roasts; the medium roast to about 89–90. Washed light
+ * roasts stay near boiling, as Hoffmann and Barista Hustle brew them. Each
+ * grind lowered by two degrees or more went half a step finer, to keep the
+ * time: temperature is a lever on extraction, not a taste (UC Davis).
  *   The iced recipe takes the Clarity temperature and half a step finer,
  *   since less water has to extract as much (brewing.ts,
  *   grind). Its reasons say nothing about ice itself: the reference has no
@@ -69,8 +78,8 @@ export const COFFEES = [
     roast: 'Light',
     flavours: 'Jasmine, lemon, peach, tea, bergamot',
     link: 'https://unicoffee.co.il/product/ethiopia-yirgacheffe/',
-    temps: { clarity: 97, sweetness: 96, body: 96 },
-    grinds: { clarity: '9.5', sweetness: '10', body: '9' },
+    temps: { clarity: 97, sweetness: 93, body: 96 },
+    grinds: { clarity: '9.5', sweetness: '9.5', body: '9' },
     light: true,
     summaries: {
       clarity:
@@ -88,8 +97,8 @@ export const COFFEES = [
     roast: 'Light',
     flavours: 'Red fruit, biscuit',
     link: 'https://unicoffee.co.il/product/specialty-coffee-kenya-pb-thirikwa-gakuyuini/',
-    temps: { clarity: 97, sweetness: 96, body: 96 },
-    grinds: { clarity: '9.5', sweetness: '10', body: '9' },
+    temps: { clarity: 97, sweetness: 93, body: 96 },
+    grinds: { clarity: '9.5', sweetness: '9.5', body: '9' },
     light: true,
     summaries: {
       clarity:
@@ -107,8 +116,9 @@ export const COFFEES = [
     roast: 'Light',
     flavours: 'Mandarin, yellow fruit, rose tea',
     link: 'https://unicoffee.co.il/product/specialty-coffee-colombia-las-flores-caturra-chiroso/',
-    temps: { clarity: 96, sweetness: 95, body: 95 },
-    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
+    temps: { clarity: 92, sweetness: 91, body: 91 },
+    grinds: { clarity: '9.5', sweetness: '10', body: '9' },
+    fermented: true,
     light: true,
     summaries: {
       clarity:
@@ -126,8 +136,8 @@ export const COFFEES = [
     roast: 'Light',
     flavours: 'Guava, caramel, floral, cinnamon, maple',
     link: 'https://unicoffee.co.il/product/colombia-la-esperanza-aji-bourbon/',
-    temps: { clarity: 96, sweetness: 95, body: 94 },
-    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
+    temps: { clarity: 94, sweetness: 93, body: 93 },
+    grinds: { clarity: '9.5', sweetness: '10', body: '9.5' },
     light: true,
     summaries: {
       clarity:
@@ -145,8 +155,9 @@ export const COFFEES = [
     roast: 'Light',
     flavours: 'Vanilla, marzipan, orange, cranberry, lavender',
     link: 'https://unicoffee.co.il/product/colombia-el-diviso-ombligon/',
-    temps: { clarity: 95, sweetness: 94, body: 94 },
-    grinds: { clarity: '10.5', sweetness: '11', body: '9.5' },
+    temps: { clarity: 92, sweetness: 91, body: 90 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9' },
+    fermented: true,
     light: true,
     summaries: {
       clarity:
@@ -164,8 +175,9 @@ export const COFFEES = [
     roast: 'Light',
     flavours: 'Blueberry, raspberry, red wine, floral',
     link: 'https://unicoffee.co.il/product/specialty-coffee-ethiopia-guji-shakiso-natural-anaerobic/',
-    temps: { clarity: 95, sweetness: 94, body: 94 },
-    grinds: { clarity: '10.5', sweetness: '11', body: '9.5' },
+    temps: { clarity: 92, sweetness: 91, body: 90 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9' },
+    fermented: true,
     light: true,
     summaries: {
       clarity:
@@ -183,8 +195,8 @@ export const COFFEES = [
     roast: 'Light',
     flavours: 'Dried fruit, apple, brown sugar',
     link: 'https://unicoffee.co.il/product/honduras-caballero-bomba-de-fruta/',
-    temps: { clarity: 95, sweetness: 94, body: 94 },
-    grinds: { clarity: '10.5', sweetness: '11', body: '9.5' },
+    temps: { clarity: 94, sweetness: 93, body: 93 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
     light: true,
     summaries: {
       clarity: 'A gentle Hoffmann V60 with plenty of water, to bring the apple up bright and clean.',
@@ -201,8 +213,8 @@ export const COFFEES = [
     roast: 'Medium',
     flavours: 'Roasted nuts, cocoa, tobacco, caramel',
     link: 'https://unicoffee.co.il/product/specialty-coffee-rwanda-kigasali-fully-washed/',
-    temps: { clarity: 93, sweetness: 92, body: 92 },
-    grinds: { clarity: '10.5', sweetness: '11', body: '10' },
+    temps: { clarity: 90, sweetness: 89, body: 89 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
     light: false,
     summaries: {
       clarity:
@@ -237,8 +249,19 @@ const GRIND_NOTE =
 const r = (why, basis) => ({ why, basis })
 const none = { why: '', basis: 'none' }
 
-/** What temperature is doing, for the roast the shop states, or for none. */
-function tempReason(coffee) {
+/**
+ * What temperature is doing, for this coffee and this cup. Each says only
+ * what brewing.ts's temperature line supports: hot for a light roast; below
+ * boiling for Kasuya's 4:6, as he brews it; cooler for a heavily fermented
+ * coffee, which gives up its flavour readily; cooler again for a medium roast.
+ */
+function tempReason(coffee, cup) {
+  if (coffee.fermented)
+    return r('A fermented coffee gives up its flavour readily, so cooler water keeps it from running harsh.', 'temperature')
+  if (coffee.roast === 'Medium')
+    return r('A medium roast gives up its flavour more easily than a light one, so it can take cooler water.', 'temperature')
+  if (coffee.light && cup === 'sweetness')
+    return r('Kasuya brews his 4:6 a little below boiling, which keeps the sweet side from turning bitter.', 'temperature')
   if (coffee.light) return r('Hot water extracts more and faster, which a light roast needs to open up.', 'temperature')
   return r('Hotter water extracts more and faster; a little under boiling keeps the extraction in hand.', 'temperature')
 }
@@ -270,7 +293,7 @@ const SHAPES = {
     reasons: {
       drawdown: r('The stir frees grounds from the paper, and the swirl leaves a flat bed that drains evenly.', 'drawdown'),
       ratio: r('About 1:16.7 is a middling strength, neither thin nor heavy.', 'strength'),
-      temp: tempReason(coffee),
+      temp: tempReason(coffee, 'two'),
     },
   }),
   iced: (coffee) => ({
@@ -292,7 +315,7 @@ const SHAPES = {
     reasons: {
       drawdown: r('A swirl levels the bed, so it drains evenly to the end.', 'drawdown'),
       ratio: r('Counting the ice, 1:16 is a middling strength; the hot part alone is strong, and the ice brings it down as it melts.', 'strength'),
-      temp: tempReason(coffee),
+      temp: tempReason(coffee, 'iced'),
     },
   }),
   double: (coffee) => ({
@@ -314,7 +337,7 @@ const SHAPES = {
     reasons: {
       drawdown: r('A swirl levels the bed, so it drains evenly to the end.', 'drawdown'),
       ratio: r('About 1:16.7 is a middling strength, neither thin nor heavy.', 'strength'),
-      temp: tempReason(coffee),
+      temp: tempReason(coffee, 'double'),
     },
   }),
   clarity: (coffee) => ({
@@ -333,7 +356,7 @@ const SHAPES = {
     reasons: {
       drawdown: r('The stir frees grounds from the paper, and the swirl leaves a flat bed that drains evenly.', 'drawdown'),
       ratio: r('More water to each gram makes a lighter brew, which tastes cleaner and more tea-like.', 'strength'),
-      temp: tempReason(coffee),
+      temp: tempReason(coffee, 'clarity'),
     },
   }),
   sweetness: (coffee) => ({
@@ -354,7 +377,7 @@ const SHAPES = {
     reasons: {
       drawdown: none,
       ratio: r('A slightly weaker brew tastes sweeter and rounder, which is what this cup is after.', 'strength'),
-      temp: tempReason(coffee),
+      temp: tempReason(coffee, 'sweetness'),
     },
   }),
   body: (coffee) => ({
@@ -375,7 +398,7 @@ const SHAPES = {
     reasons: {
       drawdown: r('A swirl levels the bed, so it drains evenly to the end.', 'drawdown'),
       ratio: r('Less water to each gram makes a stronger brew, heavier in the mouth.', 'strength'),
-      temp: tempReason(coffee),
+      temp: tempReason(coffee, 'body'),
     },
   }),
 }

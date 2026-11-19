@@ -39,7 +39,7 @@ export const SOURCES: Record<string, string[]> = {
   split: ['Tetsu Kasuya’s 4:6 method'],
   pours: ['Tetsu Kasuya’s 4:6 method', 'Barista Hustle', 'Matt Winton', 'Scott Rao'],
   strength: ['UC Davis Coffee Center research'],
-  temperature: ['UC Davis Coffee Center research', 'James Hoffmann'],
+  temperature: ['UC Davis Coffee Center research', 'James Hoffmann', 'Barista Hustle', 'Tetsu Kasuya’s 4:6 method', 'Perfect Daily Grind'],
   grind: ['Barista Hustle'],
   drawdown: ['Barista Hustle', 'James Hoffmann'],
 }

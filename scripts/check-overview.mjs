@@ -169,8 +169,8 @@ for (const theme of ['light', 'dark']) {
   check(!/moon is waxing/.test(text), 'a reason resting on something this build cannot credit is not shown')
   check(/1:16 More water to the gram/.test(text.replace(/\s+/g, ' ')) && /96 °C Hot, because/.test(text.replace(/\s+/g, ' ')), 'the ratio and the temperature are explained by their figures')
   check(
-    /Claude’s notes draw on UC Davis Coffee Center research, James Hoffmann, Barista Hustle, Scott Rao, Standout Coffee and Tetsu Kasuya’s 4:6 method\./.test(text),
-    'and the sources behind the notes are credited, each once',
+    /Claude’s notes draw on UC Davis Coffee Center research, James Hoffmann, Barista Hustle, Tetsu Kasuya’s 4:6 method, Perfect Daily Grind, Scott Rao and Standout Coffee\./.test(text),
+    `and the sources behind the notes are credited, each once: ${text.match(/Claude’s notes draw on [^.]*\./)?.[0]}`,
   )
   if (shots) {
     await page.screenshot({ path: `${shots}/overview-${theme}.png` })

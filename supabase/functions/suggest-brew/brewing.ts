@@ -55,6 +55,14 @@
  *   recipe and not the reason; the line says the reason is the usual one.
  * - Matt Winton, from his interview with Acaia, read in full, and Barista
  *   Hustle's with him as far as search shows it.
+ * - Temperature, added 2026-11-19: Barista Hustle's measurement of the
+ *   slurry against the kettle, as far as search shows it; Kasuya's 93/88/83
+ *   by roast, from Philocoffea (his company) and recipe sites; Perfect Daily
+ *   Grind's "Should you brew experimentally processed coffees differently?"
+ *   (2022), a barista's practice rather than a study, read as far as search
+ *   shows it. The case for brewing fermented coffees cooler rests on that
+ *   practice and on the general rule that what dissolves faster needs less;
+ *   nobody has run the controlled comparison.
  *
  * The named techniques themselves, which the recipe is built from, are in
  * techniques.ts; the lines here are what a reason about one may say.
@@ -75,7 +83,7 @@ const REFERENCE = `What each step does. This is the only ground for a reason; no
 - split (Tetsu Kasuya's 4:6 method): how the first two fifths of the water is divided leans the cup. A smaller first pour brings out sweetness; a larger one, acidity.
 - pours (Kasuya's 4:6 method; Barista Hustle on agitation; Matt Winton; Scott Rao): each separate pour stirs the bed and brings fresh water to it, which raises extraction and strength. More, smaller pours make a stronger, heavier cup; fewer, larger ones a lighter, cleaner one. The kettle's stream is agitation in itself, enough for an even extraction with no stirring (Winton's five pours); a low, steady stream is the gentle end of it, and a very gentle spin after a pour only settles the grounds into the cone's ribs (Rao).
 - strength (UC Davis Coffee Center for the Specialty Coffee Association, Frost, Ristenpart and Guinard, 2020): the ratio of water to coffee sets the strength, and strength is what tasters notice most. A weaker brew, with more water to the gram, tastes sweeter and more tea-like and floral. A stronger one tastes more bitter, roasted and heavy, and a strong brew that is under-extracted tastes sour and citrus.
-- temperature (UC Davis Coffee Center, Batali, Ristenpart and Guinard, 2020; Hoffmann): temperature has no taste of its own. Brewed to the same strength and extraction, coffee made at 87, 90 and 93 °C could not be told apart. It is a lever on extraction: hotter water extracts more, and faster, which a light roast needs ("the hotter, the better"); a darker roast gives up its flavour more easily and can take cooler water.
+- temperature (UC Davis Coffee Center, Batali, Ristenpart and Guinard, 2020; Hoffmann; Barista Hustle; Kasuya's 4:6 method; Perfect Daily Grind): temperature has no taste of its own. Brewed to the same strength and extraction, coffee made at 87, 90 and 93 °C could not be told apart. It is a lever on extraction: hotter water extracts more, and faster, which a light roast needs ("the hotter, the better"); a darker roast gives up its flavour more easily and can take cooler water, and so, less so, can a medium one (Kasuya brews light at 93 °C, medium at 88 and dark at 83, and never straight off the boil, which he finds makes it bitter). The kettle reads hotter than the coffee gets: with 96 °C in the kettle, the slurry in a V60 stays under 90 (Barista Hustle). A heavily fermented coffee (anaerobic, thermal shock and the like) dissolves more readily, so baristas brew it cooler, around 88 to 92 °C, to keep it from running harsh or boozy (Perfect Daily Grind). Cooler water extracts more slowly, so a finer grind or a longer brew keeps the extraction where it was.
 - grind (Barista Hustle on extraction): finer grounds have more surface and slow the water, so more is extracted; coarser grounds, less. Grind and contact time move together.
 - drawdown (Barista Hustle on the phases of a percolation brew; Hoffmann): the bed draining is the last of the contact time. A gentle swirl levels the bed so it drains evenly, and a flat bed at the end is the sign that it did; a stir once each way before it frees the grounds stuck to the paper (Hoffmann). Running well past the target means more was extracted than planned; finishing early, less.`
 

@@ -39,6 +39,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.24',
+    date: '2026-11-19',
+    notes: [
+      'Suggested recipes get the water temperature righter. A heavily fermented coffee (anaerobic, thermal shock) now brews cooler, around 90 to 92 °C, with the grind a touch finer to make up for it, and a 4:6 sticks to Kasuya’s own 93.',
+      'Work mode has grown: every coffee on the bar now has a double bloom, an iced recipe and a 2-cup recipe, plus the story of where it comes from, in English or Hebrew. "Go over the steps" sits right on the card.',
+    ],
+  },
+  {
     version: 'v1.23',
     date: '2026-11-16',
     notes: [
