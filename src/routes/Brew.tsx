@@ -312,7 +312,9 @@ export function Brew() {
             recipe directly above it. */}
         <Collapse open={!timer.started} animateOnMount={false}>
           {work ? (
-            <WorkCard />
+            // The overview goes on the card in Work mode, where the coffee
+            // and its recipe are read, rather than under Start (see WorkCard).
+            <WorkCard onOverview={hasOverview(setup) ? () => setOverviewing(true) : undefined} />
           ) : (
           <>
           {/* Offline it folds away rather than answering every tap with an
@@ -1380,8 +1382,9 @@ function Controls({
           Start
         </Button>
         {/* Under Start, because it is for the moment before it; see the
-            tile for why it is a tile. */}
-        {onOverview && <OverviewTile onOpen={onOverview} />}
+            tile for why it is a tile. In Work mode it is on the coffee's
+            card instead, so it is not here twice. */}
+        {onOverview && !work && <OverviewTile onOpen={onOverview} />}
       </div>
     )
   }

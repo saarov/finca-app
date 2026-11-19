@@ -199,7 +199,7 @@ await suggest.getByRole('button', { name: /Suggest a recipe/ }).click()
 await suggest.getByRole('button', { name: 'Use this recipe' }).click()
 await suggest.waitFor({ state: 'hidden', timeout: 4000 }).catch(() => {})
 await page.waitForTimeout(3500) // the toast over the tile
-check(/With Claude’s notes on each step/.test(await tile.innerText()), 'the tile says Claude’s notes are inside')
+check(/With notes on each step/.test(await tile.innerText()), 'the tile says Claude’s notes are inside')
 const before = await readOverview()
 check(before.rows.length === 4 && /lets the gas out/.test(before.text), `four steps, with their notes (${before.rows.length})`)
 const ratioBefore = await page.getByLabel('Ratio').inputValue()
@@ -245,7 +245,7 @@ await page.waitForTimeout(800)
 
 const ratioAfter = await page.getByLabel('Ratio').inputValue()
 check(ratioAfter === ratioBefore, `the ratio is the one Claude set, not the one poured (${ratioBefore} → ${ratioAfter})`)
-check(/With Claude’s notes on each step/.test(await tile.innerText()), 'the tile still says Claude’s notes are inside')
+check(/With notes on each step/.test(await tile.innerText()), 'the tile still says Claude’s notes are inside')
 const after = await readOverview()
 check(
   JSON.stringify(after.rows) === JSON.stringify(before.rows),

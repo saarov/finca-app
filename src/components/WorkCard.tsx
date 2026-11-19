@@ -14,6 +14,7 @@ import {
   type WorkRecipe,
 } from '../lib/work'
 import { ErrorNote, Label } from './ui'
+import { OverviewTile } from './BrewOverview'
 import { IconChevron } from './Icons'
 
 /**
@@ -34,7 +35,7 @@ import { IconChevron } from './Icons'
 
 let lineupSeen: { owner: string | null; list: WorkCoffee[] } | null = null
 
-export function WorkCard() {
+export function WorkCard({ onOverview }: { onOverview?: () => void }) {
   const { setup, applyRecipe } = useBrewSession()
   const { data: fetched, error, reload } = useAsync(listWorkLineup)
   if (fetched) lineupSeen = { owner: cacheOwner(), list: fetched }
@@ -216,6 +217,12 @@ export function WorkCard() {
             ))}
         </p>
       </div>
+
+      {/* The steps, on the card rather than under Start as on the ordinary
+          Brew tab: at the bar the card is what is read first, and the owner
+          wanted the way into them in sight with the coffee, not a scroll
+          below the timer. */}
+      {onOverview && <OverviewTile onOpen={onOverview} />}
 
       {(coffee.about_en || coffee.about_he) && (
         <AboutCoffee key={coffee.id} en={coffee.about_en ?? null} he={coffee.about_he ?? null} />

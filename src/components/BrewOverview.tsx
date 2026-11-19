@@ -168,7 +168,7 @@ export function OverviewTile({ onOpen }: { onOpen: () => void }) {
           {guide ? (
             <>
               <IconSuggest className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} aria-hidden="true" />
-              <span className="truncate">With Claude’s notes on each step</span>
+              <span className="truncate">With notes on each step</span>
             </>
           ) : (
             <span className="tnum truncate">

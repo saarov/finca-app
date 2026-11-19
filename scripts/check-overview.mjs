@@ -139,7 +139,7 @@ for (const theme of ['light', 'dark']) {
   check(tile.under && tile.wide && tile.tall >= 56, `a tile as wide as Start and ${tile.tall} px tall, not a line of text`)
   check(tile.icon === '36×36', `with its icon in a circle the size of the suggester's (${tile.icon})`)
   check(tile.onScreen, 'in view without scrolling, clear of the tab bar')
-  check(/With Claude’s notes on each step/.test(await link.innerText()), 'on a recipe from Claude it says the notes are inside')
+  check(/With notes on each step/.test(await link.innerText()), 'on a recipe from Claude it says the notes are inside')
   if (shots) {
     // The toast from "Use this recipe" sits over the tile for a few seconds.
     await page.waitForTimeout(3500)

@@ -164,6 +164,19 @@ for (const theme of ['light', 'dark']) {
     const opened = await fold.evaluate((el) => el.getBoundingClientRect().height)
     check(opening > 0 && opening < opened, `and opening slides open: ${Math.round(opening)} → ${Math.round(opened)} px`)
 
+    // The steps are on the card, once, and open the overview.
+    check((await card.getByRole('button', { name: /Go over the steps/ }).count()) === 1, 'Go over the steps is on the card')
+    check((await page.getByRole('button', { name: /Go over the steps/ }).count()) === 1, 'and not under Start as well')
+    const tileTop = await card.getByRole('button', { name: /Go over the steps/ }).evaluate((el) => el.getBoundingClientRect().bottom)
+    check(tileTop < 852, `it is in view without scrolling (bottom at ${Math.round(tileTop)} of 852)`)
+    if (shots) await page.screenshot({ path: `${shots}/steps-on-card.png` })
+    await card.getByRole('button', { name: /Go over the steps/ }).click()
+    const sheet = page.getByRole('dialog')
+    await sheet.waitFor()
+    check(/Bloom/.test(await sheet.innerText()), 'it opens the steps')
+    await page.keyboard.press('Escape')
+    await sheet.waitFor({ state: 'hidden' })
+
     // Cups: one by default, up to three, scaling the dose and the water.
     const figures = async () => (await card.innerText()).match(/\d+ g · [^\n]*/)?.[0] ?? ''
     const cupsRow = card.getByRole('group', { name: 'Cups' })
