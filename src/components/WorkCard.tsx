@@ -51,8 +51,23 @@ export function WorkCard() {
   // picked from the list shows its card with no fade, as on first showing.
   const [switched, setSwitched] = useState(false)
 
-  const choose = (recipe: WorkRecipe) => {
-    applyRecipe(setupForWorkRecipe(recipe))
+  // How many cups the setup is brewing: its dose as a whole number of the
+  // recipe's own one-cup dose, or null when the dose has been set to
+  // something else by hand in the dose field below. Read back from the setup,
+  // like the coffee, so it survives a reload.
+  const cupsOf = (recipe: WorkRecipe | null) => {
+    if (!recipe) return null
+    const one = setupForWorkRecipe(recipe).doseG
+    const n = setup.doseG / one
+    return Math.abs(n - Math.round(n)) < 0.01 && n >= 1 && n <= MAX_CUPS ? Math.round(n) : null
+  }
+  const cups = cupsOf(current?.recipe ?? null)
+
+  // A recipe goes on at the number of cups already chosen, so switching
+  // recipe or coffee mid-order keeps the 2 or 3 someone asked for.
+  const choose = (recipe: WorkRecipe, n = cups ?? 1) => {
+    const next = setupForWorkRecipe(recipe)
+    applyRecipe({ ...next, doseG: next.doseG * n })
     setChoosing(false)
   }
 
@@ -153,6 +168,8 @@ export function WorkCard() {
         </button>
       </div>
 
+      <CupsPicker cups={cups} onChoose={(n) => choose(recipe, n)} />
+
       <RecipeRow
         options={WORK_CUPS.flatMap((cup) => {
           const option = coffee.work_recipes.find((r) => r.cup === cup.id)
@@ -201,6 +218,47 @@ export function WorkCard() {
         <AboutCoffee key={coffee.id} en={coffee.about_en ?? null} he={coffee.about_he ?? null} />
       )}
     </section>
+  )
+}
+
+const MAX_CUPS = 3
+
+/**
+ * How many cups to brew, on the card itself rather than through the dose
+ * field further down the tab, because at the bar it is the first thing an
+ * order says. Each recipe is written for one cup (the house 15 g), so two or
+ * three multiply the dose; the plan's pours are fractions of the water, so
+ * every pour scales with it, and the ice of the iced recipe with the water.
+ * The times and the grind stay the recipe's: what a bigger bed wants there
+ * is the barista's call, and the grind field below is where to make it.
+ *
+ * One up to three, which is what a V60 02 holds. With the dose changed by
+ * hand to something else, no number is lit, and choosing one puts the
+ * recipe back at that many cups.
+ */
+function CupsPicker({ cups, onChoose }: { cups: number | null; onChoose: (n: number) => void }) {
+  return (
+    <div className="mt-4 flex items-center justify-between gap-3">
+      <span className="text-small font-medium text-ink" id="work-cups">
+        Cups
+      </span>
+      <div className="flex gap-0.5 rounded-full bg-raised p-0.5" role="group" aria-labelledby="work-cups">
+        {Array.from({ length: MAX_CUPS }, (_, i) => i + 1).map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={cups === n}
+            aria-label={n === 1 ? '1 cup' : `${n} cups`}
+            onClick={() => onChoose(n)}
+            className={`press tnum min-h-11 min-w-11 rounded-full px-3 text-caption font-medium transition-colors duration-(--duration-quick) ${
+              cups === n ? 'bg-accent-fill text-on-accent shadow-sm' : 'text-muted'
+            }`}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 

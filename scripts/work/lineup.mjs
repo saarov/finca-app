@@ -243,7 +243,7 @@ function tempReason(coffee) {
 const SHAPES = {
   iced: (coffee) => ({
     name: 'Iced V60',
-    summary: `Iced, Japanese style: 72 g of ice in the carafe and the hot water poured straight onto it, in a bloom and two pours.`,
+    summary: `Iced, Japanese style: ice in the carafe, 30% of the water, and the hot water poured straight onto it in a bloom and two pours.`,
     ratio: 16,
     iced: true,
     ice_pct: 30,

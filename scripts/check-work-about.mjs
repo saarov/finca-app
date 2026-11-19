@@ -164,6 +164,27 @@ for (const theme of ['light', 'dark']) {
     const opened = await fold.evaluate((el) => el.getBoundingClientRect().height)
     check(opening > 0 && opening < opened, `and opening slides open: ${Math.round(opening)} → ${Math.round(opened)} px`)
 
+    // Cups: one by default, up to three, scaling the dose and the water.
+    const figures = async () => (await card.innerText()).match(/\d+ g · [^\n]*/)?.[0] ?? ''
+    const cupsRow = card.getByRole('group', { name: 'Cups' })
+    check((await cupsRow.getByRole('button').count()) === 3, 'the card has a Cups picker, 1 to 3')
+    check((await cupsRow.getByRole('button', { name: '1 cup' }).getAttribute('aria-pressed')) === 'true', 'one cup by default')
+    await cupsRow.getByRole('button', { name: '2 cups' }).click()
+    check(/^30 g · 495 g water · 97 °C · EK43 9\.5 · 3:15/.test(await figures()), `2 cups doubles it: ${await figures()}`)
+    const pours = await page.evaluate(() => JSON.parse(localStorage.getItem('brew:session') ?? '{}').setup?.doseG)
+    check(pours === 30, `the Brew tab's dose follows: ${pours} g`)
+    await card.getByRole('button', { name: 'Body' }).click()
+    check(/^30 g · 450 g water/.test(await figures()), `another recipe keeps 2 cups: ${await figures()}`)
+    await card.getByRole('button', { name: 'Iced' }).click()
+    check(/^30 g · 336 g water · 144 g ice/.test(await figures()), `and the iced one scales its ice: ${await figures()}`)
+    await cupsRow.getByRole('button', { name: '3 cups' }).click()
+    check(/^45 g · /.test(await figures()), `3 cups: ${await figures()}`)
+    await page.waitForTimeout(500)
+    if (shots) await page.screenshot({ path: `${shots}/cups-3.png` })
+    await cupsRow.getByRole('button', { name: '1 cup' }).click()
+    check(/^15 g · 168 g water · 72 g ice/.test(await figures()), `back to 1: ${await figures()}`)
+    await card.getByRole('button', { name: 'Clarity' }).click()
+
     await pick(page, 'El Diviso')
     const next = card.getByRole('button', { name: 'About this coffee' })
     check((await next.getAttribute('aria-expanded')) === 'false', 'the next coffee starts closed')
