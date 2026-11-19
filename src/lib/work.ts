@@ -74,6 +74,9 @@ export interface WorkCoffee {
   roast: string | null
   flavours: string | null
   link: string | null
+  /** What the coffee is, in English and Hebrew; absent before the columns existed. */
+  about_en?: string | null
+  about_he?: string | null
   in_stock: boolean
   listed: boolean
   position: number

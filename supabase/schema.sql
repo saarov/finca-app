@@ -1333,6 +1333,13 @@ alter table public.work_recipes drop constraint if exists work_recipes_cup_check
 alter table public.work_recipes add constraint work_recipes_cup_check
   check (cup in ('clarity', 'sweetness', 'body', 'double', 'iced'));
 
+-- About this coffee: what it is and where it is from, in English and Hebrew,
+-- for the Work card (scripts/work/about.mjs, written by scripts/work-about.mjs).
+-- Plain text, paragraphs separated by a blank line. Nullable and additive, so
+-- a phone on an older build, which selects `*`, only gets two keys it ignores.
+alter table public.work_coffees add column if not exists about_en text;
+alter table public.work_coffees add column if not exists about_he text;
+
 alter table public.work_coffees enable row level security;
 alter table public.work_recipes enable row level security;
 

@@ -196,7 +196,117 @@ export function WorkCard() {
             ))}
         </p>
       </div>
+
+      {(coffee.about_en || coffee.about_he) && (
+        <AboutCoffee key={coffee.id} en={coffee.about_en ?? null} he={coffee.about_he ?? null} />
+      )}
     </section>
+  )
+}
+
+type AboutLang = 'en' | 'he'
+const LANG_KEY = 'work:aboutLang'
+
+function savedLang(): AboutLang {
+  try {
+    return localStorage.getItem(LANG_KEY) === 'he' ? 'he' : 'en'
+  } catch {
+    return 'en'
+  }
+}
+
+/**
+ * What the coffee is and where it comes from, at the foot of the card: the
+ * farm or mill, the variety, the process, what to expect in the cup.
+ * Written by hand from Unico's page and what is published about the farm
+ * (scripts/work/about.mjs), in English and Hebrew, since the bar works in
+ * both.
+ *
+ * Closed until asked for, and below the figures, because on a busy bar the
+ * card's job is the recipe and Start, and four paragraphs above them would
+ * push Start off a short screen. Closed again for each coffee (the card keys
+ * it on the coffee), since having read about one is no reason to have the
+ * next one open.
+ *
+ * The language is the phone's, kept in localStorage: whoever reads Hebrew
+ * reads it for every coffee, and nothing about it needs to follow the
+ * account. With only one language written, that one is shown and the switch
+ * is not.
+ */
+function AboutCoffee({ en, he }: { en: string | null; he: string | null }) {
+  const [open, setOpen] = useState(false)
+  const [chosen, setChosen] = useState<AboutLang>(savedLang)
+  const lang: AboutLang = !he ? 'en' : !en ? 'he' : chosen
+  const text = (lang === 'he' ? he : en) ?? ''
+  const choose = (next: AboutLang) => {
+    setChosen(next)
+    try {
+      localStorage.setItem(LANG_KEY, next)
+    } catch {
+      // Private mode: the choice holds for this visit.
+    }
+  }
+
+  return (
+    <div className="-mx-5 -mb-5 mt-4 border-t border-hairline">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="press-subtle flex min-h-11 w-full items-center gap-3 px-5 py-3 text-left"
+      >
+        <span className="min-w-0 flex-1 text-small font-medium text-ink">About this coffee</span>
+        <IconChevron
+          className={`h-4 w-4 shrink-0 text-faint transition-transform duration-(--duration-quick) ${open ? '-rotate-90' : 'rotate-90'}`}
+          strokeWidth={2}
+        />
+      </button>
+      {open && (
+        <div className="note-in px-5 pb-5">
+          {en && he && (
+            <div className="flex justify-end">
+              <div className="flex gap-0.5 rounded-full bg-raised p-0.5" role="group" aria-label="Language">
+                {(
+                  [
+                    ['en', 'English', 'en'],
+                    ['he', 'עברית', 'he'],
+                  ] as const
+                ).map(([id, label, langAttr]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    lang={langAttr}
+                    aria-pressed={lang === id}
+                    onClick={() => choose(id)}
+                    className={`press min-h-9 rounded-full px-3 text-caption font-medium transition-colors duration-(--duration-quick) ${
+                      lang === id ? 'bg-accent-fill text-on-accent shadow-sm' : 'text-muted'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {/* Keyed on the language so a switch fades the new text in rather
+              than swapping it under the eye, as the recipe text does. */}
+          <div
+            key={lang}
+            lang={lang}
+            dir={lang === 'he' ? 'rtl' : 'ltr'}
+            className={`route-in mt-3 space-y-3 text-caption leading-relaxed text-muted ${lang === 'he' ? 'text-right' : ''}`}
+          >
+            {text
+              .split(/\n\s*\n/)
+              .map((para) => para.trim())
+              .filter(Boolean)
+              .map((para, i) => (
+                <p key={i}>{para}</p>
+              ))}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
