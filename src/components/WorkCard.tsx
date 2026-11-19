@@ -168,8 +168,6 @@ export function WorkCard() {
         </button>
       </div>
 
-      <CupsPicker cups={cups} onChoose={(n) => choose(recipe, n)} />
-
       <RecipeRow
         options={WORK_CUPS.flatMap((cup) => {
           const option = coffee.work_recipes.find((r) => r.cup === cup.id)
@@ -187,8 +185,13 @@ export function WorkCard() {
           Not on the first showing (`switched`): the card itself arriving is
           not a change to mark. Opacity only, `route-in`, so nothing in the
           card shifts. */}
+      <div className="@container mt-3 flex items-center justify-between gap-3">
+        <p key={recipe.id} className={`min-w-0 text-small font-semibold text-ink ${switched ? 'route-in' : ''}`}>
+          {recipeName(recipe)}
+        </p>
+        <CupsPicker cups={cups} onChoose={(n) => choose(recipe, n)} />
+      </div>
       <div key={recipe.id} className={switched ? 'route-in' : undefined}>
-        <p className="mt-4 text-small font-semibold text-ink">{recipeName(recipe)}</p>
         {recipeSummary(recipe) && (
           <p className="mt-1 text-caption leading-relaxed text-muted">{recipeSummary(recipe)}</p>
         )}
@@ -232,26 +235,40 @@ const MAX_CUPS = 3
  * The times and the grind stay the recipe's: what a bigger bed wants there
  * is the barista's call, and the grind field below is where to make it.
  *
- * One up to three, which is what a V60 02 holds. With the dose changed by
- * hand to something else, no number is lit, and choosing one puts the
- * recipe back at that many cups.
+ * One up to three, which is what a V60 02 holds. It shares the line of the
+ * recipe's name rather than having one of its own (a row of its own made the
+ * card a stack of controls), and its pill slides like the recipe row's. With
+ * the dose changed by hand to something else no number is lit, and choosing
+ * one puts the recipe back at that many cups.
  */
 function CupsPicker({ cups, onChoose }: { cups: number | null; onChoose: (n: number) => void }) {
+  const row = useRef<HTMLDivElement>(null)
+  const pill = useSlidingPill(row, cups === null ? null : String(cups), MAX_CUPS)
   return (
-    <div className="mt-4 flex items-center justify-between gap-3">
-      <span className="text-small font-medium text-ink" id="work-cups">
+    <div className="flex shrink-0 items-center gap-2">
+      {/* Said only where there is room for it beside the name: on a 320 pt
+          phone it is read out but not shown, since three numbers beside a
+          recipe's name read as cups once seen. */}
+      <span className="sr-only text-caption text-muted @min-[18rem]:not-sr-only" id="work-cups">
         Cups
       </span>
-      <div className="flex gap-0.5 rounded-full bg-raised p-0.5" role="group" aria-labelledby="work-cups">
+      <div
+        ref={row}
+        className="relative flex gap-0.5 rounded-full bg-raised p-0.5"
+        role="group"
+        aria-labelledby="work-cups"
+      >
+        <Pill pill={pill} />
         {Array.from({ length: MAX_CUPS }, (_, i) => i + 1).map((n) => (
           <button
             key={n}
+            data-id={String(n)}
             type="button"
             aria-pressed={cups === n}
             aria-label={n === 1 ? '1 cup' : `${n} cups`}
             onClick={() => onChoose(n)}
-            className={`press tnum min-h-11 min-w-11 rounded-full px-3 text-caption font-medium transition-colors duration-(--duration-quick) ${
-              cups === n ? 'bg-accent-fill text-on-accent shadow-sm' : 'text-muted'
+            className={`press tnum relative min-h-11 w-10 rounded-full text-caption font-medium transition-colors duration-(--duration-quick) ${
+              cups === n ? 'text-on-accent' : 'text-muted'
             }`}
           >
             {n}
@@ -412,6 +429,62 @@ function AboutCoffee({ en, he }: { en: string | null; he: string | null }) {
   )
 }
 
+type PillBox = { x: number; w: number; animate: boolean }
+
+/**
+ * The filled pill of a segmented row, placed under whichever button carries
+ * `data-id={selected}` and slid there by transform and width when the choice
+ * changes. Shared by the recipe row and the cups, so the two move alike. Its
+ * first placement, and any made while the row is resized, are not animated:
+ * a pill sweeping in from the left edge on every visit to the tab would be
+ * motion that marks nothing.
+ */
+function useSlidingPill(row: React.RefObject<HTMLDivElement | null>, selected: string | null, count: number) {
+  const [pill, setPill] = useState<PillBox | null>(null)
+  const placed = useRef(false)
+
+  useLayoutEffect(() => {
+    const el = row.current
+    if (!el) return
+    const place = (animate: boolean) => {
+      const button = selected === null ? null : el.querySelector<HTMLElement>(`[data-id="${selected}"]`)
+      if (!button) {
+        setPill(null)
+        placed.current = false
+        return
+      }
+      setPill({ x: button.offsetLeft, w: button.offsetWidth, animate })
+    }
+    place(placed.current)
+    if (selected !== null) placed.current = true
+    // An observer reports once as soon as it starts watching, which here is
+    // the moment the pill sets off; only a real change of width re-places it.
+    let width = el.offsetWidth
+    const observer = new ResizeObserver(() => {
+      if (el.offsetWidth === width) return
+      width = el.offsetWidth
+      place(false)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [row, selected, count])
+
+  return pill
+}
+
+function Pill({ pill }: { pill: PillBox | null }) {
+  if (!pill) return null
+  return (
+    <span
+      aria-hidden="true"
+      className={`absolute top-0.5 bottom-0.5 left-0 rounded-full bg-accent-fill shadow-sm ${
+        pill.animate ? 'transition-[transform,width] duration-(--duration-quick) ease-out' : ''
+      }`}
+      style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
+    />
+  )
+}
+
 /**
  * The recipes of one coffee as a segmented row, one line however many there
  * are: with the double bloom a fourth chip wrapped onto a line of its own,
@@ -447,34 +520,7 @@ function RecipeRow({
   onChoose: (recipe: WorkRecipe) => void
 }) {
   const row = useRef<HTMLDivElement>(null)
-  const [pill, setPill] = useState<{
-    x: number
-    w: number
-    animate: boolean
-  } | null>(null)
-  const placed = useRef(false)
-
-  useLayoutEffect(() => {
-    const el = row.current
-    if (!el) return
-    const place = (animate: boolean) => {
-      const button = el.querySelector<HTMLElement>(`[data-id="${selected}"]`)
-      if (!button) return
-      setPill({ x: button.offsetLeft, w: button.offsetWidth, animate })
-    }
-    place(placed.current)
-    placed.current = true
-    // An observer reports once as soon as it starts watching, which here is
-    // the moment the pill sets off; only a real change of width re-places it.
-    let width = el.offsetWidth
-    const observer = new ResizeObserver(() => {
-      if (el.offsetWidth === width) return
-      width = el.offsetWidth
-      place(false)
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [selected, options.length])
+  const pill = useSlidingPill(row, selected, options.length)
 
   return (
     <div
@@ -483,15 +529,7 @@ function RecipeRow({
       role="group"
       aria-label="Recipe"
     >
-      {pill && (
-        <span
-          aria-hidden="true"
-          className={`absolute top-0.5 bottom-0.5 left-0 rounded-full bg-accent-fill shadow-sm ${
-            pill.animate ? 'transition-[transform,width] duration-(--duration-quick) ease-out' : ''
-          }`}
-          style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
-        />
-      )}
+      <Pill pill={pill} />
       {options.map((option) => {
         const on = option.id === selected
         return (
