@@ -185,7 +185,7 @@ export function WorkCard() {
           Not on the first showing (`switched`): the card itself arriving is
           not a change to mark. Opacity only, `route-in`, so nothing in the
           card shifts. */}
-      <div className="@container mt-3 flex items-center justify-between gap-3">
+      <div className="mt-3 flex items-center justify-between gap-3">
         <p key={recipe.id} className={`min-w-0 text-small font-semibold text-ink ${switched ? 'route-in' : ''}`}>
           {recipeName(recipe)}
         </p>
@@ -235,46 +235,50 @@ const MAX_CUPS = 3
  * The times and the grind stay the recipe's: what a bigger bed wants there
  * is the barista's call, and the grind field below is where to make it.
  *
- * One up to three, which is what a V60 02 holds. It shares the line of the
- * recipe's name rather than having one of its own (a row of its own made the
- * card a stack of controls), and its pill slides like the recipe row's. With
- * the dose changed by hand to something else no number is lit, and choosing
- * one puts the recipe back at that many cups.
+ * One up to three, which is what a V60 02 holds, as a minus and a plus
+ * around the count: the owner's choice over three numbered buttons, which
+ * read as one more segmented row on a card that already has one. It shares
+ * the line of the recipe's name rather than having a row of its own, and the
+ * minus and the plus go faint at the ends.
  */
 function CupsPicker({ cups, onChoose }: { cups: number | null; onChoose: (n: number) => void }) {
-  const row = useRef<HTMLDivElement>(null)
-  const pill = useSlidingPill(row, cups === null ? null : String(cups), MAX_CUPS)
+  // With the dose set by hand to something else, either button puts the
+  // recipe back at one cup, the house dose, rather than stepping from a
+  // number that is not there.
+  const less = cups === null ? 1 : Math.max(1, cups - 1)
+  const more = cups === null ? 1 : Math.min(MAX_CUPS, cups + 1)
+  const button =
+    'press flex size-11 shrink-0 items-center justify-center rounded-full text-lead text-ink transition-opacity duration-(--duration-quick) disabled:opacity-30'
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      {/* Said only where there is room for it beside the name: on a 320 pt
-          phone it is read out but not shown, since three numbers beside a
-          recipe's name read as cups once seen. */}
-      <span className="sr-only text-caption text-muted @min-[18rem]:not-sr-only" id="work-cups">
-        Cups
-      </span>
-      <div
-        ref={row}
-        className="relative flex gap-0.5 rounded-full bg-raised p-0.5"
-        role="group"
-        aria-labelledby="work-cups"
+    <div className="flex shrink-0 items-center rounded-full bg-raised p-0.5" role="group" aria-label="Cups">
+      <button
+        type="button"
+        aria-label="One cup fewer"
+        disabled={cups === 1}
+        onClick={() => onChoose(less)}
+        className={button}
       >
-        <Pill pill={pill} />
-        {Array.from({ length: MAX_CUPS }, (_, i) => i + 1).map((n) => (
-          <button
-            key={n}
-            data-id={String(n)}
-            type="button"
-            aria-pressed={cups === n}
-            aria-label={n === 1 ? '1 cup' : `${n} cups`}
-            onClick={() => onChoose(n)}
-            className={`press tnum relative min-h-11 w-10 rounded-full text-caption font-medium transition-colors duration-(--duration-quick) ${
-              cups === n ? 'text-on-accent' : 'text-muted'
-            }`}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
+        −
+      </button>
+      {/* Keyed on the count so a new number fades in, as a new recipe's words
+          do, rather than swapping under the thumb. Wide enough for "3 cups"
+          either way, so the buttons never move. */}
+      <span
+        key={cups ?? 'custom'}
+        aria-live="polite"
+        className="route-in tnum w-14 text-center text-caption font-medium text-ink"
+      >
+        {cups === null ? 'Custom' : cups === 1 ? '1 cup' : `${cups} cups`}
+      </span>
+      <button
+        type="button"
+        aria-label="One cup more"
+        disabled={cups === MAX_CUPS}
+        onClick={() => onChoose(more)}
+        className={button}
+      >
+        +
+      </button>
     </div>
   )
 }
