@@ -6,7 +6,7 @@
  * writes nothing. Checks:
  *
  * - The card has the row, closed, and the figures still come first.
- * - Opened, the English text is there in paragraphs, left to right.
+ * - Opened, the English text is there in titled sections, left to right.
  * - עברית puts the Hebrew on, right to left, with lang="he", and the choice
  *   is kept: the next coffee opens in Hebrew, and so does a reload.
  * - Another coffee starts closed.
@@ -124,8 +124,12 @@ for (const theme of ['light', 'dark']) {
   await row.click()
   check((await row.getAttribute('aria-expanded')) === 'true', 'it opens')
   const text = card.locator('[lang="en"][dir="ltr"]')
-  check((await text.locator('p').count()) === 3, `English, in ${await text.locator('p').count()} paragraphs`)
-  check(/Chelchele is a village/.test(await text.innerText()), 'it is the Yirgacheffe text')
+  const titles = await text.locator('h3').allInnerTexts()
+  check(
+    titles.join('|') === 'The place|The growers|The variety|The process|In the cup',
+    `English, in sections: ${titles.join(', ')}`,
+  )
+  check(/Chelchele, a village/.test(await text.innerText()), 'it is the Yirgacheffe text')
   const lang = card.getByRole('group', { name: 'Language' })
   check((await lang.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')) === 'true', 'English is on by default')
   if (shots) await page.screenshot({ path: `${shots}/about-en-${theme}.png`, fullPage: true })
@@ -133,7 +137,8 @@ for (const theme of ['light', 'dark']) {
   await lang.getByRole('button', { name: 'עברית' }).click()
   const he = card.locator('[lang="he"][dir="rtl"]')
   await he.waitFor()
-  check(/צ׳לצ׳לה הוא כפר/.test(await he.innerText()), 'עברית puts the Hebrew on, right to left')
+  check(/צ׳לצ׳לה, כפר/.test(await he.innerText()), 'עברית puts the Hebrew on, right to left')
+  check((await he.locator('h3').first().innerText()) === 'המקום', 'with Hebrew section titles')
   check((await he.evaluate((el) => getComputedStyle(el).direction)) === 'rtl', 'and it is laid out rtl')
   await page.waitForTimeout(500)
   if (shots) await page.screenshot({ path: `${shots}/about-he-${theme}.png`, fullPage: true })

@@ -216,6 +216,27 @@ function savedLang(): AboutLang {
 }
 
 /**
+ * A section title is a paragraph of one short line with no full stop: "The
+ * farm", "בכוס". No marker, so the build that first showed these texts,
+ * which drew every paragraph alike, shows a title as a short line of its own
+ * rather than as a stray "#" (see scripts/work/about.mjs).
+ */
+function isTitle(para: string): boolean {
+  return !para.includes('\n') && para.length <= 32 && !/[.:;!?]$/.test(para)
+}
+
+/** The text as sections: a title and the paragraphs under it, or no title for text before the first. */
+function aboutSections(text: string): { title: string | null; body: string[] }[] {
+  const sections: { title: string | null; body: string[] }[] = []
+  for (const para of text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)) {
+    if (isTitle(para)) sections.push({ title: para, body: [] })
+    else if (sections.length) sections[sections.length - 1].body.push(para)
+    else sections.push({ title: null, body: [para] })
+  }
+  return sections.filter((section) => section.body.length > 0)
+}
+
+/**
  * What the coffee is and where it comes from, at the foot of the card: the
  * farm or mill, the variety, the process, what to expect in the cup.
  * Written by hand from Unico's page and what is published about the farm
@@ -294,15 +315,18 @@ function AboutCoffee({ en, he }: { en: string | null; he: string | null }) {
             key={lang}
             lang={lang}
             dir={lang === 'he' ? 'rtl' : 'ltr'}
-            className={`route-in mt-3 space-y-3 text-caption leading-relaxed text-muted ${lang === 'he' ? 'text-right' : ''}`}
+            className={`route-in mt-3 space-y-4 ${lang === 'he' ? 'text-right' : ''}`}
           >
-            {text
-              .split(/\n\s*\n/)
-              .map((para) => para.trim())
-              .filter(Boolean)
-              .map((para, i) => (
-                <p key={i}>{para}</p>
-              ))}
+            {aboutSections(text).map((section, i) => (
+              <section key={i}>
+                {section.title && <h3 className="text-caption font-semibold text-ink">{section.title}</h3>}
+                {section.body.map((para, j) => (
+                  <p key={j} className={`${section.title || j > 0 ? 'mt-1' : ''} text-small leading-relaxed text-muted`}>
+                    {para}
+                  </p>
+                ))}
+              </section>
+            ))}
           </div>
         </div>
       )}
