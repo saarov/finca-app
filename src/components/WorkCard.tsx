@@ -228,7 +228,10 @@ function isTitle(para: string): boolean {
 /** The text as sections: a title and the paragraphs under it, or no title for text before the first. */
 function aboutSections(text: string): { title: string | null; body: string[] }[] {
   const sections: { title: string | null; body: string[] }[] = []
-  for (const para of text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)) {
+  for (const para of text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)) {
     if (isTitle(para)) sections.push({ title: para, body: [] })
     else if (sections.length) sections[sections.length - 1].body.push(para)
     else sections.push({ title: null, body: [para] })
@@ -243,8 +246,8 @@ function aboutSections(text: string): { title: string | null; body: string[] }[]
  * (scripts/work/about.mjs), in English and Hebrew, since the bar works in
  * both.
  *
- * Closed until asked for, and below the figures, because on a busy bar the
- * card's job is the recipe and Start, and four paragraphs above them would
+ * Closed until asked for (it slides open and shut, below), and below the
+ * figures, because on a busy bar the card's job is the recipe and Start, and four paragraphs above them would
  * push Start off a short screen. Closed again for each coffee (the card keys
  * it on the coffee), since having read about one is no reason to have the
  * next one open.
@@ -282,54 +285,71 @@ function AboutCoffee({ en, he }: { en: string | null; he: string | null }) {
           strokeWidth={2}
         />
       </button>
-      {open && (
-        <div className="note-in px-5 pb-5">
-          {en && he && (
-            <div className="flex justify-end">
-              <div className="flex gap-0.5 rounded-full bg-raised p-0.5" role="group" aria-label="Language">
-                {(
-                  [
-                    ['en', 'English', 'en'],
-                    ['he', 'עברית', 'he'],
-                  ] as const
-                ).map(([id, label, langAttr]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    lang={langAttr}
-                    aria-pressed={lang === id}
-                    onClick={() => choose(id)}
-                    className={`press min-h-9 rounded-full px-3 text-caption font-medium transition-colors duration-(--duration-quick) ${
-                      lang === id ? 'bg-accent-fill text-on-accent shadow-sm' : 'text-muted'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+      {/* Always mounted, and folded by its grid row rather than removed, so
+          closing slides it shut as opening slides it open: a block that
+          vanishes in one frame took the card's foot with it in a jump. The
+          row animates from 0fr to 1fr, which is the one way to transition to
+          a height the text decides; the fade rides along so the words are not
+          seen being cut by the edge. Inert while shut, so its buttons are
+          neither tabbed to nor read out. */}
+      <div
+        inert={!open}
+        className={`grid transition-[grid-template-rows,opacity] duration-(--duration-slow) ease-in-out ${
+          open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+        }`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="px-5 pb-5">
+            {en && he && (
+              <div className="flex justify-end">
+                <div className="flex gap-0.5 rounded-full bg-raised p-0.5" role="group" aria-label="Language">
+                  {(
+                    [
+                      ['en', 'English', 'en'],
+                      ['he', 'עברית', 'he'],
+                    ] as const
+                  ).map(([id, label, langAttr]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      lang={langAttr}
+                      aria-pressed={lang === id}
+                      onClick={() => choose(id)}
+                      className={`press min-h-9 rounded-full px-3 text-caption font-medium transition-colors duration-(--duration-quick) ${
+                        lang === id ? 'bg-accent-fill text-on-accent shadow-sm' : 'text-muted'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-          {/* Keyed on the language so a switch fades the new text in rather
+            )}
+            {/* Keyed on the language so a switch fades the new text in rather
               than swapping it under the eye, as the recipe text does. */}
-          <div
-            key={lang}
-            lang={lang}
-            dir={lang === 'he' ? 'rtl' : 'ltr'}
-            className={`route-in mt-3 space-y-4 ${lang === 'he' ? 'text-right' : ''}`}
-          >
-            {aboutSections(text).map((section, i) => (
-              <section key={i}>
-                {section.title && <h3 className="text-caption font-semibold text-ink">{section.title}</h3>}
-                {section.body.map((para, j) => (
-                  <p key={j} className={`${section.title || j > 0 ? 'mt-1' : ''} text-small leading-relaxed text-muted`}>
-                    {para}
-                  </p>
-                ))}
-              </section>
-            ))}
+            <div
+              key={lang}
+              lang={lang}
+              dir={lang === 'he' ? 'rtl' : 'ltr'}
+              className={`route-in mt-3 space-y-4 ${lang === 'he' ? 'text-right' : ''}`}
+            >
+              {aboutSections(text).map((section, i) => (
+                <section key={i}>
+                  {section.title && <h3 className="text-caption font-semibold text-ink">{section.title}</h3>}
+                  {section.body.map((para, j) => (
+                    <p
+                      key={j}
+                      className={`${section.title || j > 0 ? 'mt-1' : ''} text-small leading-relaxed text-muted`}
+                    >
+                      {para}
+                    </p>
+                  ))}
+                </section>
+              ))}
+            </div>
           </div>
         </div>
-      )}
+      </div>
     </div>
   )
 }
@@ -399,7 +419,12 @@ function RecipeRow({
   }, [selected, options.length])
 
   return (
-    <div ref={row} className="@container relative mt-4 flex gap-0.5 rounded-full bg-raised p-0.5" role="group" aria-label="Recipe">
+    <div
+      ref={row}
+      className="@container relative mt-4 flex gap-0.5 rounded-full bg-raised p-0.5"
+      role="group"
+      aria-label="Recipe"
+    >
       {pill && (
         <span
           aria-hidden="true"

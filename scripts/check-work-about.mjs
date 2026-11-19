@@ -144,6 +144,26 @@ for (const theme of ['light', 'dark']) {
   if (shots) await page.screenshot({ path: `${shots}/about-he-${theme}.png`, fullPage: true })
 
   if (theme === 'light') {
+    // Closing slides shut rather than vanishing: caught partway, then gone.
+    const fold = card.locator('div.grid').last()
+    const full = await fold.evaluate((el) => el.getBoundingClientRect().height)
+    await row.click()
+    await page.waitForTimeout(120)
+    const partway = await fold.evaluate((el) => el.getBoundingClientRect().height)
+    await page.waitForTimeout(600)
+    const shut = await fold.evaluate((el) => el.getBoundingClientRect().height)
+    check(
+      full > 200 && partway > 0 && partway < full && shut === 0,
+      `closing slides shut: ${Math.round(full)} → ${Math.round(partway)} → ${Math.round(shut)} px`,
+    )
+    check((await fold.getAttribute('inert')) !== null, 'and the shut text is inert')
+    await row.click()
+    await page.waitForTimeout(120)
+    const opening = await fold.evaluate((el) => el.getBoundingClientRect().height)
+    await page.waitForTimeout(600)
+    const opened = await fold.evaluate((el) => el.getBoundingClientRect().height)
+    check(opening > 0 && opening < opened, `and opening slides open: ${Math.round(opening)} → ${Math.round(opened)} px`)
+
     await pick(page, 'El Diviso')
     const next = card.getByRole('button', { name: 'About this coffee' })
     check((await next.getAttribute('aria-expanded')) === 'false', 'the next coffee starts closed')
