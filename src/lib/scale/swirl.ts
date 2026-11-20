@@ -20,11 +20,23 @@
  *   a turn or two and over in a moment; three turns kept up for most of a
  *   second is somebody doing it on purpose. It does not need a still reading
  *   first, because a bloom is often swirled the instant the kettle lifts.
- * - **A lift.** The reading falls well below a level it had been holding
- *   (`LIFT_G`), stays down for at least `LIFT_MIN_MS`, and is back where it
- *   was within `LIFT_MAX_MS`: the brewer swirled in the hand. Left off longer
- *   than that it is the dripper coming off for good, which is autoStop.ts's
- *   business and not a swirl.
+ * - **A lift.** The reading falls well below where it just was (`LIFT_G`),
+ *   stays down for at least `LIFT_MIN_MS`, and is back within `LIFT_MAX_MS`:
+ *   the brewer swirled in the hand. Left off longer than that it is the
+ *   dripper coming off for good, which is autoStop.ts's business and not a
+ *   swirl.
+ *
+ * Both are measured from the brewer's weight just before the swirl began:
+ * the highest the reading stood in the `BEFORE_MS` up to it (`levelBefore`).
+ * The highest, because water only goes in and a hand on the brewer only
+ * takes weight off it. The first version measured a lift from a level that
+ * had held still for a whole second and placed a wobble by the middle of its
+ * own readings, and both failed the way the owner brews: the bloom swirled
+ * the moment the kettle lifts, with water still standing in the cone. There
+ * was no still second yet, so a lift there was never seen at all; and a
+ * swirl in the hand reads low throughout, so its middle could fall below
+ * the bloom's window and be thrown away. The final swirl hid both, because
+ * by then the bed has usually stood still for a moment.
  *
  * Which of the two swirls it was is decided by the weight it happened at
  * (`swirlKind`): the bloom's is before the second pour has got going, the
@@ -54,10 +66,11 @@ const GAP_MS = 1500
 /** After the last turn, how long the reading is given to come to rest. */
 const REST_MS = 800
 
-/** A level counts as held when the last second of readings is this close together. */
-const QUIET_MS = 1000
-const QUIET_RANGE_G = 1.5
-/** A fall of this much from a held level is the brewer coming up off the scale. */
+/** How far back "just before" reaches, for the brewer's weight before a swirl. */
+const BEFORE_MS = 1500
+/** For where a wobble came to rest: the readings over this last stretch. */
+const REST_WINDOW_MS = 500
+/** A fall of this much from where the reading just stood is the brewer coming up off the scale. */
 const LIFT_G = 25
 /** Down for less than this is a nudge, not a swirl in the hand. */
 const LIFT_MIN_MS = 1000
@@ -147,8 +160,6 @@ export class SwirlWatcher {
   private turns: number[] = []
   private told = false
   private toldLevel = 0
-  /** The last level the reading held still at. */
-  private quiet: number | null = null
   private lift: { at: number; levelG: number } | null = null
 
   reset(): void {
@@ -160,7 +171,6 @@ export class SwirlWatcher {
     this.turns = []
     this.told = false
     this.toldLevel = 0
-    this.quiet = null
     this.lift = null
   }
 
@@ -184,17 +194,14 @@ export class SwirlWatcher {
         this.lift = null
         this.forgetWobble({ at, g })
       }
-    } else {
-      // The held level is only kept up to date with the brewer on the scale:
-      // the reading with it off is steady too, and is not a level to return to.
-      const tail = recent.filter((s) => at - s.at <= QUIET_MS)
-      if (tail.length >= 3 && at - tail[0].at >= QUIET_MS - 250) {
-        const values = tail.map((s) => s.g)
-        if (Math.max(...values) - Math.min(...values) <= QUIET_RANGE_G) this.quiet = median(values)
-      }
-      if (this.quiet !== null && g <= this.quiet - LIFT_G && !this.told) {
-        this.lift = { at, levelG: this.quiet }
-      }
+    } else if (!this.told) {
+      // From the highest the reading stood just before this one, so a lift
+      // straight after a pour, with nothing yet held still, is seen too. The
+      // reading with the dripper off is steady, but nothing is measured from
+      // it while a lift is under way, and once one has timed out the fall is
+      // long past.
+      const before = this.levelBefore(at - 1, BEFORE_MS)
+      if (before !== null && g <= before - LIFT_G) this.lift = { at, levelG: before }
     }
 
     /* A wobble -------------------------------------------------------------- */
@@ -214,7 +221,7 @@ export class SwirlWatcher {
         // from where it has since come to rest, and no later than a moment
         // after the last turn, so a pour started straight after is not
         // taken for part of it.
-        const rest = median(recent.filter((s) => at - s.at <= QUIET_MS / 2).map((s) => s.g))
+        const rest = median(recent.filter((s) => at - s.at <= REST_WINDOW_MS).map((s) => s.g))
         let endAt = lastTurnAt
         for (const s of recent) {
           if (s.at > lastTurnAt && s.at <= lastTurnAt + REST_MS && Math.abs(s.g - rest) > 1) endAt = s.at
@@ -223,21 +230,46 @@ export class SwirlWatcher {
       }
     }
 
-    if (this.lift === null && turns.length >= MIN_TURNS && turns[turns.length - 1] - turns[0] >= MIN_MS) {
+    if (turns.length >= MIN_TURNS && turns[turns.length - 1] - turns[0] >= MIN_MS) {
       const fresh = !this.told
       if (fresh) {
         this.told = true
-        // The weight it is happening at: the middle of the readings since it
-        // began, which for a wobble about a level is the level, or the level
-        // held just before, whichever is higher. A swirl straight after a
-        // pour has no held level of its own yet, only the one from before
-        // the pour, and the middle of its own readings is the better answer.
-        const since = recent.filter((s) => s.at >= turns[0]).map((s) => s.g)
-        this.toldLevel = Math.max(median(since), this.quiet ?? -Infinity)
+        const lift = this.lift
+        if (lift) {
+          // Wobbling while lifted: the brewer is being swirled in a hand that
+          // still rests it on the scale. That is a swirl now, not once it is
+          // put down, so it is said now and finished as a wobble, from where
+          // the lift began and at the weight it began from. Only a lift clear
+          // of the scale, which reads steady, waits for the brewer to come
+          // back; at the end of a brew that wait is also what keeps the
+          // dripper coming off for good from being called a swirl.
+          // A hard swirl on the scale can dip far enough for a moment to
+          // begin a lift of its own partway through, so it starts at
+          // whichever came first, the lift or the first turn.
+          this.lift = null
+          if (lift.at < turns[0]) turns.unshift(lift.at)
+          this.toldLevel = Math.max(lift.levelG, this.levelBefore(turns[0], BEFORE_MS) ?? -Infinity)
+        } else {
+          // The weight it is happening at: where the brewer stood as it
+          // began, up to and including the first turn. The middle of its own
+          // readings is only the answer when there is nothing before it.
+          const since = recent.filter((s) => s.at >= turns[0]).map((s) => s.g)
+          this.toldLevel = this.levelBefore(turns[0], BEFORE_MS) ?? median(since)
+        }
       }
       return { kind: 'swirling', fresh, startAt: turns[0], lastTurnAt: turns[turns.length - 1], levelG: this.toldLevel }
     }
     return { kind: 'none' }
+  }
+
+  /** The highest reading in the `spanMs` up to and including `at`, or null with none there. */
+  private levelBefore(at: number, spanMs: number): number | null {
+    let best: number | null = null
+    for (const s of this.recent) {
+      if (s.at > at || at - s.at > spanMs) continue
+      if (best === null || s.g > best) best = s.g
+    }
+    return best
   }
 
   /**

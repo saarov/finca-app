@@ -27,7 +27,7 @@ import { readFile } from 'node:fs/promises'
 import { fakeRealtime } from './support.mjs'
 import { SwirlWatcher, swirlKind, swirlWindows } from '../src/lib/scale/swirl.ts'
 import { CurveRecorder, asWeightCurve } from '../src/lib/scale/curve.ts'
-import { swirlNudges } from '../src/lib/swirlNudge.ts'
+import { afterPours, pourSettledS, swirlNudges } from '../src/lib/swirlNudge.ts'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
 const shotsAt = process.argv.indexOf('--shots')
@@ -68,6 +68,8 @@ const swirl = (g, ms, amp) => [ms, (i) => g + Math.sin(i * 2.1) * amp + (i % 7 =
 // A pour in pulses: a second of water, a second of none, with the stream's own jitter.
 const pulsed = (from, to, ms) => [ms, (i) => from + ((to - from) * Math.floor(i / 10)) / (ms / 1000) + Math.sin(i * 1.7) * 0.6]
 const kinds = (r) => r.swirls.map((w) => w.kind).join(',')
+// Swirled with the brewer in the hand, still resting on the scale: the hand takes weight, so the reading only ever dips.
+const held = (g, ms, depth) => [ms, (i) => g - depth * (0.6 + 0.4 * Math.sin(i * 2.1))]
 
 let r = replay([pour(0, 45, 3000), swirl(45, 4000, 40), hold(45, 20000), pour(45, 140, 15000), hold(140, 15000), pour(140, 240, 15000), swirl(240, 4000, 40), hold(240, 40000)])
 check(kinds(r) === 'bloom,final', `a hard swirl straight after the bloom pour and one after the last: one of each (${kinds(r)})`)
@@ -81,6 +83,14 @@ r = replay([pour(0, 45, 3000), hold(45, 5000), hold(-150, 3000, 0.2), hold(45, 1
 check(kinds(r) === 'bloom' && !r.swirls[0].told && Math.abs(r.swirls[0].e - r.swirls[0].s - 3) < 0.3, 'lifted off for three seconds in the bloom and put back: a swirl, known once it is back')
 r = replay([pour(0, 240, 30000), hold(240, 5000), hold(-150, 3000, 0.2), hold(240, 10000)])
 check(kinds(r) === 'final', 'and the same after the last pour is the final one')
+
+// The owner's bloom: swirled the instant the kettle lifts, water still standing in the cone.
+r = replay([pour(0, 45, 4000), hold(-150, 2500, 0.2), hold(45, 20000)])
+check(kinds(r) === 'bloom', `lifted off the moment the bloom pour ends, with nothing yet held still: still the bloom swirl (${kinds(r) || 'missed'})`)
+r = replay([pour(0, 45, 4000), held(45, 3000, 90), hold(45, 20000)])
+check(kinds(r) === 'bloom' && r.seen.length === 1 && r.seen[0].at - 4 < 1, `swirled in the hand the moment it ends, the reading dipping 90 g: the bloom swirl, said ${(r.seen[0]?.at - 4).toFixed(1)} s in (${kinds(r) || 'missed'})`)
+r = replay([pour(0, 240, 30000), hold(240, 3000), held(240, 3000, 40), hold(240, 20000)])
+check(kinds(r) === 'final' && r.seen.length === 1, 'and in the hand at the end, said while it is going rather than once it is put down')
 r = replay([pour(0, 45, 3000), hold(45, 27000), pour(45, 140, 15000), hold(140, 15000), pulsed(140, 240, 15000), hold(240, 60000)])
 check(r.seen.length === 0 && r.swirls.length === 0, 'a whole brew with no swirl, the last pour in pulses: nothing')
 r = replay([pour(0, 45, 3000), hold(45, 5000), [300, (i) => 45 + [30, -20, 5][i]], hold(45, 20000)])
@@ -117,6 +127,12 @@ n = swirlNudges([st('bloom', 0, 0.19), st('p1', 45, 0.6, 'Gentle spin after'), s
 check(n.length === 0, 'a plan that asks for no swirl at the bloom or the end is never nudged, a spin on a middle pour included')
 n = swirlNudges([st('bloom', 0, 0.19, 'Swirl'), st('p1', null, 1)], 180)
 check(n.length === 0, 'nor a plan with no times')
+// A curve at half-second steps: the bloom poured to 45 g over four seconds, then still.
+const bloomCurve = [...Array.from({ length: 9 }, (_, i) => i * 5.6), ...Array(30).fill(45)]
+check(pourSettledS(bloomCurve, 0.5, 45) === 5.5, `the bloom pour is over once it has stood still a second and a half (${pourSettledS(bloomCurve, 0.5, 45)} s)`)
+check(pourSettledS(bloomCurve.slice(0, 10), 0.5, 45) === null, 'and not before')
+n = afterPours(swirlNudges([st('bloom', 0, 0.19, 'Swirl hard'), st('p1', 45, 1), st('dd', 75, null, 'Swirl')], 120), bloomCurve, 0.5, { bloom: 45, final: 240 })
+check(n[0].dueS === 8 && n[1].dueS === 85, `so the bloom nudge comes 8 s in, not 15; the final one keeps its time until its pour is in (${n.map((x) => x.dueS)})`)
 
 /* The app ------------------------------------------------------------------- */
 
@@ -130,19 +146,21 @@ await page.addInitScript(() => {
   localStorage.setItem('finca:grinderHintSeen', '1')
   if (!sessionStorage.getItem('cleared')) {
     // A short pour-over as a suggestion would write it: 15 g at 1:16, a
-    // bloom to 45 g that says to swirl, one pour to 240 g at 0:12, and a
-    // drawdown from 0:22 that says to swirl again. Forty seconds in all.
+    // bloom to 45 g that says to swirl, one pour to 240 g at 0:20, and a
+    // drawdown from 0:30 that says to swirl again. Forty-eight seconds in
+    // all, the bloom long enough that a nudge after the pour (about 0:06)
+    // and the latest one allowed (0:10) are told apart.
     const stage = (id, label, atS, waterPct, more = {}) => ({ id, label, atS, waterPct, ...more })
     localStorage.setItem(
       'brew:session',
       JSON.stringify({
         setup: {
-          method: 'pourover', doseG: 15, ratio: 16, targetS: 40, useTarget: true, tempC: 94, grind: '',
+          method: 'pourover', doseG: 15, ratio: 16, targetS: 48, useTarget: true, tempC: 94, grind: '',
           useStages: true, timedStages: true, linkPours: false, iced: false, icePct: 30, recipeId: null,
           stages: [
             stage('bloom', 'Bloom', 0, 0.1875, { countdown: true, how: 'Swirl hard, then rest' }),
-            stage('pour1', 'First pour', 12, 1),
-            stage('drawdown', 'Drawdown', 22, null, { how: 'Gentle swirl to level the bed' }),
+            stage('pour1', 'First pour', 20, 1),
+            stage('drawdown', 'Drawdown', 30, null, { how: 'Gentle swirl to level the bed' }),
           ],
         },
         timer: { status: 'idle' },
@@ -289,7 +307,7 @@ if (shots) await page.screenshot({ path: `${shots}/bloom-swirl.png` })
 check(/First pour in \d+s/.test(await face.innerText()), 'with the countdown to the pour still beside it')
 await page.waitForTimeout(5200)
 check(!(await note('Bloom swirl').isVisible()) && (await face.getByText('Swirl hard, then rest').isVisible()), 'five seconds on, the line is the step again')
-await until(12)
+await until(20)
 await ramp(45, 240, 5000)
 await page.waitForTimeout(1000)
 fastest = await wobble(240, 3000, 6)
@@ -326,8 +344,8 @@ await face.waitFor({ timeout: 15000 })
 /* A brew not swirled. */
 await begin()
 await ramp(0, 45, 2000)
-await note('Give it a swirl').waitFor({ timeout: 8000 }).then(
-  async () => check(Math.abs((await elapsed()) - 6) < 1.5, `no swirl in the bloom: "Give it a swirl", ${(await elapsed()).toFixed(1)} s in (due at 6)`),
+await note('Give it a swirl').waitFor({ timeout: 12000 }).then(
+  async () => check(Math.abs((await elapsed()) - 6) < 1.5, `no swirl in the bloom: "Give it a swirl" a moment after the pour stops, ${(await elapsed()).toFixed(1)} s in (about 6, where it used to wait for 10)`),
   () => check(false, 'no swirl in the bloom: "Give it a swirl"'),
 )
 if (shots) await page.screenshot({ path: `${shots}/nudge.png` })
@@ -339,15 +357,15 @@ await note('Bloom swirl').waitFor({ timeout: 3000 }).then(
   () => check(true, 'lifted off, swirled in the hand and put back: "Bloom swirl", and the nudge is gone'),
   () => check(false, 'lifted off, swirled in the hand and put back: "Bloom swirl"'),
 )
-await until(12)
+await until(20)
 await ramp(45, 240, 5000)
 await ramp(240, 240, 1000)
 await note('Give it a swirl').waitFor({ timeout: 20000 }).then(
-  async () => check(Math.abs((await elapsed()) - 31) < 1.5, `none after the last pour: asked again in the drawdown, ${(await elapsed()).toFixed(1)} s in (due at 31)`),
-  () => check(false, 'none after the last pour: asked again in the drawdown'),
+  async () => check(Math.abs((await elapsed()) - 29) < 1.5, `none after the last pour: asked again a moment after it stops, ${(await elapsed()).toFixed(1)} s in (about 29, where it used to wait for 40)`),
+  () => check(false, 'none after the last pour: asked again'),
 )
 await note('Give it a swirl').waitFor({ state: 'hidden', timeout: 10000 }).then(
-  async () => check((await elapsed()) < 41, 'and left alone, it goes by itself after eight seconds'),
+  async () => check((await elapsed()) < 39, 'and left alone, it goes by itself after eight seconds'),
   () => check(false, 'and left alone, it goes by itself'),
 )
 kept2 = await stored()

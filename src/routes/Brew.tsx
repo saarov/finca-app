@@ -28,7 +28,8 @@ import { prefetchPourChart } from '../components/pour/PourChartFrame'
 import { ScalePanel } from '../components/ScalePanel'
 import { useBrewSession } from '../lib/brewSession'
 import { useScale } from '../lib/scaleSession'
-import { NUDGE_FOR_S, swirlNudges } from '../lib/swirlNudge'
+import { NUDGE_FOR_S, afterPours, swirlNudges } from '../lib/swirlNudge'
+import { CURVE_STEP_S } from '../lib/scale/curve'
 import type { SwirlKind } from '../lib/scale/swirl'
 import { lastGrindForMethod, type LastGrind } from '../lib/db'
 import type { Grinder } from '../lib/types'
@@ -194,9 +195,20 @@ export function Brew() {
   const seenSwirl = scale.swirlSeen
   const justSwirled =
     timer.started && seenSwirl !== null && elapsedS - seenSwirl.s > -1 && elapsedS - seenSwirl.s < SWIRL_SEEN_FOR_S
-  const nudges = useMemo(
+  const planned = useMemo(
     () => (timedStaged && setup.method === 'pourover' ? swirlNudges(setup.stages, setup.targetS) : []),
     [timedStaged, setup.method, setup.stages, setup.targetS],
+  )
+  // Brought forward to just after the pour has stopped, read off the scale's
+  // own curve: the bloom is swirled as the kettle lifts, not fifteen seconds
+  // on. The curve is redrawn a few times a second; this is a short scan.
+  const bloomWater = planned.length > 0 && setup.stages[0] ? stageWaterG(setup.stages[0], brewWater) : null
+  const nudges = useMemo(
+    () =>
+      planned.length === 0
+        ? planned
+        : afterPours(planned, scale.liveSteps, CURVE_STEP_S, { bloom: bloomWater, final: brewWater }),
+    [planned, scale.liveSteps, bloomWater, brewWater],
   )
   const swirlDue =
     scale.status === 'on' && timer.running

@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.24.1',
+    date: '2026-11-20',
+    notes: [
+      'The scale now catches a bloom swirl done the moment you finish pouring, whether you swirl on the scale, in your hand or lift the brewer off. And if a recipe asks for a swirl you skip, the reminder comes right after the pour instead of well into the bloom.',
+    ],
+  },
+  {
     version: 'v1.24',
     date: '2026-11-19',
     notes: [
