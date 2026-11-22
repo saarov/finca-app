@@ -17,10 +17,26 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Finca" />
-    <meta name="description" content="Finca — a personal coffee brewing assistant and journal." />
+    <!--
+      What a search result shows for the app itself. The words a search
+      matches are on /about (public/about/index.html), since this page is an
+      empty #root until the bundle runs; the canonical stays here so / and
+      /about are two pages, not one page twice.
+    -->
+    <meta
+      name="description"
+      content="Finca is a coffee brew timer and journal: step-by-step timers for pour-over, espresso, AeroPress and French press, Bluetooth scale support and a log of every brew."
+    />
+    <link rel="canonical" href="https://fincacafe.casa/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Finca" />
+    <meta property="og:title" content="Finca: a coffee brew timer and journal" />
+    <meta property="og:description" content="Timers that know your method, a scale that keeps up with your pours, and a journal of every brew." />
+    <meta property="og:url" content="https://fincacafe.casa/" />
+    <meta property="og:image" content="https://fincacafe.casa/icon-512.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>Finca</title>
+    <title>Finca: coffee brew timer and journal</title>
   </head>
   <body>
     <div id="root"></div>

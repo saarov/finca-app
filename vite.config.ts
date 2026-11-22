@@ -76,7 +76,13 @@ export default defineConfig({
         // Brews and coffees live in Supabase and must never be served stale
         // from the cache. Photos are the one exception below, and they are an
         // exception because they cannot go stale.
-        navigateFallbackDenylist: [/^\/auth\/v1/, /^\/rest\/v1/],
+        //
+        // /about is a static page of its own (public/about/index.html), the one
+        // search engines read. Without it here an installed phone would answer
+        // that address with the app shell, which bounces it to the Brew tab.
+        // The precached copy still serves it offline; this only stops the
+        // fallback from standing in for it.
+        navigateFallbackDenylist: [/^\/auth\/v1/, /^\/rest\/v1/, /^\/about(\/|$)/],
         runtimeCaching: [
           {
             /*

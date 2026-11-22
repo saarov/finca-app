@@ -1,0 +1,7 @@
+# Everything a stranger can open is fine to index: the about page, the
+# privacy page, and the sign-in screen at /. The rest sits behind an account,
+# so a crawler only ever sees the sign-in screen there anyway.
+User-agent: *
+Allow: /
+
+Sitemap: https://fincacafe.casa/sitemap.xml

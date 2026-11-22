@@ -224,7 +224,19 @@ export function Auth() {
         {/* Offered before the account is made, not after. A notice you can
             only reach once you have already handed over the data is a record
             of the decision rather than a part of making it. */}
-        <footer className="mt-auto pb-6 text-center text-caption">
+        {/* "What is Finca?" is a plain <a>, not a router Link: /about is a
+            static page outside the app (public/about/index.html), and it is
+            also how a search engine that lands here finds the page with the
+            words in it. Beside the privacy link with no separator, so on a
+            narrow phone the two wrap onto two centred lines rather than
+            leaving a dot hanging at the end of the first. */}
+        <footer className="mt-auto flex flex-wrap justify-center gap-x-5 pb-6 text-center text-caption">
+          <a
+            href="/about"
+            className="-my-3 inline-block py-3 text-muted underline decoration-hairline underline-offset-4"
+          >
+            What is Finca?
+          </a>
           <Link
             to="/privacy"
             className="-my-3 inline-block py-3 text-muted underline decoration-hairline underline-offset-4"

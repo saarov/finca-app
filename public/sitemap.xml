@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The pages someone signed out can read. Add one here when there is a new one. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://fincacafe.casa/about</loc></url>
+  <url><loc>https://fincacafe.casa/</loc></url>
+  <url><loc>https://fincacafe.casa/privacy</loc></url>
+</urlset>
