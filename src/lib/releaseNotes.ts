@@ -39,6 +39,15 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.25',
+    date: '2026-11-25',
+    notes: [
+      'In the iOS app, Finca can now run a Sanremo YOU over Wi-Fi. Pick P1, P2, P3 or Manual on the espresso tab and press Start. The clock follows the pump, pressure draws live in the middle of the screen, and with a scale the shot stops at your yield.',
+      'Each shot is kept with its pressure, and History shows when the first drops came, how long the pre-infusion ran and at what pressure, drawn over your last shot so you can see what changed.',
+      'On espresso, Suggest now sits beside Adjust. And a small pill beside Settings shows at a glance whether your scale is connected.',
+    ],
+  },
+  {
     version: 'v1.24.1',
     date: '2026-11-20',
     notes: [
