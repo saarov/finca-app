@@ -88,7 +88,8 @@ for (const theme of ['light', 'dark']) {
   const sheet = page.getByRole('dialog')
   const iced = sheet.getByRole('switch', { name: 'Iced' })
   const openSheet = async () => {
-    await page.getByRole('button', { name: /Suggest a recipe/ }).first().click()
+    // A tile on most methods; on espresso, a link in the recipe card's header.
+    await page.getByRole('button', { name: /Suggest a recipe|^Suggest$/ }).first().click()
     await page.waitForTimeout(700)
   }
   const ask = async () => {

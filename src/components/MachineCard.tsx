@@ -9,8 +9,11 @@ import { PROGRAMS, PROGRAM_LABEL } from '../lib/machine/you'
  *
  * Only on the espresso tab, only in the iOS app, and only once a machine has
  * been connected in Settings, so it says nothing to anybody without one (the
- * same rule as the scale's panel). It folds away when the shot starts: from
- * then on the face says what matters, pressure beside the clock.
+ * same rule as the scale's panel). It sits with the recipe, above the face,
+ * so the whole of it is in view at the top of the tab, and goes when the
+ * shot starts: from then on the face says what matters, pressure beside the
+ * clock. Kept short for the same reason: the program shares a row with its
+ * label.
  *
  * The temperatures are the machine's own. The group is what the coffee
  * meets, so it leads, with its setpoint beside it while it is still coming
@@ -34,7 +37,7 @@ export function MachineCard() {
   const warnings = reading?.warnings ?? []
 
   return (
-    <section aria-label="Espresso machine" className="mt-5 rounded-lg bg-surface px-5 py-4 shadow-sm">
+    <section aria-label="Espresso machine" className="mt-4 rounded-lg bg-surface px-5 py-3 shadow-sm">
       <div className="flex min-h-11 items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-2">
           {live ? (
@@ -57,7 +60,7 @@ export function MachineCard() {
       </div>
 
       {live && reading && on && (
-        <dl className="mt-2 grid grid-cols-3 gap-3">
+        <dl className="mt-1 grid grid-cols-3 gap-3">
           <Figure label="Group" value={groupC === null ? '—' : `${groupC.toFixed(1)}°`} note={heating ? `to ${info?.groupSetC?.toFixed(0)}°` : undefined} />
           <Figure label="Boiler" value={boilerC === null ? '—' : `${boilerC.toFixed(0)}°`} />
           <Figure label="Steam" value={steamBar === null ? '—' : `${steamBar.toFixed(1)} bar`} />
@@ -65,11 +68,17 @@ export function MachineCard() {
       )}
 
       {live && reading && (
-        <div className="mt-4">
-          <p className="label mb-2">Program</p>
-          <div className="flex gap-2" role="radiogroup" aria-label="Program">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          {/* Beside its label where four chips fit, under it on the narrowest phones. */}
+          <span className="text-caption text-muted">Program</span>
+          <div className="flex gap-1.5" role="radiogroup" aria-label="Program">
             {PROGRAMS.map((program) => (
-              <Chip choice key={program} selected={machine.program === program} onClick={() => machine.setProgram(program)}>
+              <Chip
+                choice
+                key={program}
+                selected={machine.program === program}
+                onClick={() => machine.setProgram(program)}
+              >
                 {PROGRAM_LABEL[program]}
               </Chip>
             ))}
@@ -79,7 +88,7 @@ export function MachineCard() {
 
       {/* Why Start will not run the machine, when it will not; the brew can
           still be timed by hand. Polite, so it is heard when it changes. */}
-      <p role="status" aria-live="polite" className="mt-3 text-caption leading-relaxed text-muted empty:hidden">
+      <p role="status" aria-live="polite" className="mt-2 text-caption leading-relaxed text-muted empty:hidden">
         {machine.status === 'idle'
           ? ''
           : machine.notReady

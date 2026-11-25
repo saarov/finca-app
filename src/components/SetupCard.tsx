@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Sheet } from './Sheet'
 import { Button, Collapse, ErrorNote, Field, TextInput } from './ui'
-import { IconCheck, IconChevron, IconEdit } from './Icons'
+import { IconCheck, IconChevron, IconEdit, IconSuggest } from './Icons'
 import { useBrewSession } from '../lib/brewSession'
 import { createRecipe, deleteRecipe, listRecipes, updateRecipe } from '../lib/db'
 import {
@@ -42,16 +42,25 @@ import type { Recipe } from '../lib/types'
  *
  * If recipes cannot be read at all — no table, or a refusal — the picker is
  * left out and the card is the figures and the note alone.
+ *
+ * On espresso the way into the recipe suggester is a link here, beside
+ * Adjust, rather than the tile of its own above the card (`SuggestTile` in
+ * Brew.tsx): the espresso tab also carries the machine's card, and four
+ * blocks before the scale's face was more than the top of a phone could
+ * hold. Same sparkle, same sheet, a line instead of a tile.
  */
 export function SetupCard({
   note,
   grinder,
   onAdjust,
+  suggest,
 }: {
   note?: ReactNode
   /** Which grinder this brew is on, under the figures; see GrinderChoice. */
   grinder?: ReactNode
   onAdjust: () => void
+  /** The suggester as a link in the header, where it replaces its tile; see above. */
+  suggest?: { onOpen: () => void; onIntent: () => void }
 }) {
   const { setup, applyRecipe, patchSetup } = useBrewSession()
   const { data: fetched, error, reload, setData } = useAsync(listRecipes)
@@ -99,13 +108,26 @@ export function SetupCard({
             ) : (
               <span className="label">This brew</span>
             )}
-            <button
-              type="button"
-              onClick={onAdjust}
-              className="press -my-2.5 -mr-2 shrink-0 px-2 py-3 text-caption font-medium text-accent"
-            >
-              Adjust
-            </button>
+            <div className="-my-2.5 -mr-2 flex shrink-0 items-center">
+              {suggest && (
+                <button
+                  type="button"
+                  onClick={suggest.onOpen}
+                  onPointerDown={suggest.onIntent}
+                  className="press flex items-center gap-1 px-2 py-3 text-caption font-medium text-accent"
+                >
+                  <IconSuggest className="h-4 w-4" strokeWidth={1.8} />
+                  Suggest
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onAdjust}
+                className="press px-2 py-3 text-caption font-medium text-accent"
+              >
+                Adjust
+              </button>
+            </div>
           </div>
           <Facts facts={setupFacts(setup)} className="mt-1.5 text-lead" />
           {grinder}

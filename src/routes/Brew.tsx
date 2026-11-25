@@ -353,14 +353,21 @@ export function Brew() {
           ) : (
           <>
           {/* Offline it folds away rather than answering every tap with an
-              error; it comes back on a height when the connection does. */}
-          <Collapse open={online} animateOnMount={false}>
+              error; it comes back on a height when the connection does. On
+              espresso it is a link in the recipe card's header instead (see
+              SetupCard), to leave the top of the tab room for the machine. */}
+          <Collapse open={online && setup.method !== 'espresso'} animateOnMount={false}>
             <SuggestTile
               onOpen={() => setSuggesting(true)}
               onIntent={() => void loadSuggestSheet()}
             />
           </Collapse>
           <SetupCard
+            suggest={
+              online && setup.method === 'espresso'
+                ? { onOpen: () => setSuggesting(true), onIntent: () => void loadSuggestSheet() }
+                : undefined
+            }
             note={lastGrind?.advice ? <GrindNote lastGrind={lastGrind} /> : undefined}
             grinder={<GrinderChoice grinders={grinders} disabled={timer.started} />}
             onAdjust={() =>
@@ -375,6 +382,13 @@ export function Brew() {
           </>
           )}
         </Collapse>
+
+        {/* The espresso machine, with the recipe rather than under the face:
+            whether it is hot and which program Start will run are part of
+            setting up the shot, and under the face it began below the fold
+            of a phone. Gone once the shot starts, as the setup is. */}
+        {setup.method === 'espresso' && machine.device && !timer.started && <MachineCard />}
+
         {suggestWanted && (
           <Suspense fallback={null}>
             <SuggestSheet open={suggesting} onClose={() => setSuggesting(false)} />
@@ -422,8 +436,6 @@ export function Brew() {
         )}
 
         <ScalePanel />
-
-        {setup.method === 'espresso' && machine.device && !timer.started && <MachineCard />}
 
         {/* Every stage, not just the current one: if the timing has drifted
             the weight to pour to still has to be readable. A timed plan is

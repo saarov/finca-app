@@ -143,7 +143,8 @@ await page.route('**/functions/v1/suggest-brew', async (route) => {
 await page.goto(BASE, { waitUntil: 'networkidle' })
 await page.getByText('Espresso', { exact: true }).click()
 await page.waitForTimeout(600)
-await page.getByRole('button', { name: /Suggest a recipe/ }).first().click()
+// On espresso the suggester is a link in the recipe card's header, not a tile.
+await page.getByRole('button', { name: /Suggest a recipe|^Suggest$/ }).first().click()
 await page.waitForTimeout(900)
 check(!(await page.getByText('No grinder set').isVisible()), 'no "no grinder" line, with one set')
 await page.locator('textarea').fill('A washed Ethiopian, light roast')
