@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { Button, Field, Row, Switch, TextInput } from './ui'
+import { Button, Field, Row, TextInput } from './ui'
 import { useMachine } from '../lib/machineSession'
-import { useScale } from '../lib/scaleSession'
 import { nativeApp } from '../lib/native'
 
 /**
@@ -18,7 +17,6 @@ import { nativeApp } from '../lib/native'
  */
 export function MachineSettings() {
   const machine = useMachine()
-  const scale = useScale()
   const [address, setAddress] = useState('')
   const [connecting, setConnecting] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -100,18 +98,12 @@ export function MachineSettings() {
             )
           }
         />
-        <div className="flex items-center justify-between gap-4 py-3">
-          <div className="min-w-0">
-            <p className="text-body text-ink">Stop at the target yield</p>
-            <p className="mt-0.5 text-caption leading-snug text-muted">
-              {scale.device
-                ? 'With the scale connected, the shot stops itself at your recipe’s yield. It learns how much drips after the stop.'
-                : 'Needs a scale: connect one above and the shot stops itself at your recipe’s yield.'}
-            </p>
-          </div>
-          <Switch checked={machine.byWeight} label="Stop at the target yield" onChange={machine.setByWeight} />
-        </div>
       </div>
+      {/* Weight or volume is chosen on the espresso tab, beside the program
+          it works with (MachineCard), not here. */}
+      <p className="mt-2 text-caption leading-relaxed text-muted">
+        Choose the program, and whether a shot stops by weight or by volume, on the espresso tab.
+      </p>
 
       <div className="mt-4">
         <Button variant="quiet" full onClick={machine.forget}>

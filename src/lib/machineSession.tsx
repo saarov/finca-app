@@ -16,7 +16,14 @@ import { elapsedMsOf, type TimerState } from './useTimer'
 import { targetWaterG } from './methods'
 import { CURVE_STEP_S, type MachineTrace } from './scale/curve'
 import { DEFAULT_LAG_S, WeightStopper, learnLag } from './machine/byWeight'
-import { normaliseHost, programOf, type MachineInfo, type MachineReading, type Program } from './machine/you'
+import {
+  normaliseHost,
+  programOf,
+  type MachineInfo,
+  type MachineReading,
+  type Program,
+  type ProgramDoses,
+} from './machine/you'
 import type { MachineDevice, MachineLink } from './machine/link'
 
 /**
@@ -77,6 +84,11 @@ interface MachineValue {
   reading: MachineReading | null
   /** The slower figures (group temperature, the tank), while the card is watching. */
   info: MachineInfo | null
+  /**
+   * Each P program's water volume as set on the machine, from the socket's
+   * messages when they carry them, else asked for with the slower figures.
+   */
+  doses: ProgramDoses | null
   /** What went wrong, in words. */
   error: string | null
   /** Asks the address whether it is a YOU, and remembers it if so. Answers with what went wrong, or null. */
@@ -216,6 +228,7 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
   const [watchers, setWatchers] = useState(0)
   const [settingTemp, setSettingTemp] = useState(false)
   const [liveBar, setLiveBar] = useState<readonly (number | null)[]>([])
+  const [askedDoses, setAskedDoses] = useState<ProgramDoses | null>(null)
 
   const link = useRef<MachineLink | null>(null)
   const lastGroup = useRef(0)
@@ -429,6 +442,13 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
           if (!stopped && next) setInfo(next)
         })
         .catch(() => undefined)
+        // One request at a time is the module's rule, and the plugin queues
+        // them; the doses go after the figures, not beside them.
+        .then(() => link.current?.doses())
+        .then((next) => {
+          if (!stopped && next) setAskedDoses(next)
+        })
+        .catch(() => undefined)
     }
     poll()
     const every = setInterval(poll, INFO_EVERY_MS)
@@ -598,6 +618,7 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
       device,
       reading,
       info,
+      doses: reading?.doses ?? askedDoses,
       error,
       connect,
       forget,
@@ -619,7 +640,7 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
       trace: traceOf,
       liveBar,
     }),
-    [liveBar, status, device, reading, info, error, connect, forget, program, setProgram, byWeight, setByWeight, ready, notReady, starting, begin, end, shotRun, shotEnded, power, setBrewTemp, settingTemp, watch, traceOf],
+    [liveBar, askedDoses, status, device, reading, info, error, connect, forget, program, setProgram, byWeight, setByWeight, ready, notReady, starting, begin, end, shotRun, shotEnded, power, setBrewTemp, settingTemp, watch, traceOf],
   )
 
   return <MachineContext.Provider value={value}>{children}</MachineContext.Provider>

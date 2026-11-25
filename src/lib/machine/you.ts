@@ -67,6 +67,39 @@ export interface MachineReading {
   steamBar: number | null
   alarms: string[]
   warnings: string[]
+  /** Each program's water volume as set on the machine, when the message carries them. */
+  doses: ProgramDoses | null
+}
+
+/**
+ * The water each program stops at, set on the machine (its "doses", one per
+ * button), in millilitres as Beanconqueror shows them. P1–P3 end themselves
+ * there; Manual has none. Finca reads them and never writes them.
+ */
+export type ProgramDoses = Partial<Record<'p1' | 'p2' | 'p3', number>>
+
+/** `{key1, key2, key3}`, from the socket's `doses` or from `GET /api/doses`. */
+export function parseDoses(value: unknown): ProgramDoses | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Record<string, unknown>
+  const out: ProgramDoses = {}
+  ;(['p1', 'p2', 'p3'] as const).forEach((program, i) => {
+    const ml = num(raw[`key${i + 1}`])
+    if (ml !== null && ml > 0) out[program] = Math.round(ml)
+  })
+  return Object.keys(out).length > 0 ? out : null
+}
+
+/**
+ * About how much water a shot of this yield takes through the group. Not all
+ * the water reaches the cup: the puck keeps roughly its own weight and a bit
+ * more, and the flowmeter counts what fills the headspace. So a yield plus
+ * about 1.2 times the dose, which puts an 18 g dose to 36 g at about 58 ml.
+ * A first guess, said as one ("about") wherever it is shown, until the
+ * shots recorded with the machine give the real figure.
+ */
+export function waterForYield(yieldG: number, doseG: number): number {
+  return Math.round(yieldG + doseG * 1.2)
 }
 
 function num(value: unknown): number | null {
@@ -111,6 +144,7 @@ export function parseFrame(raw: string, at = Date.now()): MachineReading | null 
     steamBar: steam === null ? null : Math.round(steam) / 100,
     alarms: bitsToWords(num(json.alarms) ?? 0, ALARMS),
     warnings: bitsToWords(num(json.warnings) ?? 0, WARNINGS),
+    doses: parseDoses(json.doses),
   }
 }
 
@@ -255,6 +289,7 @@ export function parseInfo(body: string, at = Date.now()): MachineInfo | null {
 
 export const PATH_POST = '/ajax/post'
 export const PATH_RUNTIME = '/api/runtime'
+export const PATH_DOSES = '/api/doses'
 export const KEY_IDENTITY = '105'
 export const KEY_INFO = '150'
 export const KEY_SET = '200'

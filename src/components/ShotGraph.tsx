@@ -29,6 +29,7 @@ export function ShotGraph({
   setup,
   elapsedS,
   yieldG,
+  markYield = true,
   targetS,
   grams,
   pressure,
@@ -37,6 +38,8 @@ export function ShotGraph({
   setup: BrewSetup
   elapsedS: number
   yieldG: number
+  /** Whether the yield is what the shot is stopping at, and so marked on the side. */
+  markYield?: boolean
   targetS: number | null
   /** The scale's steps, or none without a scale. */
   grams: readonly (number | null)[]
@@ -52,7 +55,7 @@ export function ShotGraph({
   const ghostSpanS = ghost ? (ghost.g.length - 1) * ghost.stepS : 0
   const spanS = Math.max(targetS ?? 0, ghostSpanS, elapsedS + 2, 10)
   const topG = Math.max(
-    yieldG,
+    markYield ? yieldG : 0,
     ...grams.map((g) => g ?? 0),
     ...(ghost?.g ?? []).map((g) => g ?? 0),
     1,
@@ -71,7 +74,7 @@ export function ShotGraph({
         poured={grams}
         pressure={pressure}
         backdrop="ground"
-        endMarkG={yieldG}
+        endMarkG={markYield ? yieldG : null}
         ghost={ghost ? { g: ghost.g, bar: ghost.bar } : null}
       />
     </div>

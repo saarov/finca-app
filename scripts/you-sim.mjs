@@ -26,10 +26,11 @@
  * Nothing here is installed: the WebSocket is the few lines of RFC 6455 a
  * server needs for text messages, so the sim needs no package.
  *
- *     node scripts/you-sim.mjs [--http 80] [--ws 81] [--off] [--busy]
+ *     node scripts/you-sim.mjs [--http 80] [--ws 81] [--off] [--busy] [--many]
  *
  * `--off` starts it switched off; `--busy` goes quiet on the socket after a
- * second, which is what another app taking the machine looks like.
+ * second, which is what another app taking the machine looks like; `--many`
+ * keeps every socket open rather than only the newest.
  */
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
@@ -42,6 +43,7 @@ const arg = (name, fallback) => {
 const HTTP_PORT = arg('--http', 80)
 const WS_PORT = arg('--ws', 81)
 const BUSY = process.argv.includes('--busy')
+const MANY = process.argv.includes('--many')
 
 const PROGRAMS = ['p1', 'p2', 'p3', 'man']
 const you = {
@@ -69,14 +71,19 @@ function endShot(why) {
   you.group = 0
 }
 
+// The shot runs on one clock of its own, five times a second, whatever is
+// listening. It used to advance with each message sent, so every extra socket
+// made the shot run faster: six open sockets ended a P1 in three seconds.
+setInterval(() => {
+  if (you.group === 0) return
+  you.vol += 0.44
+  const t = (Date.now() - you.shotAt) / 1000
+  if (you.group <= 3 && you.vol >= 45) endShot('programmed volume')
+  else if (t > 60) endShot('a minute')
+}, 200)
+
 function frame() {
   const t = (Date.now() - you.shotAt) / 1000
-  const running = you.group !== 0
-  if (running) {
-    you.vol += 0.44
-    if (you.group <= 3 && you.vol >= 45) endShot('programmed volume')
-    else if (t > 60) endShot('a minute')
-  }
   const bar = you.group !== 0 ? (t < 3 ? 3 : Math.min(9, 3 + (t - 3) * 3)) : 1
   return JSON.stringify({
     status: you.power,
@@ -138,6 +145,7 @@ createServer((req, res) => {
       return res.end()
     }
     if (path === '/api/runtime') return send(200, { result: true })
+    if (path === '/api/doses') return send(200, { key1: 45, key2: 60, key3: 80, keyTea: 0 })
     const action = path.match(/^\/api\/action\/(p1|p2|p3|man)\/(start|stop)$/)
     if (action) {
       if (action[2] === 'start') startShot(PROGRAMS.indexOf(action[1]) + 1)
@@ -200,6 +208,16 @@ wsServer.on('upgrade', (req, socket) => {
     'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
       `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
   )
+  // One socket at a time, the newest: what Beanconqueror reports of the real
+  // module (an app that connects takes the machine, and the one before stops
+  // hearing from it). `--many` keeps them all, to see what an app does with
+  // sockets it has forgotten about.
+  if (!MANY) {
+    for (const older of sockets) {
+      log('an earlier socket is dropped: the module serves the newest')
+      older.destroy()
+    }
+  }
   sockets.add(socket)
   log(`socket opened (${sockets.size} open)`)
   const openedAt = Date.now()

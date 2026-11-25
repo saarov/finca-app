@@ -5,6 +5,7 @@ import {
   KEY_INFO,
   PATH_POST,
   PATH_RUNTIME,
+  PATH_DOSES,
   actionPath,
   brewTempForm,
   firmwareRecentEnough,
@@ -13,6 +14,8 @@ import {
   parseInfo,
   powerPath,
   stopMessage,
+  parseDoses,
+  type ProgramDoses,
   type MachineInfo,
   type MachineReading,
   type Program,
@@ -148,12 +151,19 @@ export class MachineLink {
   async open(): Promise<void> {
     this.closedByUs = false
     if (this.handles.length === 0) {
-      this.handles = await Promise.all([
+      const handles = await Promise.all([
         Machine.addListener('frame', ({ data }) => this.frame(data)),
         Machine.addListener('state', ({ state, reason }) => {
           if (state === 'closed') this.dropped(reason ?? 'Closed')
         }),
       ])
+      // Closed while the listeners were being added (the tab changed in
+      // that moment): they are not this link's to keep.
+      if (this.closedByUs) {
+        await Promise.all(handles.map((handle) => handle.remove()))
+        return
+      }
+      this.handles = handles
     }
     await this.connect()
   }
@@ -265,6 +275,17 @@ export class MachineLink {
     if (!form) throw new Error(`Out of range: ${celsius}`)
     const answer = await Machine.request({ host: this.host, path: PATH_POST, method: 'POST', form })
     if (answer.status !== 200) throw new Error(`HTTP ${answer.status}`)
+  }
+
+  /** Each program's water volume, read from the machine (`GET /api/doses`). */
+  async doses(): Promise<ProgramDoses | null> {
+    const answer = await Machine.request({ host: this.host, path: PATH_DOSES })
+    if (answer.status !== 200) return null
+    try {
+      return parseDoses(JSON.parse(answer.body))
+    } catch {
+      return null
+    }
   }
 
   async info(): Promise<MachineInfo | null> {

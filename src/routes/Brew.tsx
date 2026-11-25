@@ -403,6 +403,14 @@ export function Brew() {
         {machineShotOn ? (
           <>
             <MachineShotFace
+              stopAtMl={
+                machine.byWeight && scale.status === 'on'
+                  ? null
+                  : machine.program === 'man'
+                    ? null
+                    : (machine.doses?.[machine.program] ?? null)
+              }
+              byWeight={machine.byWeight && scale.status === 'on'}
               grams={scale.status === 'on' ? scale.grams : null}
               flowG={scale.status === 'on' ? scale.flow : null}
               yieldG={recipeWater}
@@ -420,6 +428,7 @@ export function Brew() {
               setup={setup}
               elapsedS={elapsedS}
               yieldG={recipeWater}
+              markYield={machine.byWeight && scale.status === 'on'}
               targetS={targetS}
               grams={scale.status === 'on' ? scale.liveSteps : []}
               pressure={machine.liveBar}
@@ -1191,6 +1200,8 @@ function ScaleFace({
  * digit.
  */
 function MachineShotFace({
+  byWeight,
+  stopAtMl,
   grams,
   flowG,
   yieldG,
@@ -1201,6 +1212,10 @@ function MachineShotFace({
   running,
   overTarget,
 }: {
+  /** Finca is stopping the shot at the yield; otherwise the program's volume, or Stop, ends it. */
+  byWeight: boolean
+  /** The water the program stops at, when that is what ends the shot. */
+  stopAtMl: number | null
   /** The scale's reading; null with no scale. */
   grams: number | null
   flowG: number | null
@@ -1223,7 +1238,9 @@ function MachineShotFace({
         style={{ fontSize: 'clamp(3rem, 15vw, 4rem)' }}
       >
         {weighed ? grams.toFixed(1) : formatElapsed(elapsedMs)}
-        <span className="ml-2 text-lead tracking-normal text-muted">{weighed ? `of ${round(yieldG, 1)} g` : 's'}</span>
+        <span className="ml-2 text-lead tracking-normal text-muted">
+          {weighed ? (byWeight ? `of ${round(yieldG, 1)} g` : 'g') : 's'}
+        </span>
       </div>
       <div role="group" aria-label="Shot" className={`mt-3 grid gap-1 ${weighed ? 'grid-cols-4' : 'grid-cols-3'}`}>
         {weighed && <ShotFigure label="Time" value={formatElapsed(elapsedMs)} tone={clockTone} />}
@@ -1233,7 +1250,11 @@ function MachineShotFace({
           unit={weighed ? 'g/s' : 'ml/s'}
         />
         <ShotFigure label="Pressure" value={bar.toFixed(1)} unit="bar" />
-        <ShotFigure label="Water" value={volumeMl.toFixed(0)} unit="ml" />
+        <ShotFigure
+          label="Water"
+          value={volumeMl.toFixed(0)}
+          unit={stopAtMl !== null ? `of ${stopAtMl} ml` : 'ml'}
+        />
       </div>
     </section>
   )

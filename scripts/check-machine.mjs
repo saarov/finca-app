@@ -200,6 +200,7 @@ await page.addInitScript(() => {
         return ok({ key: 200, result: false })
       }
       if (path === '/api/runtime') return ok({ result: true })
+      if (path === '/api/doses') return ok({ key1: 40, key2: 60, key3: 80, keyTea: 0 })
       const action = path.match(/^\/api\/action\/(p1|p2|p3|man)\/(start|stop)$/)
       if (action) {
         if (action[2] === 'start') you.startShot(PROGRAMS.indexOf(action[1]) + 1)
@@ -364,9 +365,31 @@ check(setRequest?.form?.id === '1' && setRequest?.form?.value === '940', `the bu
 check(!(await offer.isVisible().catch(() => false)), 'and once the machine shows it, the offer goes')
 
 console.log('\nThe program')
+const volumes = (await card.getByRole('radiogroup', { name: 'Program' }).innerText()).replace(/\s+/g, ' ')
+check(/P1 40 ml P2 60 ml P3 80 ml M no limit/.test(volumes), `each program shows the water it stops at (${volumes})`)
+check(
+  await card.getByText('P1 stops at 40 ml, and 36 g takes about 58 ml').isVisible().catch(() => false),
+  'P1 is short of what 36 g takes, and the card says so',
+)
+await card.scrollIntoViewIfNeeded()
+await snap('volumes')
 await card.getByRole('button', { name: 'P2' }).click()
 const program = await page.evaluate(() => JSON.parse(localStorage.getItem('brew:session')).setup.program)
 check(program === 'p2', `choosing P2 makes it the brew's (${program})`)
+check(!(await card.getByText('may end short').isVisible().catch(() => false)), 'P2 has enough water, and the note goes')
+
+console.log('\nWeight or volume')
+const stopBy = card.getByRole('radiogroup', { name: 'Stop by' })
+check((await stopBy.getByRole('button', { name: 'Weight' }).getAttribute('aria-pressed')) === 'true', 'a shot stops by weight to begin with')
+await stopBy.getByRole('button', { name: 'Volume' }).click()
+check(
+  (await page.evaluate(() => localStorage.getItem('machine:byWeight'))) === 'false',
+  'Volume is kept on the phone',
+)
+await card.getByRole('button', { name: 'M', exact: true }).click()
+check(await card.getByText('M has no volume of its own').isVisible().catch(() => false), 'M by volume says it runs until Stop')
+await card.getByRole('button', { name: 'P2' }).click()
+await stopBy.getByRole('button', { name: 'Weight' }).click()
 await card.scrollIntoViewIfNeeded()
 await snap('card')
 await page.evaluate(() => window.scrollTo(0, 0))
@@ -446,9 +469,16 @@ console.log('\nA shot from the machine’s own buttons')
 await page.getByRole('link', { name: 'Brew', exact: true }).click()
 await page.waitForTimeout(800)
 const stopsBefore = (await you()).sends.filter((s) => s.message.key === 220).length
-await page.evaluate(() => window.__you.startShot(4))
+// By volume this time: the machine's own volume is the target on the screen.
+await page.evaluate(() => localStorage.setItem('machine:byWeight', 'false'))
+await page.reload({ waitUntil: 'networkidle' })
+await page.getByText('Espresso', { exact: true }).click()
+await page.locator('section[aria-label="Espresso machine"]').getByText('Group').waitFor({ timeout: 8000 })
+await page.evaluate(() => window.__you.startShot(2))
 await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ timeout: 3000 })
 check(true, 'the clock starts when the machine starts')
+const water = await page.getByRole('group', { name: 'Shot' }).innerText().catch(() => '')
+check(/of 60 ml/.test(water), `by volume, the water is counted against P2's 60 ml (${water.replace(/\s+/g, ' ')})`)
 await page.waitForTimeout(1500)
 await page.evaluate(() => window.__you.endShot())
 await page.getByRole('heading', { name: 'Log this brew' }).waitFor({ timeout: 3000 })

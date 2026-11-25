@@ -121,7 +121,27 @@ public class MachinePlugin: CAPPlugin, CAPBridgedPlugin, URLSessionWebSocketDele
         socketLock.unlock()
         task.resume()
         receive(on: task, generation: mine)
+        closeOthers(than: mine)
         call.resolve()
+    }
+
+    /// Every WebSocket on the session but the current one, cancelled.
+    ///
+    /// The plugin keeps a reference to one socket and replaces it on `open`,
+    /// which should be enough; but the sim once counted six sockets open from
+    /// one phone at once (2026-11-25), each one another listener on a machine
+    /// that serves one, and each, on the sim, a shot running six times too
+    /// fast. So rather than trust the bookkeeping, the session is asked for
+    /// everything it has and anything that is not the current socket goes.
+    /// `nil` closes them all.
+    private func closeOthers(than keep: Int?) {
+        session.getAllTasks { tasks in
+            for task in tasks {
+                guard let socket = task as? URLSessionWebSocketTask else { continue }
+                if let keep, socket.taskDescription == String(keep) { continue }
+                socket.cancel(with: .goingAway, reason: nil)
+            }
+        }
     }
 
     @objc func send(_ call: CAPPluginCall) {
@@ -145,6 +165,7 @@ public class MachinePlugin: CAPPlugin, CAPBridgedPlugin, URLSessionWebSocketDele
         socket?.cancel(with: .normalClosure, reason: nil)
         socket = nil
         socketLock.unlock()
+        closeOthers(than: nil)
         call.resolve()
     }
 

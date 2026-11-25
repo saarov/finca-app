@@ -2,7 +2,9 @@ import { useEffect } from 'react'
 import { Chip, Spinner, Switch } from './ui'
 import { useMachine } from '../lib/machineSession'
 import { useBrewSession } from '../lib/brewSession'
-import { BREW_TEMP_MAX_C, BREW_TEMP_MIN_C, PROGRAMS, PROGRAM_LABEL } from '../lib/machine/you'
+import { useScale } from '../lib/scaleSession'
+import { BREW_TEMP_MAX_C, BREW_TEMP_MIN_C, PROGRAMS, PROGRAM_LABEL, waterForYield } from '../lib/machine/you'
+import { targetWaterG } from '../lib/methods'
 
 /**
  * The espresso machine on the Brew tab, before the shot: whether it is on and
@@ -29,9 +31,22 @@ import { BREW_TEMP_MAX_C, BREW_TEMP_MIN_C, PROGRAMS, PROGRAM_LABEL } from '../li
  * recipe nobody else can see would be a surprise at the next person's shot.
  * Half a degree either way is left alone; the setpoint moves in tenths and a
  * recipe's temperature is rarely that precise.
+ *
+ * Under each program, the water it stops at, as set on the machine. P1–P3
+ * end themselves there, before or after the recipe's yield, whichever
+ * comes first, so when the chosen one is short of the water the yield
+ * takes, the card says so and what to do about it; Manual has no volume
+ * and runs to the yield or to Stop.
+ *
+ * And what ends the shot: by weight (Finca stops it at the recipe's yield,
+ * which needs the scale) or by volume (Finca leaves it to the program's own
+ * water). The choice is here, beside the program it works with, and only
+ * here: it used to be a switch in Settings, and two controls for one
+ * setting is one too many. It is the phone's, like which scale it pairs with.
  */
 export function MachineCard() {
   const machine = useMachine()
+  const scale = useScale()
   const { setup } = useBrewSession()
   const { watch } = machine
   const live = machine.status === 'on'
@@ -47,6 +62,23 @@ export function MachineCard() {
   const warnings = reading?.warnings ?? []
   const boilerSetC = info?.boilerSetC ?? null
   const boilerHeating = boilerC !== null && boilerSetC !== null && boilerC < boilerSetC - 1
+  const yieldG = targetWaterG(setup.doseG, setup.ratio)
+  const needMl = waterForYield(yieldG, setup.doseG)
+  const chosenMl = machine.program === 'man' ? null : (machine.doses?.[machine.program] ?? null)
+  const endsShort = machine.byWeight && chosenMl !== null && chosenMl < needMl - 2
+  const scaleOn = scale.status === 'on'
+  const manual = machine.program === 'man'
+  // What the stop choice needs saying, if anything: weight with no scale to
+  // read it, or volume on the one program that has none.
+  const stopNote = machine.byWeight
+    ? scaleOn
+      ? null
+      : manual
+        ? 'Weight needs the scale connected. Until then, M runs until you tap Stop.'
+        : `Weight needs the scale connected. Until then, ${PROGRAM_LABEL[machine.program]}'s volume ends the shot.`
+    : manual
+      ? 'M has no volume of its own: tap Stop to end the shot.'
+      : null
   const wantedC = setup.tempC
   const askTemp =
     wantedC !== null &&
@@ -112,18 +144,46 @@ export function MachineCard() {
           {/* Beside its label where four chips fit, under it on the narrowest phones. */}
           <span className="text-caption text-muted">Program</span>
           <div className="flex gap-1.5" role="radiogroup" aria-label="Program">
-            {PROGRAMS.map((program) => (
-              <Chip
-                choice
-                key={program}
-                selected={machine.program === program}
-                onClick={() => machine.setProgram(program)}
-              >
-                {PROGRAM_LABEL[program]}
-              </Chip>
-            ))}
+            {PROGRAMS.map((program) => {
+              const ml = program === 'man' ? null : (machine.doses?.[program] ?? null)
+              return (
+                <div key={program} className="flex flex-col items-center gap-1">
+                  <Chip choice selected={machine.program === program} onClick={() => machine.setProgram(program)}>
+                    {PROGRAM_LABEL[program]}
+                  </Chip>
+                  <span className="tnum text-micro text-muted">
+                    {program === 'man' ? 'no limit' : ml === null ? '—' : `${ml} ml`}
+                  </span>
+                </div>
+              )
+            })}
           </div>
         </div>
+      )}
+
+      {live && reading && (
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <span className="text-caption text-muted">Stop by</span>
+          <div className="flex gap-1.5" role="radiogroup" aria-label="Stop by">
+            <Chip choice selected={machine.byWeight} onClick={() => machine.setByWeight(true)}>
+              Weight
+            </Chip>
+            <Chip choice selected={!machine.byWeight} onClick={() => machine.setByWeight(false)}>
+              Volume
+            </Chip>
+          </div>
+        </div>
+      )}
+
+      {live && reading && stopNote && (
+        <p className="mt-2 text-caption leading-relaxed text-muted">{stopNote}</p>
+      )}
+
+      {live && reading && endsShort && (
+        <p className="mt-2 text-caption leading-relaxed text-ink">
+          {PROGRAM_LABEL[machine.program]} stops at {chosenMl} ml, and {Math.round(yieldG)} g takes about {needMl} ml, so
+          the shot may end short. Choose M, or give {PROGRAM_LABEL[machine.program]} more water on the machine.
+        </p>
       )}
 
       {/* Why Start will not run the machine, when it will not; the brew can
