@@ -27,6 +27,7 @@ import { PourGraph } from '../components/PourGraph'
 import { prefetchPourChart } from '../components/pour/PourChartFrame'
 import { ScalePanel } from '../components/ScalePanel'
 import { MachineCard } from '../components/MachineCard'
+import { ShotGraph } from '../components/ShotGraph'
 import { useBrewSession } from '../lib/brewSession'
 import { useScale } from '../lib/scaleSession'
 import { useMachine } from '../lib/machineSession'
@@ -261,9 +262,12 @@ export function Brew() {
   // The graph is a chunk of its own and appears the moment the brew starts,
   // as part of the start sequence. Asked for as soon as there is a plan it
   // could draw, it is here long before anyone reaches for Start.
+  // An espresso machine draws its shot too, so with one remembered the chart
+  // is fetched before Start in the same way.
+  const shotGraphLikely = setup.method === 'espresso' && machine.device !== null
   useEffect(() => {
-    if (timedStaged) prefetchPourChart()
-  }, [timedStaged])
+    if (timedStaged || shotGraphLikely) prefetchPourChart()
+  }, [timedStaged, shotGraphLikely])
 
   // The espresso machine's pressure, under the clock, while it pulls the shot.
   const shotFigures =
@@ -535,6 +539,21 @@ export function Brew() {
           onFinish={() => setFinishing(true)}
           work={work}
         />
+
+        {/* The machine's shot, drawn as it pulls, over the last one. Under
+            Stop, not above it: the button that ends a running pump stays
+            where it is, in reach, and the graph is what scrolls. */}
+        {machine.shot && timer.started && (
+          <ShotGraph
+            setup={setup}
+            elapsedS={elapsedS}
+            yieldG={recipeWater}
+            targetS={targetS}
+            grams={scale.status === 'on' ? scale.liveSteps : []}
+            pressure={machine.liveBar}
+            over={overTarget}
+          />
+        )}
 
         {/* Editable at every point in the brew — an explicit requirement. */}
         <section className="mt-8 rounded-lg bg-surface p-5 shadow-sm">

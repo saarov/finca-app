@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { Chip, Spinner, Switch } from './ui'
 import { useMachine } from '../lib/machineSession'
-import { PROGRAMS, PROGRAM_LABEL } from '../lib/machine/you'
+import { useBrewSession } from '../lib/brewSession'
+import { BREW_TEMP_MAX_C, BREW_TEMP_MIN_C, PROGRAMS, PROGRAM_LABEL } from '../lib/machine/you'
 
 /**
  * The espresso machine on the Brew tab, before the shot: whether it is on and
@@ -20,9 +21,18 @@ import { PROGRAMS, PROGRAM_LABEL } from '../lib/machine/you'
  * up; the boiler and the steam pressure are there for the milk. The group
  * and the tank come from the slower HTTP question (`key=150`), asked every
  * ten seconds while this card is on screen, the rest from the socket.
+ *
+ * When the recipe asks for a temperature the machine is not set to, the card
+ * says so and offers to set it, and does nothing until asked. That is the
+ * owner's rule, and the right one: a machine may be shared, its
+ * temperature is everybody's, and a phone quietly changing it because of a
+ * recipe nobody else can see would be a surprise at the next person's shot.
+ * Half a degree either way is left alone; the setpoint moves in tenths and a
+ * recipe's temperature is rarely that precise.
  */
 export function MachineCard() {
   const machine = useMachine()
+  const { setup } = useBrewSession()
   const { watch } = machine
   const live = machine.status === 'on'
   useEffect(() => (live ? watch() : undefined), [live, watch])
@@ -35,6 +45,15 @@ export function MachineCard() {
   const boilerC = reading?.boilerC ?? info?.boilerC ?? null
   const steamBar = reading?.steamBar ?? info?.steamBar ?? null
   const warnings = reading?.warnings ?? []
+  const boilerSetC = info?.boilerSetC ?? null
+  const boilerHeating = boilerC !== null && boilerSetC !== null && boilerC < boilerSetC - 1
+  const wantedC = setup.tempC
+  const askTemp =
+    wantedC !== null &&
+    boilerSetC !== null &&
+    wantedC >= BREW_TEMP_MIN_C &&
+    wantedC <= BREW_TEMP_MAX_C &&
+    Math.abs(wantedC - boilerSetC) >= 0.5
 
   return (
     <section aria-label="Espresso machine" className="mt-4 rounded-lg bg-surface px-5 py-3 shadow-sm">
@@ -62,9 +81,30 @@ export function MachineCard() {
       {live && reading && on && (
         <dl className="mt-1 grid grid-cols-3 gap-3">
           <Figure label="Group" value={groupC === null ? '—' : `${groupC.toFixed(1)}°`} note={heating ? `to ${info?.groupSetC?.toFixed(0)}°` : undefined} />
-          <Figure label="Boiler" value={boilerC === null ? '—' : `${boilerC.toFixed(0)}°`} />
+          <Figure
+            label="Boiler"
+            value={boilerC === null ? '—' : `${boilerC.toFixed(0)}°`}
+            note={boilerHeating ? `to ${boilerSetC?.toFixed(0)}°` : undefined}
+          />
           <Figure label="Steam" value={steamBar === null ? '—' : `${steamBar.toFixed(1)} bar`} />
         </dl>
+      )}
+
+      {live && reading && on && askTemp && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-sm bg-accent-soft px-3 py-2">
+          <p className="min-w-0 text-caption leading-snug text-ink">
+            The recipe says <span className="tnum font-medium">{formatC(wantedC)}</span>; the machine is set to{' '}
+            <span className="tnum">{formatC(boilerSetC)}</span>.
+          </p>
+          <button
+            type="button"
+            onClick={() => void machine.setBrewTemp(wantedC)}
+            disabled={machine.settingTemp}
+            className="press -my-1 min-h-11 shrink-0 rounded-sm border border-hairline bg-surface px-3 text-caption font-semibold text-accent shadow-xs disabled:opacity-60"
+          >
+            {machine.settingTemp ? 'Setting…' : `Set to ${formatC(wantedC)}`}
+          </button>
+        </div>
       )}
 
       {live && reading && (
@@ -97,6 +137,11 @@ export function MachineCard() {
       </p>
     </section>
   )
+}
+
+/** 94 °C, or 93.5 °C: a tenth only when there is one. */
+function formatC(celsius: number): string {
+  return `${Number.isInteger(celsius) ? celsius : celsius.toFixed(1)} °C`
 }
 
 function Figure({ label, value, note }: { label: string; value: string; note?: string }) {

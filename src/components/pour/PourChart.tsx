@@ -83,6 +83,12 @@ export interface PourChartProps {
    * over it: the copper line stays the weight, as it is everywhere.
    */
   pressure?: readonly (number | null)[]
+  /**
+   * Another shot to compare against, at the same step: its weight and its
+   * pressure, drawn dashed and faint under this one's, so a shot being dialled
+   * in can be held against the one before it.
+   */
+  ghost?: { g?: readonly (number | null)[]; bar?: readonly (number | null)[] } | null
 }
 
 const PAD = { top: 24, bottom: 22, left: 4 }
@@ -134,6 +140,7 @@ export function PourChart({
   endMarkG = null,
   drawIn = false,
   pressure = [],
+  ghost = null,
 }: PourChartProps) {
   // No debounce: the first measurement is the first frame the graph can be
   // drawn in, and holding it back 300ms would open every brew on a blank box.
@@ -336,7 +343,13 @@ export function PourChart({
   })
 
   // The pressure line, and its peak, the one figure on it worth writing.
-  const pressureTop = Math.max(PRESSURE_TOP_BAR, ...pressure.map((v) => v ?? 0))
+  const pressureTop = Math.max(
+    PRESSURE_TOP_BAR,
+    ...pressure.map((v) => v ?? 0),
+    ...(ghost?.bar ?? []).map((v) => v ?? 0),
+  )
+  const ghostG = (ghost?.g ?? []).map((g, i) => ({ s: i * stepS, g }))
+  const ghostBar = (ghost?.bar ?? []).map((bar, i) => ({ s: i * stepS, bar }))
   const yBar = (bar: number) => plotBottom - (Math.max(0, bar) / pressureTop) * (plotBottom - plotTop)
   const pressurePoints = pressure.map((bar, i) => ({ s: i * stepS, bar }))
   let peak: { s: number; bar: number } | null = null
@@ -461,6 +474,34 @@ export function PourChart({
               strokeWidth={2.5}
               strokeLinejoin="round"
               strokeLinecap="round"
+            />
+          )}
+
+          {/* The shot to compare against, under this one: dashed, and fainter. */}
+          {ghostBar.some((d) => d.bar !== null) && (
+            <LinePath<{ s: number; bar: number | null }>
+              data={ghostBar}
+              x={(d) => x(d.s)}
+              y={(d) => yBar(d.bar ?? 0)}
+              defined={(d) => d.bar !== null}
+              curve={curveMonotoneX}
+              stroke="var(--water)"
+              strokeOpacity={0.45}
+              strokeWidth={1.5}
+              strokeDasharray="3 4"
+            />
+          )}
+          {ghostG.some((d) => d.g !== null) && (
+            <LinePath<{ s: number; g: number | null }>
+              data={ghostG}
+              x={(d) => x(d.s)}
+              y={(d) => yReading(d.g ?? 0)}
+              defined={(d) => d.g !== null}
+              curve={curveMonotoneX}
+              stroke="var(--accent)"
+              strokeOpacity={0.45}
+              strokeWidth={1.75}
+              strokeDasharray="3 4"
             />
           )}
 

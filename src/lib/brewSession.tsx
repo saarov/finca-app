@@ -12,6 +12,7 @@ import { IDLE_TIMER, useTimer, type Timer, type TimerState } from './useTimer'
 import { cacheOwner } from './readCache'
 import type { Brew } from './types'
 import { asBrewGuide, type BrewGuide } from './brewGuide'
+import { asWeightCurve, type ShotProgram } from './scale/curve'
 
 /**
  * The brew in progress.
@@ -104,6 +105,14 @@ export interface BrewSetup {
    * `coffeeId`: a saved recipe or a repeated brew never carries it.
    */
   workRecipeId?: string | null
+  /**
+   * The espresso machine's program for this shot (lib/machineSession.tsx):
+   * P1–P3 or Manual. Part of a recipe (RECIPE_FIELDS), and brought back by
+   * repeating a brew, from the program its saved curve records. Absent until
+   * one is chosen on the machine card, never null, so a recipe saved before
+   * there was a machine does not read as edited the moment it is loaded.
+   */
+  program?: ShotProgram
 }
 
 const STORAGE_KEY = 'brew:session'
@@ -292,6 +301,8 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
         guide: asBrewGuide(brew.guide),
         // Brewing a suggested recipe again is still brewing that suggestion.
         suggestedName: brew.suggested_name ?? null,
+        // The machine's program, when the machine pulled it.
+        ...(asWeightCurve(brew.weight_curve)?.prog ? { program: asWeightCurve(brew.weight_curve)?.prog } : {}),
       })
       timer.reset()
     },
@@ -336,6 +347,8 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
             useTarget: prev.useTarget,
             targetS: prev.targetS,
             stages: prev.stages,
+            // How the machine pulls it, like the grind: how you brew.
+            ...(prev.program ? { program: prev.program } : {}),
           },
     )
     timer.reset()

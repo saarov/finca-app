@@ -42,6 +42,14 @@ export interface WeightCurve {
   bar?: (number | null)[]
   mf?: (number | null)[]
   prog?: ShotProgram
+  /**
+   * The machine's own `statusPhase` at each step, as it reported it. Kept
+   * raw, and drawn nowhere yet: what its values mean (pre-infusion,
+   * infusion, a profile's post-infusion) has not been seen on the machine,
+   * and the shots recorded meanwhile are what will say. The pre-infusion the
+   * shot's figures report is read off the pressure instead (machine/shotFacts.ts).
+   */
+  ph?: (number | null)[]
 }
 
 /** The machine's program, as `lib/machine/you.ts` names it; repeated here so a curve needs no machine code to read. */
@@ -52,6 +60,7 @@ const SHOT_PROGRAMS: readonly string[] = ['p1', 'p2', 'p3', 'man']
 export interface MachineTrace {
   bar: (number | null)[]
   mf: (number | null)[]
+  ph: (number | null)[]
   prog: ShotProgram
 }
 
@@ -190,13 +199,14 @@ export function asWeightCurve(value: unknown): WeightCurve | null {
   // it would have been from a version that never knew the keys.
   const bar = steps(raw.bar)
   const mf = steps(raw.mf) ?? []
+  const ph = steps(raw.ph)
   const shot = bar && typeof raw.prog === 'string' && SHOT_PROGRAMS.includes(raw.prog)
   return {
     v: 1,
     stepS: raw.stepS,
     g: raw.g,
     ...(swirls.length > 0 ? { swirls } : {}),
-    ...(shot ? { bar, mf, prog: raw.prog } : {}),
+    ...(shot ? { bar, mf, prog: raw.prog, ...(ph ? { ph } : {}) } : {}),
   }
 }
 
@@ -209,7 +219,7 @@ export function withMachine(curve: WeightCurve | null, trace: MachineTrace | nul
   const pressured = trace ? trace.bar.filter((v) => v !== null).length : 0
   if (!trace || pressured < 2) return curve
   const base: WeightCurve = curve ?? { v: 1, stepS: CURVE_STEP_S, g: trace.bar.map(() => null) }
-  return { ...base, bar: trace.bar.slice(), mf: trace.mf.slice(), prog: trace.prog }
+  return { ...base, bar: trace.bar.slice(), mf: trace.mf.slice(), ph: trace.ph.slice(), prog: trace.prog }
 }
 
 /** Whether a curve has any weight in it at all, as against being a shot's pressure alone. */

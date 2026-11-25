@@ -6,6 +6,7 @@ import {
   PATH_POST,
   PATH_RUNTIME,
   actionPath,
+  brewTempForm,
   firmwareRecentEnough,
   parseFrame,
   parseIdentity,
@@ -255,6 +256,14 @@ export class MachineLink {
 
   async power(on: boolean): Promise<void> {
     const answer = await Machine.request({ host: this.host, path: powerPath(on) })
+    if (answer.status !== 200) throw new Error(`HTTP ${answer.status}`)
+  }
+
+  /** Sets the brew temperature; see `brewTempForm`. Confirmed by reading `info()` after. */
+  async setBrewTemp(celsius: number): Promise<void> {
+    const form = brewTempForm(celsius)
+    if (!form) throw new Error(`Out of range: ${celsius}`)
+    const answer = await Machine.request({ host: this.host, path: PATH_POST, method: 'POST', form })
     if (answer.status !== 200) throw new Error(`HTTP ${answer.status}`)
   }
 

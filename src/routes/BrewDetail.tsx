@@ -7,8 +7,9 @@ import { IconShare, IconSuggest } from '../components/Icons'
 import { coverHues } from '../components/CoverArt'
 import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
 import { WeightChart } from '../components/WeightChart'
-import { asWeightCurve } from '../lib/scale/curve'
-import { deleteBrew, getBrew, listBrewsForCoffee } from '../lib/db'
+import { asWeightCurve, type WeightCurve } from '../lib/scale/curve'
+import { deleteBrew, getBrew, listBrews, listBrewsForCoffee } from '../lib/db'
+import { previousShot } from '../lib/machine/shots'
 import { grindNumber, useWritesNumbers } from '../lib/grindFormat'
 import type { BrewWithBag, Grinder } from '../lib/types'
 import { activeGrinders, useGrinders } from '../lib/grinders'
@@ -303,12 +304,16 @@ export function BrewDetail() {
       {weightCurve && (
         <section className="mt-8">
           <SectionHeading>{weightCurve.bar ? 'Shot' : 'Pour'}</SectionHeading>
-          <WeightChart
-            curve={weightCurve}
-            stages={brew.stages}
-            targetS={brew.target_time_s}
-            totalWaterG={totalWater}
-          />
+          {weightCurve.bar ? (
+            <ShotChart brew={brew} curve={weightCurve} />
+          ) : (
+            <WeightChart
+              curve={weightCurve}
+              stages={brew.stages}
+              targetS={brew.target_time_s}
+              totalWaterG={totalWater}
+            />
+          )}
         </section>
       )}
 
@@ -415,6 +420,23 @@ export function BrewDetail() {
  * Nothing at all for a brew with no coffee — there is no "this coffee" to
  * chart — or when grinds are words (see CoffeeDetail's section for why).
  */
+/**
+ * A shot the espresso machine pulled, drawn over the shot before it: of the
+ * same coffee when there is one, else the last shot pulled at all. The brews
+ * are the same cached list History reads, so this costs no request of its
+ * own on the way in from History.
+ */
+function ShotChart({ brew, curve }: { brew: BrewWithBag; curve: WeightCurve }) {
+  const { data: brews } = useAsync(() => listBrews(), [])
+  const previous = useMemo(() => {
+    const found = brews
+      ? previousShot(brews, { id: brew.id, before: brew.brewed_at, coffeeId: brew.bag?.coffee?.id })
+      : null
+    return found ? { curve: found.curve, when: formatDate(found.brew.brewed_at) } : null
+  }, [brews, brew])
+  return <WeightChart curve={curve} previous={previous} />
+}
+
 function BrewDialIn({ brew, coffeeId }: { brew: BrewWithBag; coffeeId: string }) {
   const grinders = useGrinders()
   const own = grinders?.find((g) => g.id === brew.grinder_id)

@@ -53,6 +53,8 @@ export interface MachineReading {
   group: number
   /** The program running, when what is running is a shot. */
   program: Program | null
+  /** The machine's `statusPhase`, as sent: 0 idle; what the rest mean is still to be seen. */
+  phase: number
   /** Pump pressure at the group, bar. */
   bar: number
   /** Water through the group, ml/s, by the machine's own flowmeter. */
@@ -101,6 +103,7 @@ export function parseFrame(raw: string, at = Date.now()): MachineReading | null 
     power: POWER[num(json.status) ?? 0] ?? 'off',
     group,
     program: programOf(group),
+    phase: num(json.statusPhase) ?? 0,
     bar: running ? tenths('pumpPress') : 0,
     flowMl: running ? tenths('realtimeFlow') : 0,
     volumeMl: tenths('counterVol'),
@@ -195,6 +198,8 @@ export interface MachineInfo {
   groupC: number | null
   groupSetC: number | null
   boilerC: number | null
+  /** The coffee boiler's setpoint: the brew temperature, as the machine is set. */
+  boilerSetC: number | null
   steamBar: number | null
   /** False when the level sensor says the tank needs water. */
   tankOk: boolean | null
@@ -206,8 +211,13 @@ export interface MachineInfo {
  * `key=150`'s parallel arrays. The indices are ha-sanremo-you's: `status[12]`
  * the power state, 13 and 14 alarms and warnings, 15 the group and 16 the
  * coffee boiler in tenths of a degree, 18 the steam boiler in hundredths of a
- * bar, 23 the tank's level sensor (1 is fine). `settings[1]` is the group's
- * setpoint, in tenths.
+ * bar, 23 the tank's level sensor (1 is fine).
+ *
+ * The setpoints, in tenths: `settings[1]` is the coffee boiler's, the one
+ * written by `key=200` id 1, and `settings[2]` the group's (the filter
+ * holder's), written by id 3. The two integrations name these differently;
+ * this pairing is from which id each of chrisfuss's controls writes and which
+ * index the same control reads back.
  */
 export function parseInfo(body: string, at = Date.now()): MachineInfo | null {
   let json: Record<string, unknown>
@@ -226,8 +236,9 @@ export function parseInfo(body: string, at = Date.now()): MachineInfo | null {
     at,
     power: POWER[at_(status, 12) ?? 0] ?? 'off',
     groupC: scaled(at_(status, 15), 10),
-    groupSetC: scaled(at_(settings, 1), 10),
+    groupSetC: scaled(at_(settings, 2), 10),
     boilerC: scaled(at_(status, 16), 10),
+    boilerSetC: scaled(at_(settings, 1), 10),
     steamBar: (() => {
       const raw = at_(status, 18)
       return raw === null ? null : Math.round(raw) / 100
@@ -246,6 +257,24 @@ export const PATH_POST = '/ajax/post'
 export const PATH_RUNTIME = '/api/runtime'
 export const KEY_IDENTITY = '105'
 export const KEY_INFO = '150'
+export const KEY_SET = '200'
+
+/** The brew temperature the machine accepts, as both integrations bound it. */
+export const BREW_TEMP_MIN_C = 80
+export const BREW_TEMP_MAX_C = 100
+
+/**
+ * Setting the coffee boiler's temperature: `key=200`, id 1, the value in
+ * tenths of a degree (the YOU takes tenths for every setpoint, where the
+ * Cube takes whole degrees for the same id). Null outside the range, which
+ * is not sent. The module answers `result: false` while it applies some
+ * changes, so whether it took is read back from `key=150`, not from the
+ * answer.
+ */
+export function brewTempForm(celsius: number): Record<string, string> | null {
+  if (!Number.isFinite(celsius) || celsius < BREW_TEMP_MIN_C || celsius > BREW_TEMP_MAX_C) return null
+  return { key: KEY_SET, id: '1', value: String(Math.round(celsius * 10)) }
+}
 
 export function actionPath(program: Program, action: 'start' | 'stop'): string {
   return `/api/action/${program}/${action}`

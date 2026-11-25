@@ -30,6 +30,9 @@ const RECIPE_FIELDS = [
   // says about itself. Absent on every recipe saved before, and on any that
   // was built by hand.
   'guide',
+  // The espresso machine's program (P1–P3, Manual), once one has been
+  // chosen. Absent on every recipe saved before the machine.
+  'program',
 ] as const satisfies readonly (keyof BrewSetup)[]
 
 type RecipeSetup = Pick<BrewSetup, (typeof RECIPE_FIELDS)[number]>
@@ -153,6 +156,11 @@ export function setupFacts(setup: BrewSetup, full = false): SetupFact[] {
   }
   if (setup.iced && def.supportsIce) {
     facts.push({ key: 'ice', text: `iced ${round(setup.icePct, 0)}%` })
+  }
+  // The machine's program, on a recipe that has one, so two shots saved on
+  // different programs can be told apart in the list.
+  if (setup.method === 'espresso' && setup.program) {
+    facts.push({ key: 'program', text: setup.program === 'man' ? 'Manual' : setup.program.toUpperCase() })
   }
   return facts
 }

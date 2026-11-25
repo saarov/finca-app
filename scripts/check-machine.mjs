@@ -124,6 +124,7 @@ await page.addInitScript(() => {
   const PROGRAMS = ['p1', 'p2', 'p3', 'man']
   const you = {
     power: 1,
+    boilerSet: 930,
     group: 0,
     shotAt: 0,
     vol: 0,
@@ -191,7 +192,12 @@ await page.addInitScript(() => {
         status[16] = 931
         status[18] = 120
         status[23] = 1
-        return ok({ key: 150, status, settings: [1200, 930, 930, 12] })
+        return ok({ key: 150, status, settings: [1200, you.boilerSet, 930, 12] })
+      }
+      if (path === '/ajax/post' && form?.key === '200' && form?.id === '1') {
+        you.boilerSet = Number(form.value)
+        // The module answers false while it applies a setpoint; the page must read it back.
+        return ok({ key: 200, result: false })
       }
       if (path === '/api/runtime') return ok({ result: true })
       const action = path.match(/^\/api\/action\/(p1|p2|p3|man)\/(start|stop)$/)
@@ -255,9 +261,35 @@ await page.addInitScript(() => {
 const you = () => page.evaluate(() => ({ ...window.__you, socket: undefined, pour: undefined }))
 
 // The save, answered here: the row is kept for the checks and nothing is written.
+// The brew list, with one shot added from a week ago, so there is a shot
+// before this one to draw dashed under it, live and in History.
+const earlierShot = {
+  id: '00000000-0000-4000-8000-00000000e5e5',
+  method: 'espresso',
+  brewed_at: new Date(Date.now() - 7 * 864e5).toISOString(),
+  created_at: new Date(Date.now() - 7 * 864e5).toISOString(),
+  dose_g: 18,
+  yield_g: 38,
+  bag: null,
+  stages: [],
+  tasting_notes: [],
+  weight_curve: {
+    v: 1,
+    stepS: 0.5,
+    g: Array.from({ length: 60 }, (_, i) => (i < 14 ? 0 : Math.round((i - 14) * 0.85 * 10) / 10)),
+    bar: Array.from({ length: 60 }, (_, i) => (i < 8 ? 2.5 : 8.5)),
+    mf: Array.from({ length: 60 }, () => 2),
+    prog: 'p1',
+  },
+}
 let savedRow = null
 await page.route('**/rest/v1/brews**', async (route) => {
   const request = route.request()
+  if (request.method() === 'GET' && request.url().includes('limit=200')) {
+    const response = await route.fetch()
+    const rows = await response.json().catch(() => [])
+    return route.fulfill({ response, json: Array.isArray(rows) ? [...rows, earlierShot] : rows })
+  }
   if (request.method() !== 'POST') return route.continue()
   const body = JSON.parse(request.postData() ?? '{}')
   const row = Array.isArray(body) ? body[0] : body
@@ -308,6 +340,28 @@ check(await card.getByText('92.9°').isVisible().catch(() => false), 'the card s
 check(await card.getByText('1.2 bar').isVisible().catch(() => false), 'and the steam pressure')
 check(await card.getByRole('button', { name: 'P1' }).isVisible(), 'and the program to run')
 check(!(await page.getByText('Start will only time the shot').isVisible().catch(() => false)), 'and is ready')
+
+console.log('\nThe recipe’s temperature')
+check(!(await card.getByRole('button', { name: /^Set to/ }).isVisible().catch(() => false)), 'with no temperature set, nothing is offered')
+const temp = page.getByRole('textbox', { name: 'Water temp', exact: true })
+await temp.fill('94')
+await temp.blur()
+const offer = card.getByRole('button', { name: 'Set to 94\u00a0°C' })
+await offer.waitFor({ timeout: 3000 }).catch(() => undefined)
+check(await card.getByText('the machine is set to').isVisible().catch(() => false), 'a recipe at 94 °C says the machine is at 93 °C')
+check((await you()).requests.every((r) => r.form?.key !== '200'), 'and changes nothing by itself')
+await card.scrollIntoViewIfNeeded()
+await snap('temperature')
+await offer.click()
+await page.waitForTimeout(1500)
+const setRequest = (await you()).requests.find((r) => r.form?.key === '200')
+check(setRequest?.form?.id === '1' && setRequest?.form?.value === '940', `the button sets the coffee boiler to 94.0 (${JSON.stringify(setRequest?.form)})`)
+check(!(await offer.isVisible().catch(() => false)), 'and once the machine shows it, the offer goes')
+
+console.log('\nThe program')
+await card.getByRole('button', { name: 'P2' }).click()
+const program = await page.evaluate(() => JSON.parse(localStorage.getItem('brew:session')).setup.program)
+check(program === 'p2', `choosing P2 makes it the brew's (${program})`)
 await card.scrollIntoViewIfNeeded()
 await snap('card')
 await page.evaluate(() => window.scrollTo(0, 0))
@@ -315,14 +369,17 @@ await page.evaluate(() => window.scrollTo(0, 0))
 console.log('\nStart, and the shot')
 await page.getByRole('button', { name: 'Start', exact: true }).click()
 await page.waitForTimeout(150)
-const started = (await you()).requests.find((r) => r.path === '/api/action/p1/start')
-check(Boolean(started), 'Start runs P1 on the machine')
+const started = (await you()).requests.find((r) => r.path === '/api/action/p2/start')
+check(Boolean(started), 'Start runs P2 on the machine')
 await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ timeout: 4000 })
 check(!(await page.getByRole('button', { name: 'Pause' }).isVisible()), 'the clock runs on the pump, with no Pause')
 check(!(await card.isVisible()), 'the card folds away')
 await page.waitForTimeout(3500)
 const shotText = await page.getByRole('group', { name: 'Shot' }).innerText().catch(() => '')
 check(/bar/.test(shotText), `pressure stands under the clock (${shotText.replace(/\s+/g, ' ')})`)
+const live = page.locator('svg[aria-label^="The shot so far"]')
+check(await live.isVisible().catch(() => false), 'the shot is drawn as it pulls')
+check((await live.locator('path[stroke-dasharray="3 4"]').count()) >= 1, 'over the shot before it, dashed')
 await snap('shot')
 
 console.log('\nStopped by weight')
@@ -337,19 +394,20 @@ await page.waitForTimeout(4000)
 const lag = await page.evaluate(() => JSON.parse(localStorage.getItem('machine:lag') ?? '{}'))
 // 1.25 g came after a stop at 2.5 g/s: a lag of half a second, and the
 // next shot's moves from 1.0 part of the way there, to 0.8.
-check(typeof lag.p1 === 'number' && Math.abs(lag.p1 - 0.8) < 0.08, `the drip after it teaches the lag (p1: 1.00 → ${lag.p1?.toFixed(2)} s)`)
+check(typeof lag.p2 === 'number' && Math.abs(lag.p2 - 0.8) < 0.08, `the drip after it teaches the lag (P2: 1.00 → ${lag.p2?.toFixed(2)} s)`)
 
 console.log('\nThe save')
 await page.getByRole('button', { name: 'Save brew' }).click()
 await page.waitForTimeout(1500)
 const curve = savedRow?.weight_curve
 check(Boolean(curve), 'a curve is saved')
-check(curve?.prog === 'p1', `with the program (${curve?.prog})`)
+check(curve?.prog === 'p2', `with the program (${curve?.prog})`)
+check(Array.isArray(curve?.ph) && curve.ph.length === curve.bar?.length, 'and the machine’s phase, step for step')
 check(Array.isArray(curve?.bar) && Math.max(...curve.bar.map((v) => v ?? 0)) >= 8.9, 'the pressure, up to nine bar')
 check(Array.isArray(curve?.mf) && curve.mf.length === curve.bar.length, 'and the flow, step for step')
 check(Array.isArray(curve?.g) && curve.g.some((v) => v !== null), 'beside the weights')
 
-if (shots && savedRow) {
+if (savedRow) {
   // The saved shot, opened in History: the brew is answered from the row
   // that was saved, so this is the chart a real save would draw.
   await page.route(`**/rest/v1/brews?*id=eq.${savedRow.id}*`, (route) =>
@@ -368,6 +426,13 @@ if (shots && savedRow) {
     await page.evaluate(() => window.scrollBy(0, 120))
   }
   check(await chart.isVisible().catch(() => false), 'the saved shot opens in History with its chart')
+  check(await page.getByText('The shot before', { exact: false }).isVisible().catch(() => false), 'drawn over the shot before it')
+  const facts = await page.locator('dl').last().innerText().catch(() => '')
+  check(/First drops\s+0:0[4-6]/.test(facts), `with when the first drops came (${facts.match(/First drops\s+\S+/)?.[0]})`)
+  // Three bar for three seconds, then up at three bar a second: up to
+  // pressure (four fifths of nine) at about 4.4 s, the ramp counted in.
+  check(/Pre-infusion\s+4 s at 3\.\d bar/.test(facts), `the pre-infusion (${facts.match(/Pre-infusion\s+[^\n]+/)?.[0]?.replace(/\s+/g, ' ')})`)
+  check(/Program\s+P2/.test(facts), 'and the program')
   await snap('history')
 }
 

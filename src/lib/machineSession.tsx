@@ -102,10 +102,21 @@ interface MachineValue {
   /** The machine ended the shot on the clock: when. The Brew tab opens the log on it. */
   shotEnded: { at: number } | null
   power: (on: boolean) => Promise<void>
+  /**
+   * Sets the machine's brew temperature (the coffee boiler's setpoint), on
+   * somebody's say-so: the card offers it when the recipe asks for another
+   * temperature, and never does it by itself, because a machine may be shared
+   * and its setting is everybody's. Answers whether the machine shows the
+   * new setpoint afterwards.
+   */
+  setBrewTemp: (celsius: number) => Promise<boolean>
+  settingTemp: boolean
   /** The card is on screen: poll the slower figures until the returned function is called. */
   watch: () => () => void
   /** The shot's pressure and flow, for the save. */
   trace: () => MachineTrace | null
+  /** The shot's pressure so far, a step at a time, for the live chart. Changes identity as it grows. */
+  liveBar: readonly (number | null)[]
 }
 
 const DEVICE_KEY = 'machine:device'
@@ -147,31 +158,39 @@ function writeJSON(key: string, value: unknown): void {
 class TraceRecorder {
   bar: (number | null)[] = []
   mf: (number | null)[] = []
+  ph: (number | null)[] = []
 
-  record(elapsedMs: number, bar: number, mf: number): void {
+  /** Answers whether a new step began, which is when a live drawing needs redrawing. */
+  record(elapsedMs: number, bar: number, mf: number, phase: number): boolean {
     const index = Math.floor(elapsedMs / (CURVE_STEP_S * 1000))
-    if (index < 0 || index > 2000) return
+    if (index < 0 || index > 2000) return false
+    const grew = index >= this.bar.length
     const bridge = this.bar.length > 0 && index - this.bar.length <= 2
     const lastBar = this.bar[this.bar.length - 1] ?? null
     const lastMf = this.mf[this.mf.length - 1] ?? null
+    const lastPh = this.ph[this.ph.length - 1] ?? null
     while (this.bar.length < index) {
       this.bar.push(bridge ? lastBar : null)
       this.mf.push(bridge ? lastMf : null)
+      this.ph.push(bridge ? lastPh : null)
     }
     this.bar[index] = Math.round(bar * 10) / 10
     this.mf[index] = Math.round(mf * 10) / 10
+    this.ph[index] = phase
+    return grew
   }
 
   reset(): void {
     this.bar = []
     this.mf = []
+    this.ph = []
   }
 }
 
 const MachineContext = createContext<MachineValue | null>(null)
 
 export function MachineSessionProvider({ children }: { children: ReactNode }) {
-  const { timer, setup } = useBrewSession()
+  const { timer, setup, patchSetup } = useBrewSession()
   const scale = useScale()
   const available = useMemo(() => hasNative('FincaMachine', 'open'), [])
 
@@ -184,13 +203,19 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
   const [reading, setReading] = useState<MachineReading | null>(null)
   const [info, setInfo] = useState<MachineInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [program, setProgramState] = useState<Program>(() => readJSON<Program>(PROGRAM_KEY) ?? 'p1')
+  // The program is the brew's (BrewSetup.program), so a recipe or a
+  // repeated brew brings its own; until one has been chosen for this setup,
+  // the one this phone chose last.
+  const [lastProgram, setLastProgram] = useState<Program>(() => readJSON<Program>(PROGRAM_KEY) ?? 'p1')
+  const program: Program = setup.method === 'espresso' && setup.program ? setup.program : lastProgram
   const [byWeight, setByWeightState] = useState<boolean>(() => readJSON<boolean>(BY_WEIGHT_KEY) ?? true)
   const [starting, setStarting] = useState(false)
   const [shotEnded, setShotEnded] = useState<{ at: number } | null>(null)
   const [shotRun, setShotRun] = useState<number | null>(null)
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || !document.hidden)
   const [watchers, setWatchers] = useState(0)
+  const [settingTemp, setSettingTemp] = useState(false)
+  const [liveBar, setLiveBar] = useState<readonly (number | null)[]>([])
 
   const link = useRef<MachineLink | null>(null)
   const lastGroup = useRef(0)
@@ -256,6 +281,7 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
       setShotRun(startedAt)
       setShotEnded(null)
       trace.current.reset()
+      setLiveBar([])
       const sc = scaleRef.current
       if (byWeightRef.current && sc.status === 'on' && yieldG.current > 0) {
         stopper.current.begin(reading.at, yieldG.current, lags.current[shotProgram] ?? DEFAULT_LAG_S)
@@ -288,7 +314,9 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
       const mine = run.current
       const state = timerState.current
       if (next.program && mine && state.status === 'running' && state.startedAt === mine.startedAt) {
-        trace.current.record(elapsedMsOf(state, next.at), next.bar, next.flowMl)
+        if (trace.current.record(elapsedMsOf(state, next.at), next.bar, next.flowMl, next.phase)) {
+          setLiveBar(trace.current.bar.slice())
+        }
       }
     },
     [shotBegan, shotFinished],
@@ -302,6 +330,7 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
     setShotRun(null)
     setShotEnded(null)
     trace.current.reset()
+    setLiveBar([])
     stopper.current.reset()
   }, [startedAt])
 
@@ -435,10 +464,14 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
     setError(null)
   }, [])
 
-  const setProgram = useCallback((next: Program) => {
-    writeJSON(PROGRAM_KEY, next)
-    setProgramState(next)
-  }, [])
+  const setProgram = useCallback(
+    (next: Program) => {
+      writeJSON(PROGRAM_KEY, next)
+      setLastProgram(next)
+      patchSetup({ program: next })
+    },
+    [patchSetup],
+  )
 
   const setByWeight = useCallback((on: boolean) => {
     writeJSON(BY_WEIGHT_KEY, on)
@@ -487,6 +520,33 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const setBrewTemp = useCallback(async (celsius: number): Promise<boolean> => {
+    const current = link.current
+    if (!current) return false
+    setSettingTemp(true)
+    setError(null)
+    try {
+      await current.setBrewTemp(celsius)
+      // The answer is not the confirmation (see `brewTempForm`): the
+      // setpoint is read back until it shows, for a couple of seconds.
+      const wanted = Math.round(celsius * 10) / 10
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        const next = await current.info()
+        if (next) setInfo(next)
+        if (next?.boilerSetC === wanted) return true
+      }
+      setError('The machine didn’t take the new temperature. Try again, or set it on the machine.')
+      return false
+    } catch (failure) {
+      const { describeFailure } = await loadLink()
+      setError(describeFailure(failure))
+      return false
+    } finally {
+      setSettingTemp(false)
+    }
+  }, [])
+
   const watch = useCallback(() => {
     setWatchers((n) => n + 1)
     return () => setWatchers((n) => n - 1)
@@ -495,7 +555,12 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
   const traceOf = useCallback((): MachineTrace | null => {
     const mine = run.current
     if (!mine) return null
-    return { bar: trace.current.bar.slice(), mf: trace.current.mf.slice(), prog: mine.program }
+    return {
+      bar: trace.current.bar.slice(),
+      mf: trace.current.mf.slice(),
+      ph: trace.current.ph.slice(),
+      prog: mine.program,
+    }
   }, [])
 
   // Why Start would not start a shot, in the card's words. The socket's
@@ -548,10 +613,13 @@ export function MachineSessionProvider({ children }: { children: ReactNode }) {
       shot: shotRun !== null,
       shotEnded,
       power,
+      setBrewTemp,
+      settingTemp,
       watch,
       trace: traceOf,
+      liveBar,
     }),
-    [status, device, reading, info, error, connect, forget, program, setProgram, byWeight, setByWeight, ready, notReady, starting, begin, end, shotRun, shotEnded, power, watch, traceOf],
+    [liveBar, status, device, reading, info, error, connect, forget, program, setProgram, byWeight, setByWeight, ready, notReady, starting, begin, end, shotRun, shotEnded, power, setBrewTemp, settingTemp, watch, traceOf],
   )
 
   return <MachineContext.Provider value={value}>{children}</MachineContext.Provider>
