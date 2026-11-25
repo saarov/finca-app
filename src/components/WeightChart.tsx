@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { finalGrams, type WeightCurve } from '../lib/scale/curve'
+import { finalGrams, hasWeights, type WeightCurve } from '../lib/scale/curve'
 import { formatClock } from '../lib/format'
 import type { Stage } from '../lib/methods'
 import { planIsTimed, planSteps } from '../lib/pourPlan'
@@ -7,6 +7,7 @@ import { PourChartFrame } from './pour/PourChartFrame'
 import { swirlLabel } from './PourGraph'
 
 const WEIGHT_CHART_H = 168
+const PROGRAM_NAMES = { p1: 'P1', p2: 'P2', p3: 'P3', man: 'Manual' } as const
 
 /**
  * A saved brew's weight against time, as the scale read it.
@@ -25,6 +26,13 @@ const WEIGHT_CHART_H = 168
  *
  * Under it, the two figures worth having that the line does not say out
  * loud: where it finished, and how fast the fastest pour went.
+ *
+ * An espresso shot the machine pulled (lib/machineSession.tsx) also carries
+ * the pump pressure, drawn as a thin blue line under the same clock, with
+ * its peak written on it. Under a shot the second figure is the program the
+ * machine ran rather than the fastest pour, which for a shot is just its
+ * flow. A shot pulled with no scale has no weights at all, and is the
+ * pressure line alone.
  */
 export function WeightChart({
   curve,
@@ -42,6 +50,9 @@ export function WeightChart({
   const total = finalGrams(curve) ?? 0
   const curveSpanS = Math.max(curve.stepS, (curve.g.length - 1) * curve.stepS)
   const peak = peakFlow(curve)
+  const weighed = hasWeights(curve)
+  const peakBar = curve.bar ? Math.max(0, ...curve.bar.map((v) => v ?? 0)) : null
+  const shot = peakBar !== null && peakBar > 0
 
   const steps = useMemo(() => {
     if (!planIsTimed(stages) || totalWaterG <= 0) return []
@@ -62,7 +73,12 @@ export function WeightChart({
   return (
     <div className="rounded-lg bg-surface px-5 pb-4 pt-5 shadow-sm">
       <PourChartFrame
-        label={`Weight over the brew: ${total} grams after ${formatClock(curveSpanS)}${swirlLabel(curve.swirls ?? [])}`}
+        label={
+          (weighed
+            ? `Weight over the brew: ${total} grams after ${formatClock(curveSpanS)}${swirlLabel(curve.swirls ?? [])}`
+            : `The shot over ${formatClock(curveSpanS)}`) +
+          (shot ? `, the pump pressure peaking at ${peakBar.toFixed(1)} bar` : '')
+        }
         height={WEIGHT_CHART_H}
         steps={steps}
         topG={topG}
@@ -71,13 +87,24 @@ export function WeightChart({
         swirls={curve.swirls}
         stepS={curve.stepS}
         backdrop="surface"
-        endMarkG={total}
+        endMarkG={weighed ? total : null}
+        pressure={shot ? curve.bar : undefined}
       />
       <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-hairline pt-3 text-caption">
-        <span className="text-muted">
-          On the scale <span className="tnum text-ink">{total} g</span>
-        </span>
-        {peak !== null && (
+        {weighed ? (
+          <span className="text-muted">
+            On the scale <span className="tnum text-ink">{total} g</span>
+          </span>
+        ) : (
+          <span className="text-muted">
+            Pressure up to <span className="tnum text-ink">{peakBar?.toFixed(1)} bar</span>
+          </span>
+        )}
+        {shot && curve.prog ? (
+          <span className="text-muted">
+            Program <span className="text-ink">{PROGRAM_NAMES[curve.prog]}</span>
+          </span>
+        ) : peak !== null && (
           <span className="text-muted">
             Fastest pour <span className="tnum text-ink">{peak} g/s</span>
           </span>

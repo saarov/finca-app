@@ -302,7 +302,7 @@ export function BrewDetail() {
           behind the pour all the same, as it was while it was being poured. */}
       {weightCurve && (
         <section className="mt-8">
-          <SectionHeading>Pour</SectionHeading>
+          <SectionHeading>{weightCurve.bar ? 'Shot' : 'Pour'}</SectionHeading>
           <WeightChart
             curve={weightCurve}
             stages={brew.stages}

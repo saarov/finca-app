@@ -10,6 +10,7 @@
 		FA0000000000000000000001 /* FincaBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000009 /* FincaBridgeViewController.swift */; };
 		FA0000000000000000000002 /* HapticsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000A /* HapticsPlugin.swift */; };
 		FA0000000000000000000003 /* LiveActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000B /* LiveActivityPlugin.swift */; };
+		FA0000000000000000000020 /* MachinePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000021 /* MachinePlugin.swift */; };
 		FA0000000000000000000004 /* BrewActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000C /* BrewActivityAttributes.swift */; };
 		FA0000000000000000000005 /* BrewActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000C /* BrewActivityAttributes.swift */; };
 		FA0000000000000000000006 /* BrewWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000D /* BrewWidgetBundle.swift */; };
@@ -54,6 +55,7 @@
 		FA0000000000000000000009 /* FincaBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FincaBridgeViewController.swift; sourceTree = "<group>"; };
 		FA000000000000000000000A /* HapticsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticsPlugin.swift; sourceTree = "<group>"; };
 		FA000000000000000000000B /* LiveActivityPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityPlugin.swift; sourceTree = "<group>"; };
+		FA0000000000000000000021 /* MachinePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachinePlugin.swift; sourceTree = "<group>"; };
 		FA000000000000000000000C /* BrewActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewActivityAttributes.swift; sourceTree = "<group>"; };
 		FA000000000000000000000D /* BrewWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewWidgetBundle.swift; sourceTree = "<group>"; };
 		FA000000000000000000000E /* BrewLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrewLiveActivity.swift; sourceTree = "<group>"; };
@@ -120,6 +122,7 @@
 				FA0000000000000000000009 /* FincaBridgeViewController.swift */,
 				FA000000000000000000000A /* HapticsPlugin.swift */,
 				FA000000000000000000000B /* LiveActivityPlugin.swift */,
+				FA0000000000000000000021 /* MachinePlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -264,6 +267,7 @@
 				FA0000000000000000000001 /* FincaBridgeViewController.swift in Sources */,
 				FA0000000000000000000002 /* HapticsPlugin.swift in Sources */,
 				FA0000000000000000000003 /* LiveActivityPlugin.swift in Sources */,
+				FA0000000000000000000020 /* MachinePlugin.swift in Sources */,
 				FA0000000000000000000004 /* BrewActivityAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

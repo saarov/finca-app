@@ -30,6 +30,29 @@ export interface WeightCurve {
    * that does not know the key reads the curve exactly as before.
    */
   swirls?: Swirl[]
+  /**
+   * An espresso shot pulled by the machine Finca was connected to
+   * (lib/machineSession.tsx): pump pressure in bar and the machine's own
+   * flow in ml/s, at the same step as `g` and from the same start, and the
+   * program it ran. Absent on everything else. In the curve for the same
+   * reasons as the swirls — read beside it, ignored by a version that does
+   * not know the keys — and so a shot needs no schema change. A shot pulled
+   * with no scale connected has a `g` of nothing but gaps.
+   */
+  bar?: (number | null)[]
+  mf?: (number | null)[]
+  prog?: ShotProgram
+}
+
+/** The machine's program, as `lib/machine/you.ts` names it; repeated here so a curve needs no machine code to read. */
+export type ShotProgram = 'p1' | 'p2' | 'p3' | 'man'
+const SHOT_PROGRAMS: readonly string[] = ['p1', 'p2', 'p3', 'man']
+
+/** A machine's half of a curve, as the machine session records it. */
+export interface MachineTrace {
+  bar: (number | null)[]
+  mf: (number | null)[]
+  prog: ShotProgram
 }
 
 export const CURVE_STEP_S = 0.5
@@ -158,7 +181,40 @@ export function asWeightCurve(value: unknown): WeightCurve | null {
   }
   if (!raw.g.every((v) => v === null || typeof v === 'number')) return null
   const swirls = asSwirls(raw.swirls)
-  return { v: 1, stepS: raw.stepS, g: raw.g, ...(swirls.length > 0 ? { swirls } : {}) }
+  const steps = (value: unknown) =>
+    Array.isArray(value) && value.every((v) => v === null || typeof v === 'number')
+      ? (value as (number | null)[])
+      : null
+  // The machine's half is kept only whole: pressure that makes sense, and a
+  // program it names. Anything else and the curve is the scale's alone, as
+  // it would have been from a version that never knew the keys.
+  const bar = steps(raw.bar)
+  const mf = steps(raw.mf) ?? []
+  const shot = bar && typeof raw.prog === 'string' && SHOT_PROGRAMS.includes(raw.prog)
+  return {
+    v: 1,
+    stepS: raw.stepS,
+    g: raw.g,
+    ...(swirls.length > 0 ? { swirls } : {}),
+    ...(shot ? { bar, mf, prog: raw.prog } : {}),
+  }
+}
+
+/**
+ * The curve to save for a brew: the scale's, with the machine's shot laid in
+ * beside it when there was one. With a shot and no scale, the curve is the
+ * shot's alone, its weights all gaps. Neither: null, and nothing is saved.
+ */
+export function withMachine(curve: WeightCurve | null, trace: MachineTrace | null): WeightCurve | null {
+  const pressured = trace ? trace.bar.filter((v) => v !== null).length : 0
+  if (!trace || pressured < 2) return curve
+  const base: WeightCurve = curve ?? { v: 1, stepS: CURVE_STEP_S, g: trace.bar.map(() => null) }
+  return { ...base, bar: trace.bar.slice(), mf: trace.mf.slice(), prog: trace.prog }
+}
+
+/** Whether a curve has any weight in it at all, as against being a shot's pressure alone. */
+export function hasWeights(curve: WeightCurve): boolean {
+  return curve.g.some((v) => v !== null)
 }
 
 /** The swirls of a stored curve, the ones that make sense; never a reason to refuse the curve. */

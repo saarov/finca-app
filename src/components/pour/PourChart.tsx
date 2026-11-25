@@ -76,6 +76,13 @@ export interface PourChartProps {
   endMarkG?: number | null
   /** Draw the outline in, for a graph arriving as the brew starts. */
   drawIn?: boolean
+  /**
+   * An espresso machine's pump pressure, bar, one per step of `stepS`
+   * (lib/machineSession.tsx). Drawn as a thin water-blue line on a scale of
+   * its own, nought to twelve bar up the same height, with its peak written
+   * over it: the copper line stays the weight, as it is everywhere.
+   */
+  pressure?: readonly (number | null)[]
 }
 
 const PAD = { top: 24, bottom: 22, left: 4 }
@@ -102,6 +109,8 @@ function swirlWave(cx: number, cy: number): string {
 
 const MARK_LINE = 15
 const TICK_ROOM = 34
+/** The pressure scale's top: a shot runs at nine, and a little room over it. */
+const PRESSURE_TOP_BAR = 12
 
 interface Reading {
   s: number
@@ -124,6 +133,7 @@ export function PourChart({
   swirls = [],
   endMarkG = null,
   drawIn = false,
+  pressure = [],
 }: PourChartProps) {
   // No debounce: the first measurement is the first frame the graph can be
   // drawn in, and holding it back 300ms would open every brew on a blank box.
@@ -325,6 +335,15 @@ export function PourChart({
     }
   })
 
+  // The pressure line, and its peak, the one figure on it worth writing.
+  const pressureTop = Math.max(PRESSURE_TOP_BAR, ...pressure.map((v) => v ?? 0))
+  const yBar = (bar: number) => plotBottom - (Math.max(0, bar) / pressureTop) * (plotBottom - plotTop)
+  const pressurePoints = pressure.map((bar, i) => ({ s: i * stepS, bar }))
+  let peak: { s: number; bar: number } | null = null
+  for (const point of pressurePoints) {
+    if (point.bar !== null && (peak === null || point.bar > peak.bar)) peak = { s: point.s, bar: point.bar }
+  }
+
   const playX = playheadS === null ? null : x(playheadS)
   const dot = lastReading
     ? { x: x(lastReading.s), y: yReading(lastReading.g), fill: 'var(--accent)' }
@@ -443,6 +462,33 @@ export function PourChart({
               strokeLinejoin="round"
               strokeLinecap="round"
             />
+          )}
+
+          {peak && peak.bar > 0 && (
+            <>
+              <LinePath<{ s: number; bar: number | null }>
+                data={pressurePoints}
+                x={(d) => x(d.s)}
+                y={(d) => yBar(d.bar ?? 0)}
+                defined={(d) => d.bar !== null}
+                curve={curveMonotoneX}
+                stroke="var(--water)"
+                strokeWidth={1.75}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              <text
+                x={Math.min(Math.max(x(peak.s), plotLeft + 24), plotRight - 24)}
+                y={Math.max(11, yBar(peak.bar) - 8)}
+                textAnchor="middle"
+                className="tnum"
+                fontSize={11}
+                fontWeight={500}
+                fill="var(--water)"
+              >
+                {peak.bar.toFixed(1)} bar
+              </text>
+            </>
           )}
 
           {/* A swirl: a short wave over the line where the brewer was spun.

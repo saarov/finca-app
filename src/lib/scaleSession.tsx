@@ -110,6 +110,12 @@ interface ScaleValue {
   curve: () => WeightCurve | null
   /** Steps recorded so far, for drawing live. Changes identity as it grows. */
   liveSteps: readonly (number | null)[]
+  /**
+   * Every weight reading as it arrives, for whatever needs them faster than a
+   * render: the espresso machine's stop-by-weight (lib/machineSession.tsx).
+   * Returns the way to stop listening.
+   */
+  listen: (listener: (at: number, grams: number) => void) => () => void
 }
 
 const DEVICE_KEY = 'scale:device'
@@ -286,6 +292,7 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   const swirlNow = useRef<SwirlKind | null>(null)
 
   const recorder = useRef(new CurveRecorder())
+  const listeners = useRef(new Set<(at: number, grams: number) => void>())
   const recordingFor = useRef<number | null>(null)
   const lastPersist = useRef(0)
   const lastLiveUpdate = useRef(0)
@@ -377,6 +384,7 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
     // Same tenth, same state: React skips the render, so a scale sitting
     // still costs nothing however often it reports.
     setGrams(g)
+    for (const listener of listeners.current) listener(now, g)
 
     if (tareUntil.current !== null) {
       if (now > tareUntil.current) {
@@ -747,6 +755,12 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
   }, [running])
 
   const curve = useCallback(() => recorder.current.curve(), [])
+  const listen = useCallback((listener: (at: number, grams: number) => void) => {
+    listeners.current.add(listener)
+    return () => {
+      listeners.current.delete(listener)
+    }
+  }, [])
 
   const value = useMemo<ScaleValue>(
     () => ({
@@ -778,8 +792,9 @@ export function ScaleSessionProvider({ children }: { children: ReactNode }) {
       swirlSeen,
       curve,
       liveSteps,
+      listen,
     }),
-    [status, device, grams, flow, battery, error, connect, choose, disconnect, forget, tare, autoStart, setAutoStart, autoStop, setAutoStop, autoStopped, cup, setCup, setCupTare, cupTaredAt, keepBrewing, waiting, arm, disarm, swirls, swirlSeen, curve, liveSteps],
+    [status, device, grams, flow, battery, error, connect, choose, disconnect, forget, tare, autoStart, setAutoStart, autoStop, setAutoStop, autoStopped, cup, setCup, setCupTare, cupTaredAt, keepBrewing, waiting, arm, disarm, swirls, swirlSeen, curve, liveSteps, listen],
   )
 
   return <ScaleContext.Provider value={value}>{children}</ScaleContext.Provider>

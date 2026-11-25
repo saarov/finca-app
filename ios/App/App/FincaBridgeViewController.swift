@@ -4,7 +4,7 @@ import Capacitor
 /// Capacitor's web view, with Finca's own plugins added to it.
 ///
 /// Plugins from npm are found by `cap sync` and registered on their own. The
-/// two here live in the app target rather than in a package, because they are
+/// three here live in the app target rather than in a package, because they are
 /// a few dozen lines each and only this app will ever use them — so they are
 /// registered by hand, which is what this subclass is for. The page sees them
 /// under their `jsName`, exactly as it sees the Bluetooth plugin, and
@@ -13,6 +13,7 @@ class FincaBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(HapticsPlugin())
         bridge?.registerPluginInstance(LiveActivityPlugin())
+        bridge?.registerPluginInstance(MachinePlugin())
 
         // iOS 26 gave every scroll view a "scroll edge effect": a soft fade
         // drawn under the status bar so content scrolling up behind it stays

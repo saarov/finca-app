@@ -26,8 +26,10 @@ import { StageTicker } from '../components/StageTicker'
 import { PourGraph } from '../components/PourGraph'
 import { prefetchPourChart } from '../components/pour/PourChartFrame'
 import { ScalePanel } from '../components/ScalePanel'
+import { MachineCard } from '../components/MachineCard'
 import { useBrewSession } from '../lib/brewSession'
 import { useScale } from '../lib/scaleSession'
+import { useMachine } from '../lib/machineSession'
 import { NUDGE_FOR_S, afterPours, swirlNudges } from '../lib/swirlNudge'
 import { CURVE_STEP_S } from '../lib/scale/curve'
 import type { SwirlKind } from '../lib/scale/swirl'
@@ -105,12 +107,14 @@ export function Brew() {
 
   const leadIn = useLeadIn(startDelayS, timer.start)
   const scale = useScale()
+  const machine = useMachine()
 
   // The scale stopped the brew: straight to the log, as Stop does. Opened
   // here rather than by the scale, which lives above the router; a stop that
   // happened on another tab opens it on the way back. Taken back (the
   // dripper back on, or Keep brewing), the sheet it opened closes again.
-  const stoppedAt = scale.autoStopped?.at ?? null
+  // The espresso machine ending its shot does the same.
+  const stoppedAt = scale.autoStopped?.at ?? machine.shotEnded?.at ?? null
   const openedForStop = useRef<number | null>(null)
   useEffect(() => {
     if (stoppedAt !== null) {
@@ -155,9 +159,16 @@ export function Brew() {
   const elapsedS = timer.elapsedMs / 1000
   // One Start, for the button on the tab and the one at the foot of the
   // overview.
+  //
+  // With the espresso machine connected and ready, Start is the machine's:
+  // it tares the scale and runs the program, and the clock starts when the
+  // pump does (lib/machineSession.tsx). Not ready — off, empty, another app
+  // on it — and Start times the shot by hand as it always has.
+  const machineStarts = setup.method === 'espresso' && machine.ready
   const start = () => {
     primeAudio()
-    if (startsOnPour) scale.arm()
+    if (machineStarts) void machine.begin()
+    else if (startsOnPour) scale.arm()
     else leadIn.begin()
   }
 
@@ -253,6 +264,18 @@ export function Brew() {
   useEffect(() => {
     if (timedStaged) prefetchPourChart()
   }, [timedStaged])
+
+  // The espresso machine's pressure, under the clock, while it pulls the shot.
+  const shotFigures =
+    machine.shot && timer.started && machine.reading ? (
+      <ShotFigures
+        bar={machine.reading.bar}
+        flowMl={machine.reading.flowMl}
+        volumeMl={machine.reading.volumeMl}
+        withScale={scale.status === 'on'}
+        running={timer.running}
+      />
+    ) : null
 
   // What the face says under its numerals: the count-in, the wait for the
   // first pour, or the stage the brew is in.
@@ -364,6 +387,7 @@ export function Brew() {
             underneath is the same either way. */}
         {scale.status === 'on' ? (
           <ScaleFace
+            shot={shotFigures}
             grams={scale.grams}
             flow={scale.flow}
             battery={scale.battery}
@@ -383,6 +407,7 @@ export function Brew() {
           </ScaleFace>
         ) : (
           <TimerFace
+            shot={shotFigures}
             elapsedMs={timer.elapsedMs}
             targetS={targetS}
             overTarget={overTarget}
@@ -397,6 +422,8 @@ export function Brew() {
         )}
 
         <ScalePanel />
+
+        {setup.method === 'espresso' && machine.device && !timer.started && <MachineCard />}
 
         {/* Every stage, not just the current one: if the timing has drifted
             the weight to pour to still has to be readable. A timed plan is
@@ -483,6 +510,9 @@ export function Brew() {
           timer={timer}
           leadIn={leadIn}
           waitingForPour={scale.waiting}
+          startingShot={machine.starting}
+          machineShot={machine.shot}
+          onStopShot={machine.end}
           onStart={start}
           // Only where there is a plan of pours to go over (lib/brewGuide.ts).
           onOverview={hasOverview(setup) ? () => setOverviewing(true) : undefined}
@@ -854,6 +884,7 @@ function useRecently(at: number | null, ms: number): boolean {
 /* -------------------------------------------------------------------------- */
 
 function TimerFace({
+  shot = null,
   elapsedMs,
   targetS,
   overTarget,
@@ -875,6 +906,8 @@ function TimerFace({
   leadInTotal?: number
   /** Waiting on the scale for the first pour: ready, not yet running. */
   poised?: boolean
+  /** The espresso machine's figures, under the clock while it pulls a shot. */
+  shot?: React.ReactNode
   children: React.ReactNode
 }) {
   const waking = useJustBecame(started, 460)
@@ -908,6 +941,8 @@ function TimerFace({
       >
         {leadIn !== null ? leadIn : formatElapsed(elapsedMs)}
       </div>
+
+      {shot}
 
       <TimerTrack
         fill={fill}
@@ -968,6 +1003,7 @@ function trackFill(
  * brew and out of the way during it.
  */
 function ScaleFace({
+  shot = null,
   grams,
   flow,
   battery,
@@ -1000,6 +1036,8 @@ function ScaleFace({
   leadIn?: number | null
   leadInTotal?: number
   poised?: boolean
+  /** The espresso machine's figures, under the clock and the flow while it pulls a shot. */
+  shot?: React.ReactNode
   children: React.ReactNode
 }) {
   const waking = useJustBecame(started, 460)
@@ -1092,6 +1130,8 @@ function ScaleFace({
         </div>
       </div>
 
+      {shot}
+
       <TimerTrack
         fill={fill}
         shown={targetS !== null || counting}
@@ -1103,6 +1143,46 @@ function ScaleFace({
       <div className="mt-4 min-h-[3rem]">{children}</div>
       {error && <p className="mt-1.5 text-center text-caption text-muted">{error}</p>}
     </section>
+  )
+}
+
+/**
+ * The espresso machine's half of a shot, under whichever face is up: the
+ * pump pressure, and either the water through or the flow.
+ *
+ * A row of its own rather than a third numeral beside the clock and the
+ * flow: at the hero size three figures do not fit across a phone, and
+ * pressure is read at a glance, not chased the way the weight is. So it is a
+ * size down, in the same two halves as the pair above, so neither moves when
+ * the other gains a digit. With a scale, the flow above is grams in the cup,
+ * and the second half is what the machine has pushed through; without one,
+ * the machine's own flow stands in for it.
+ */
+function ShotFigures({
+  bar,
+  flowMl,
+  volumeMl,
+  withScale,
+  running,
+}: {
+  bar: number
+  flowMl: number
+  volumeMl: number
+  withScale: boolean
+  running: boolean
+}) {
+  const tone = running ? 'text-ink' : 'text-faint'
+  return (
+    <div aria-label="Shot" role="group" className="mt-3 grid grid-cols-2 items-baseline text-center">
+      <div className={`tnum font-display text-title leading-none ${tone}`}>
+        {bar.toFixed(1)}
+        <span className="text-caption text-muted"> bar</span>
+      </div>
+      <div className={`tnum font-display text-title leading-none ${tone}`}>
+        {withScale ? volumeMl.toFixed(0) : flowMl.toFixed(1)}
+        <span className="text-caption text-muted">{withScale ? ' ml through' : ' ml/s'}</span>
+      </div>
+    </div>
   )
 }
 
@@ -1339,6 +1419,9 @@ function Controls({
   timer,
   leadIn,
   waitingForPour,
+  startingShot = false,
+  machineShot = false,
+  onStopShot,
   onStart,
   onStopWaiting,
   onFinish,
@@ -1353,6 +1436,12 @@ function Controls({
   leadIn: { remaining: number | null; cancel: () => void }
   /** Start was pressed with a scale connected; the first pour starts the clock. */
   waitingForPour: boolean
+  /** Start asked the espresso machine for a shot and the pump has not run yet. */
+  startingShot?: boolean
+  /** The brew on the clock is a shot the machine is pulling: there is no pausing a pump. */
+  machineShot?: boolean
+  /** Stops the machine's shot. */
+  onStopShot?: () => void
   onStart: () => void
   /** Stops waiting for the pour — and starts the clock by hand, if asked to. */
   onStopWaiting: (startNow: boolean) => void
@@ -1390,13 +1479,35 @@ function Controls({
   if (!timer.started) {
     return (
       <div className="mt-6">
-        <Button variant="primary" full onClick={onStart} className="py-3.5">
-          Start
+        <Button variant="primary" full onClick={onStart} disabled={startingShot} className="py-3.5">
+          {startingShot ? 'Starting the shot…' : 'Start'}
         </Button>
         {/* Under Start, because it is for the moment before it; see the
             tile for why it is a tile. In Work mode it is on the coffee's
             card instead, so it is not here twice. */}
         {onOverview && !work && <OverviewTile onOpen={onOverview} />}
+      </div>
+    )
+  }
+
+  // A machine's shot has one way to end it, and no pausing: the pump either
+  // runs or it does not, and the machine ending the shot by itself opens the
+  // log the same way this does.
+  if (timer.running && machineShot) {
+    return (
+      <div className={`mt-5 ${waking ? 'controls-in' : ''}`}>
+        <Button
+          variant="primary"
+          full
+          className="py-3.5"
+          onClick={() => {
+            onStopShot?.()
+            timer.pause()
+            if (!work) onFinish()
+          }}
+        >
+          Stop
+        </Button>
       </div>
     )
   }

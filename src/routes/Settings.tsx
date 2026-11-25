@@ -10,6 +10,8 @@ import { IconChevron } from '../components/Icons'
 import { deleteAccount } from '../lib/db'
 import { GrindersSettings } from '../components/GrindersSettings'
 import { ScaleSettings } from '../components/ScaleSettings'
+import { MachineSettings } from '../components/MachineSettings'
+import { nativeApp } from '../lib/native'
 import { formatVersion } from '../lib/format'
 import {
   START_DELAY_OPTIONS,
@@ -113,6 +115,17 @@ export function Settings() {
         <SectionHeading>Scale</SectionHeading>
         <ScaleSettings />
       </section>
+
+      {/* Only in the iOS app: nothing else can reach the machine, and the app
+          is the owner's alone, so a section about one espresso machine in
+          everybody's Settings would be an advert for something they cannot
+          use. */}
+      {nativeApp() && (
+        <section id="machine" className="mt-9 scroll-mt-24">
+          <SectionHeading>Espresso machine</SectionHeading>
+          <MachineSettings />
+        </section>
+      )}
 
       <section id="grinders" className="mt-9 scroll-mt-24">
         <SectionHeading>Grinders</SectionHeading>

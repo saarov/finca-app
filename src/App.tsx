@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect } from 'react'
 import { AuthProvider, useAuth } from './lib/auth'
 import { BrewSessionProvider } from './lib/brewSession'
 import { ScaleSessionProvider } from './lib/scaleSession'
+import { MachineSessionProvider } from './lib/machineSession'
 import { BrewActivity } from './lib/brewActivity'
 import { isConfigured } from './lib/supabase'
 import { BottomNav } from './components/BottomNav'
@@ -97,6 +98,9 @@ function Gate() {
   return (
     <BrewSessionProvider>
       <ScaleSessionProvider>
+        {/* The espresso machine, in the iOS app; inside the scale's session
+            because stopping a shot by weight reads the scale. */}
+        <MachineSessionProvider>
         {/* The brew on the iOS Lock Screen. Draws nothing here. */}
         <BrewActivity />
         {/* Keyed on the path so each screen plays its entrance. The chrome —
@@ -148,6 +152,7 @@ function Gate() {
             thing it must know before appearing is whether a brew is running. */}
         <NoticeSheet />
         <BottomNav />
+        </MachineSessionProvider>
       </ScaleSessionProvider>
     </BrewSessionProvider>
   )

@@ -36,7 +36,8 @@ import { CoffeePicker, CoffeeThumb } from '../components/CoffeePicker'
 import { usePhotoUrls } from '../lib/usePhotoUrls'
 import { useBrewSession } from '../lib/brewSession'
 import { useScale } from '../lib/scaleSession'
-import { finalGrams } from '../lib/scale/curve'
+import { useMachine } from '../lib/machineSession'
+import { finalGrams, withMachine } from '../lib/scale/curve'
 import { METHODS, iceSplit, stripStageTimes, targetWaterG } from '../lib/methods'
 import { createBag, createBrew, lastGrindForMethod, listCoffees, type LastGrind } from '../lib/db'
 import { activeGrinders, grinderFor, useGrinders } from '../lib/grinders'
@@ -77,6 +78,7 @@ export function BrewFinish({
 }) {
   const { setup, timer, clear } = useBrewSession()
   const scale = useScale()
+  const machine = useMachine()
   const def = METHODS[setup.method]
   const iced = setup.iced && def.supportsIce
 
@@ -186,7 +188,9 @@ export function BrewFinish({
     // Generated here rather than by the database, so that a save which is
     // queued and replayed later cannot land twice.
     const brewId = newBrewId()
-    const weightCurve = scale.curve()
+    // The scale's curve, with the machine's pressure and flow laid in when
+    // the machine pulled this shot.
+    const weightCurve = withMachine(scale.curve(), machine.trace())
     const row = {
       id: brewId,
       method: setup.method,
