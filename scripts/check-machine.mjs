@@ -339,6 +339,11 @@ await card.getByText('Group').waitFor({ timeout: 5000 })
 check(await card.getByText('92.9°').isVisible().catch(() => false), 'the card shows the group temperature')
 check(await card.getByText('1.2 bar').isVisible().catch(() => false), 'and the steam pressure')
 check(await card.getByRole('button', { name: 'P1' }).isVisible(), 'and the program to run')
+const pill = page.getByRole('link', { name: 'Scale connected, YOU-TEST connected' })
+check(await pill.isVisible().catch(() => false), 'the header pill names the scale and the machine as connected')
+check((await pill.innerText().catch(() => '')).trim() === 'Connected', 'and says so in one word')
+await page.evaluate(() => window.scrollTo(0, 0))
+await snap('header')
 check(!(await page.getByText('Start will only time the shot').isVisible().catch(() => false)), 'and is ready')
 
 console.log('\nThe recipe’s temperature')
@@ -431,7 +436,8 @@ if (savedRow) {
   check(/First drops\s+0:0[4-6]/.test(facts), `with when the first drops came (${facts.match(/First drops\s+\S+/)?.[0]})`)
   // Three bar for three seconds, then up at three bar a second: up to
   // pressure (four fifths of nine) at about 4.4 s, the ramp counted in.
-  check(/Pre-infusion\s+4 s at 3\.\d bar/.test(facts), `the pre-infusion (${facts.match(/Pre-infusion\s+[^\n]+/)?.[0]?.replace(/\s+/g, ' ')})`)
+  // (four or five, by where the half-second steps fall on the fake's frames).
+  check(/Pre-infusion\s+[45] s at 3\.\d bar/.test(facts), `the pre-infusion (${facts.match(/Pre-infusion\s+[^\n]+/)?.[0]?.replace(/\s+/g, ' ')})`)
   check(/Program\s+P2/.test(facts), 'and the program')
   await snap('history')
 }

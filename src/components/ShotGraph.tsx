@@ -5,7 +5,8 @@ import { useAsync } from '../lib/useAsync'
 import { previousShot } from '../lib/machine/shots'
 import type { BrewSetup } from '../lib/brewSession'
 
-const SHOT_GRAPH_H = 132
+/** Tall, since it is the middle of the screen while the shot pulls. */
+const SHOT_GRAPH_H = 184
 
 /**
  * The shot as it pulls, on the Brew tab: the weight in the cup (copper, when
@@ -13,6 +14,9 @@ const SHOT_GRAPH_H = 132
  * with the last shot pulled drawn dashed under both — of the same coffee when
  * the tab knows which coffee this is, which it does for a suggested recipe of
  * one on the shelf, and otherwise the last shot of any.
+ *
+ * It stands between the shot's figures and Stop (`MachineShotFace` in
+ * Brew.tsx keeps the figures small to leave it the room).
  *
  * The same drawing as the saved shot in History (`pour/PourChart`), so the
  * graph pulled against is the graph found afterwards. Its right-hand mark is
@@ -55,7 +59,7 @@ export function ShotGraph({
   )
 
   return (
-    <div className="mt-4">
+    <div className="mt-5">
       <PourChartFrame
         label={`The shot so far, against the last one: ${(grams.filter((g) => g !== null).at(-1) ?? 0).toFixed(1)} grams of ${yieldG}`}
         height={SHOT_GRAPH_H}

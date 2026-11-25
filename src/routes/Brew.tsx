@@ -28,6 +28,7 @@ import { prefetchPourChart } from '../components/pour/PourChartFrame'
 import { ScalePanel } from '../components/ScalePanel'
 import { MachineCard } from '../components/MachineCard'
 import { ShotGraph } from '../components/ShotGraph'
+import { ConnectionPill } from '../components/ConnectionPill'
 import { useBrewSession } from '../lib/brewSession'
 import { useScale } from '../lib/scaleSession'
 import { useMachine } from '../lib/machineSession'
@@ -269,17 +270,9 @@ export function Brew() {
     if (timedStaged || shotGraphLikely) prefetchPourChart()
   }, [timedStaged, shotGraphLikely])
 
-  // The espresso machine's pressure, under the clock, while it pulls the shot.
-  const shotFigures =
-    machine.shot && timer.started && machine.reading ? (
-      <ShotFigures
-        bar={machine.reading.bar}
-        flowMl={machine.reading.flowMl}
-        volumeMl={machine.reading.volumeMl}
-        withScale={scale.status === 'on'}
-        running={timer.running}
-      />
-    ) : null
+  // A shot the espresso machine is pulling has a face of its own: smaller
+  // figures, so the live graph can stand in the middle of the screen.
+  const machineShotOn = machine.shot && timer.started
 
   // What the face says under its numerals: the count-in, the wait for the
   // first pour, or the stage the brew is in.
@@ -319,9 +312,13 @@ export function Brew() {
         title="Finca"
         mark={egg.mark}
         action={
-          <Link to="/settings" aria-label="Settings" className="-m-0.5 block p-3 text-muted">
-            <IconSettings className="h-5 w-5" />
-          </Link>
+          <div className="flex items-center gap-1">
+            {/* The scale and the machine, connected or not, beside Settings. */}
+            <ConnectionPill />
+            <Link to="/settings" aria-label="Settings" className="-m-0.5 block p-3 text-muted">
+              <IconSettings className="h-5 w-5" />
+            </Link>
+          </div>
         }
       >
         {/* Folded away once the clock runs, with the setup under it. Every
@@ -403,9 +400,34 @@ export function Brew() {
             the big numeral and the clock stands beside the flow under it.
             Without one it is the clock's, as it always was. What is said
             underneath is the same either way. */}
-        {scale.status === 'on' ? (
+        {machineShotOn ? (
+          <>
+            <MachineShotFace
+              grams={scale.status === 'on' ? scale.grams : null}
+              flowG={scale.status === 'on' ? scale.flow : null}
+              yieldG={recipeWater}
+              elapsedMs={timer.elapsedMs}
+              bar={machine.reading?.bar ?? 0}
+              flowMl={machine.reading?.flowMl ?? 0}
+              volumeMl={machine.reading?.volumeMl ?? 0}
+              running={timer.running}
+              overTarget={overTarget}
+            />
+            {/* The shot drawn as it pulls, over the last one, in the middle
+                of the screen: between the figures and Stop, which the face
+                above is kept small enough to leave in reach. */}
+            <ShotGraph
+              setup={setup}
+              elapsedS={elapsedS}
+              yieldG={recipeWater}
+              targetS={targetS}
+              grams={scale.status === 'on' ? scale.liveSteps : []}
+              pressure={machine.liveBar}
+              over={overTarget}
+            />
+          </>
+        ) : scale.status === 'on' ? (
           <ScaleFace
-            shot={shotFigures}
             grams={scale.grams}
             flow={scale.flow}
             battery={scale.battery}
@@ -425,7 +447,6 @@ export function Brew() {
           </ScaleFace>
         ) : (
           <TimerFace
-            shot={shotFigures}
             elapsedMs={timer.elapsedMs}
             targetS={targetS}
             overTarget={overTarget}
@@ -539,21 +560,6 @@ export function Brew() {
           onFinish={() => setFinishing(true)}
           work={work}
         />
-
-        {/* The machine's shot, drawn as it pulls, over the last one. Under
-            Stop, not above it: the button that ends a running pump stays
-            where it is, in reach, and the graph is what scrolls. */}
-        {machine.shot && timer.started && (
-          <ShotGraph
-            setup={setup}
-            elapsedS={elapsedS}
-            yieldG={recipeWater}
-            targetS={targetS}
-            grams={scale.status === 'on' ? scale.liveSteps : []}
-            pressure={machine.liveBar}
-            over={overTarget}
-          />
-        )}
 
         {/* Editable at every point in the brew — an explicit requirement. */}
         <section className="mt-8 rounded-lg bg-surface p-5 shadow-sm">
@@ -915,7 +921,6 @@ function useRecently(at: number | null, ms: number): boolean {
 /* -------------------------------------------------------------------------- */
 
 function TimerFace({
-  shot = null,
   elapsedMs,
   targetS,
   overTarget,
@@ -937,8 +942,6 @@ function TimerFace({
   leadInTotal?: number
   /** Waiting on the scale for the first pour: ready, not yet running. */
   poised?: boolean
-  /** The espresso machine's figures, under the clock while it pulls a shot. */
-  shot?: React.ReactNode
   children: React.ReactNode
 }) {
   const waking = useJustBecame(started, 460)
@@ -972,8 +975,6 @@ function TimerFace({
       >
         {leadIn !== null ? leadIn : formatElapsed(elapsedMs)}
       </div>
-
-      {shot}
 
       <TimerTrack
         fill={fill}
@@ -1034,7 +1035,6 @@ function trackFill(
  * brew and out of the way during it.
  */
 function ScaleFace({
-  shot = null,
   grams,
   flow,
   battery,
@@ -1067,8 +1067,6 @@ function ScaleFace({
   leadIn?: number | null
   leadInTotal?: number
   poised?: boolean
-  /** The espresso machine's figures, under the clock and the flow while it pulls a shot. */
-  shot?: React.ReactNode
   children: React.ReactNode
 }) {
   const waking = useJustBecame(started, 460)
@@ -1161,8 +1159,6 @@ function ScaleFace({
         </div>
       </div>
 
-      {shot}
-
       <TimerTrack
         fill={fill}
         shown={targetS !== null || counting}
@@ -1178,40 +1174,78 @@ function ScaleFace({
 }
 
 /**
- * The espresso machine's half of a shot, under whichever face is up: the
- * pump pressure, and either the water through or the flow.
+ * The face while the espresso machine pulls a shot.
  *
- * A row of its own rather than a third numeral beside the clock and the
- * flow: at the hero size three figures do not fit across a phone, and
- * pressure is read at a glance, not chased the way the weight is. So it is a
- * size down, in the same two halves as the pair above, so neither moves when
- * the other gains a digit. With a scale, the flow above is grams in the cup,
- * and the second half is what the machine has pushed through; without one,
- * the machine's own flow stands in for it.
+ * The scale's face and the clock's are built to be read from the kettle,
+ * every figure at the size of a headline, and a shot has more figures than
+ * a pour-over: the weight, the clock, the flow, the pump's pressure, the
+ * water through. At those sizes they filled the screen and pushed the live
+ * graph under Stop, where it could barely be seen. A shot is watched, not
+ * poured by hand, and the graph is the best picture of it, so this face is
+ * smaller: the weight against the yield the shot is stopping at, and the
+ * rest in a row of four under it. The ratio and recipe lines the other
+ * faces carry are left out; the yield is in the weight's line and marked on
+ * the graph's side. Without a scale the clock takes the weight's place.
+ *
+ * Every figure keeps its own quarter, so none moves when another gains a
+ * digit.
  */
-function ShotFigures({
+function MachineShotFace({
+  grams,
+  flowG,
+  yieldG,
+  elapsedMs,
   bar,
   flowMl,
   volumeMl,
-  withScale,
   running,
+  overTarget,
 }: {
+  /** The scale's reading; null with no scale. */
+  grams: number | null
+  flowG: number | null
+  yieldG: number
+  elapsedMs: number
   bar: number
   flowMl: number
   volumeMl: number
-  withScale: boolean
   running: boolean
+  overTarget: boolean
 }) {
-  const tone = running ? 'text-ink' : 'text-faint'
+  const weighed = grams !== null
+  const clockTone = overTarget ? 'text-overrun' : 'text-ink'
   return (
-    <div aria-label="Shot" role="group" className="mt-3 grid grid-cols-2 items-baseline text-center">
-      <div className={`tnum font-display text-title leading-none ${tone}`}>
-        {bar.toFixed(1)}
-        <span className="text-caption text-muted"> bar</span>
+    <section aria-label="Shot in progress" className="mt-2 text-center">
+      <div
+        className={`tnum font-display leading-none tracking-tight transition-colors duration-(--duration-slow) ${
+          weighed ? 'text-ink' : clockTone
+        }`}
+        style={{ fontSize: 'clamp(3rem, 15vw, 4rem)' }}
+      >
+        {weighed ? grams.toFixed(1) : formatElapsed(elapsedMs)}
+        <span className="ml-2 text-lead tracking-normal text-muted">{weighed ? `of ${round(yieldG, 1)} g` : 's'}</span>
       </div>
-      <div className={`tnum font-display text-title leading-none ${tone}`}>
-        {withScale ? volumeMl.toFixed(0) : flowMl.toFixed(1)}
-        <span className="text-caption text-muted">{withScale ? ' ml through' : ' ml/s'}</span>
+      <div role="group" aria-label="Shot" className={`mt-3 grid gap-1 ${weighed ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        {weighed && <ShotFigure label="Time" value={formatElapsed(elapsedMs)} tone={clockTone} />}
+        <ShotFigure
+          label="Flow"
+          value={(weighed ? (running ? (flowG ?? 0) : 0) : flowMl).toFixed(1)}
+          unit={weighed ? 'g/s' : 'ml/s'}
+        />
+        <ShotFigure label="Pressure" value={bar.toFixed(1)} unit="bar" />
+        <ShotFigure label="Water" value={volumeMl.toFixed(0)} unit="ml" />
+      </div>
+    </section>
+  )
+}
+
+function ShotFigure({ label, value, unit, tone = 'text-ink' }: { label: string; value: string; unit?: string; tone?: string }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-caption text-muted">{label}</div>
+      <div className={`tnum mt-0.5 font-display text-title leading-none ${tone}`}>
+        {value}
+        {unit && <span className="text-caption text-muted"> {unit}</span>}
       </div>
     </div>
   )
