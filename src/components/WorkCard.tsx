@@ -564,7 +564,14 @@ function AboutCoffee({ en, he }: { en: string | null; he: string | null }) {
     <div className="-mx-5 -mb-5 mt-4 border-t border-hairline">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          // Read again on opening, not only on mounting: every coffee's card
+          // is mounted at once in the row, so a language chosen on one would
+          // otherwise not reach the others until the tab was left and
+          // come back to.
+          if (!open) setChosen(savedLang())
+          setOpen((o) => !o)
+        }}
         aria-expanded={open}
         className="press-subtle flex min-h-11 w-full items-center gap-3 px-5 py-3 text-left"
       >

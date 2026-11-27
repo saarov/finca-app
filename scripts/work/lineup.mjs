@@ -241,6 +241,52 @@ export const COFFEES = [
       body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for the heavy, spicy cup this coffee is known for.',
     },
   },
+  // Added 2026-11-27, the two coffees Unico listed after the first fill,
+  // written by hand like the rest at the owner's asking rather than through
+  // the admin screen's suggester. At the end of the list, so a seed of only
+  // these (`--only`) puts them after the coffees already on the bar.
+  {
+    shop_id: 89702,
+    name: 'Bensa Bombe',
+    origin: 'Ethiopia',
+    process: 'Natural',
+    roast: 'Light',
+    flavours: 'Plum, red grape, sugar cane, floral',
+    link: 'https://unicoffee.co.il/product/specialty-coffee-ethiopia-bensa-bombe/',
+    // A plain natural, so the natural's 93–94, as the Bomba de Fruta; the
+    // grind as that coffee's too.
+    temps: { clarity: 94, sweetness: 93, body: 93 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, so the florals lead and the plum and grape stay clean.',
+      sweetness: 'Kasuya’s 4:6 with a small first pour, for the sugar-cane sweetness and the jammy finish.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a winey, jammy cup with more weight.',
+    },
+  },
+  {
+    shop_id: 89695,
+    name: 'Descanso La Palma',
+    origin: 'Colombia',
+    process: 'Natural, aerobic fermentation',
+    roast: 'Light',
+    flavours: 'Red fruit, mandarin, caramel, chocolate',
+    link: 'https://unicoffee.co.il/product/specialty-coffee-colombia-descanso-la-palma/',
+    // A natural fermented with the air let in, which is a gentler thing than
+    // the sealed, anaerobic tanks and thermal shocks the fermented coffees
+    // above went through, so not `fermented`: the low end of the natural's
+    // range rather than down at 90–92.
+    temps: { clarity: 93, sweetness: 92, body: 92 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, to keep the mandarin and red fruit bright over the caramel.',
+      sweetness: 'Kasuya’s 4:6 with a small first pour, for the caramel and the panela at the finish.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a rounder cup with the chocolate deeper.',
+    },
+  },
 ]
 
 const GRIND_NOTE =

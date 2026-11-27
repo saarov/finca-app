@@ -367,4 +367,89 @@ export const ABOUT = {
       ],
     ]),
   },
+
+  // Bensa Bombe. Added 2026-11-27, from Unico's page alone (lot, altitude,
+  // exporter, Nordic Approach's cupping and their "Bildimoo"), plus what is
+  // not in dispute about Sidama and Ethiopian heirloom; nothing about the
+  // washing station or the farmers, since the page names neither.
+  89702: {
+    en: en([
+      [
+        'The place',
+        'The Bombe area of Bensa, in Sidama, southern Ethiopia, grown at 1,993–2,150 m. Sidama has given its name to Ethiopian coffee for generations, and since 2020 it has been a region of its own. Exported by Tariku Kare.',
+      ],
+      [
+        'The variety',
+        'Heirloom: the mix of native landrace arabica on Ethiopian smallholdings, not one named variety.',
+      ],
+      [
+        'The process',
+        'Natural. The whole cherries dry with the fruit still around the bean, which is where the plum and grape come from.',
+      ],
+      [
+        'In the cup',
+        'Intensely floral and winey: plum juice and red grape, a little grape-skin grip, sugar-cane sweetness and a jammy finish that stays. Light roast, 86 points. The lot is Bildimoo #6: Bildimoo is the importer Nordic Approach’s name for a family of flavours in Ethiopian coffee, an Afaan Oromo word for red, clay-like earth.',
+      ],
+    ]),
+    he: he([
+      [
+        'המקום',
+        'אזור בומבה שבבנסה, בסידמו שבדרום אתיופיה, בגובה 1,993–2,150 מטר. סידמו נתנה את שמה לקפה האתיופי במשך דורות, ומאז 2020 היא חבל בפני עצמו. היצואן: Tariku Kare.',
+      ],
+      ['הזן', 'Heirloom: תערובת של זני ערביקה אתיופיים מקוריים שגדלים בחלקות הקטנות, ולא זן אחד מוגדר.'],
+      [
+        'העיבוד',
+        'טבעי. הדובדבנים השלמים מתייבשים כשהפרי עוד עוטף את הפול, ומשם מגיעים השזיף והענבים.',
+      ],
+      [
+        'בכוס',
+        'פרחוני מאוד וייני: מיץ שזיפים וענבים אדומים, מעט מהתחושה של קליפות ענבים, מתיקות של קנה סוכר וסיומת ריבתית שנשארת. קלייה בהירה, 86 נקודות. הלוט הוא Bildimoo #6: כך מכנה היבואן Nordic Approach משפחת טעמים בקפה האתיופי, מילה באורומיפה לאדמת חרסית אדומה.',
+      ],
+    ]),
+  },
+
+  // Descanso La Palma. Added 2026-11-27, from Unico's page (farm, grower,
+  // altitude, variety, process, score, notes, their tip), plus what is
+  // settled about Huila and Castillo. Nothing more about Gonzalo Fernández
+  // or the farm could be said without guessing, so the farm section is short.
+  89695: {
+    en: en([
+      [
+        'The place',
+        'Huila, in southern Colombia, where the Andes split into their eastern and central ranges; in recent years the country’s largest coffee department. Grown at 1,450 m.',
+      ],
+      ['The farm', 'La Palma, Gonzalo Fernández’s farm. Descanso is the name of the lot.'],
+      [
+        'The variety',
+        'Castillo, bred by Cenicafé, Colombia’s coffee research centre, from Caturra and the rust-resistant Timor Hybrid, so that farms could keep growing through leaf rust. Much of Colombia now grows it.',
+      ],
+      [
+        'The process',
+        'Natural with aerobic fermentation: the cherries ferment with air reaching them, then dry with the fruit still on the bean. A gentler fermentation than the sealed, anaerobic kind.',
+      ],
+      [
+        'In the cup',
+        'Red fruit and mandarin over caramel and chocolate, a medium body and citrus acidity, with panela and tropical fruit at the finish. Light roast, 86 points. Unico’s tip: taste it again once it has cooled a little, as the balance between the fruit, the caramel and the chocolate shifts.',
+      ],
+    ]),
+    he: he([
+      [
+        'המקום',
+        'הוילה שבדרום קולומביה, היכן שהאנדים מתפצלים לרכס המזרחי ולרכס המרכזי; בשנים האחרונות מחוז הקפה הגדול במדינה. גדל בגובה 1,450 מטר.',
+      ],
+      ['החווה', 'La Palma, החווה של גונסלו פרננדז. Descanso הוא שם הלוט.'],
+      [
+        'הזן',
+        'קסטיו (Castillo), שפותח ב־Cenicafé, מכון המחקר של הקפה הקולומביאני, מקטורה ומההיבריד של טימור העמיד לחלדון, כדי שהחוות יוכלו להמשיך לגדל גם מול חלדון העלים. חלק גדול מקולומביה מגדל אותו היום.',
+      ],
+      [
+        'העיבוד',
+        'טבעי עם תסיסה אירובית: הדובדבנים תוססים כשאוויר מגיע אליהם, ואז מתייבשים כשהפרי עוד על הפול. תסיסה עדינה יותר מהסוג האנאירובי, במכלים אטומים.',
+      ],
+      [
+        'בכוס',
+        'פירות אדומים ומנדרינה מעל קרמל ושוקולד, גוף בינוני וחמיצות הדרית, עם פאנלה ופירות טרופיים בסיומת. קלייה בהירה, 86 נקודות. הטיפ של Unico: טעמו שוב כשהקפה התקרר מעט, כי האיזון בין הפרי, הקרמל והשוקולד משתנה.',
+      ],
+    ]),
+  },
 }

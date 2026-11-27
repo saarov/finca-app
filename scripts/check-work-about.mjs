@@ -104,11 +104,13 @@ async function open(theme) {
   return { page, context }
 }
 
+// The card in front of the row of coffees: the one that is not inert.
+const inFront = (page) => page.locator('[data-slide]:not([inert])')
+
 async function pick(page, name) {
-  const card = page.getByRole('region', { name: 'Work recipe' })
-  if (await card.isVisible().catch(() => false)) await card.getByRole('button', { name: 'Change' }).click()
-  await page.getByRole('region', { name: 'Coffees' }).getByRole('button', { name: new RegExp(name) }).click()
-  await card.waitFor()
+  const card = inFront(page)
+  await page.getByRole('group', { name: 'Choose a coffee' }).getByRole('button', { name: new RegExp(name) }).click()
+  await page.locator(`[data-slide]:not([inert])[aria-label^="${name}"]`).waitFor()
   return card
 }
 
@@ -191,7 +193,7 @@ for (const theme of ['light', 'dark']) {
     check(/El Diviso/.test(await card.locator('[lang="he"]').last().innerText()), 'and opens in Hebrew, its own text')
 
     await page.reload({ waitUntil: 'networkidle' })
-    const again = page.getByRole('region', { name: 'Work recipe' })
+    const again = inFront(page)
     await again.waitFor()
     await again.getByRole('button', { name: 'About this coffee' }).click()
     check((await again.locator('[lang="he"][dir="rtl"]').count()) === 1, 'Hebrew is kept across a reload')

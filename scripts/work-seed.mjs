@@ -8,6 +8,14 @@
  *                                        already on the bar; nothing else is
  *                                        touched (added for the double bloom,
  *                                        after the first fill)
+ *   node scripts/work-seed.mjs --only 89702,89695 [--send]
+ *                                        only those coffees (Unico's product
+ *                                        ids) and their recipes, for coffees
+ *                                        added to lineup.mjs after the bar was
+ *                                        filled; a new one goes at the end of
+ *                                        the row, one already there keeps its
+ *                                        place, listing and stock, and no other
+ *                                        coffee or recipe is touched
  *
  * Production: the dev server reads the same database, so --send is for when
  * the owner has said so, after the "Work" block of schema.sql is applied.
@@ -37,6 +45,19 @@ const fail = (message) => {
   console.error(message)
   process.exit(1)
 }
+// With --only, those coffees alone. Without it every coffee in the file is
+// written as the first fill wrote it, listed, in stock and in the file's
+// order, which would undo whatever the owner has hidden, reordered or marked
+// out of stock from the admin screen since: fine for the first fill, not for
+// adding two coffees to a bar in use.
+const onlyArg = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null
+const only = onlyArg ? new Set(onlyArg.split(',').map(Number)) : null
+if (only) {
+  const unknown = [...only].filter((id) => !COFFEES.some((c) => c.shop_id === id))
+  if (unknown.length) fail(`Not in lineup.mjs: ${unknown.join(', ')}.`)
+  if (cupArg) fail('--only and --cup do not go together.')
+}
+const chosen = only ? COFFEES.filter((c) => only.has(c.shop_id)) : COFFEES
 
 const read = async (f) => readFile(ROOT + f, 'utf8').catch(() => '')
 const val = (s, k) => s.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]?.trim()
@@ -59,22 +80,36 @@ async function db(path, init = {}) {
   return body
 }
 
-const rows = COFFEES.map((c, position) => ({
-  shop_id: c.shop_id,
-  name: c.name,
-  origin: c.origin,
-  process: c.process,
-  roast: c.roast,
-  flavours: c.flavours,
-  link: c.link,
-  in_stock: true,
-  listed: true,
-  position,
-}))
+// What is already on the bar, for --only: a coffee there keeps its place,
+// listing and stock, and a new one goes after the last.
+const there = only
+  ? await fetch(`${URL_}/rest/v1/work_coffees?select=shop_id,position,listed,in_stock`, { headers }).then((r) =>
+      r.ok ? r.json() : [],
+    )
+  : []
+const thereById = new Map(there.map((c) => [c.shop_id, c]))
+let next = there.reduce((max, c) => Math.max(max, c.position), -1) + 1
+
+const rows = chosen.map((c, i) => {
+  const before = thereById.get(c.shop_id)
+  return {
+    shop_id: c.shop_id,
+    name: c.name,
+    origin: c.origin,
+    process: c.process,
+    roast: c.roast,
+    flavours: c.flavours,
+    link: c.link,
+    in_stock: before ? before.in_stock : true,
+    listed: before ? before.listed : true,
+    position: only ? (before ? before.position : next++) : i,
+  }
+})
 
 if (!send) {
-  for (const c of COFFEES) {
-    console.log(`${c.name} (${c.origin}, shop ${c.shop_id})`)
+  for (const [i, c] of chosen.entries()) {
+    const placed = only ? (thereById.has(c.shop_id) ? ', already on the bar' : `, new, at position ${rows[i].position}`) : ''
+    console.log(`${c.name} (${c.origin}, shop ${c.shop_id}${placed})`)
     for (const cup of cups) {
       const s = suggestionFor(c, cup)
       console.log(`  ${cup.padEnd(9)} ${s.name}: 1:${s.ratio}, ${s.temp_c} °C, EK43 ${s.grind}, ${s.pours.length} pours`)
@@ -85,10 +120,10 @@ if (!send) {
   const answer = await fetch(`${URL_}/rest/v1/work_recipes?select=cup,work_coffees(shop_id)`, { headers })
   const existing = answer.ok ? await answer.json() : []
   if (!answer.ok) console.log('\n(The Work tables are not in the database yet.)')
-  const ours = new Set(COFFEES.map((c) => c.shop_id))
+  const ours = new Set(chosen.map((c) => c.shop_id))
   const replaced = existing.filter((r) => ours.has(r.work_coffees?.shop_id) && cups.includes(r.cup))
   console.log(
-    `\n${COFFEES.length} coffees, ${COFFEES.length * cups.length} recipes.` +
+    `\n${chosen.length} coffees, ${chosen.length * cups.length} recipes.` +
       (replaced.length ? ` ${replaced.length} recipes already there would be replaced.` : ''),
   )
   console.log('Nothing sent. Run with --send to write them.')
@@ -104,7 +139,7 @@ const coffees = cupArg
     })
 const idOf = new Map(coffees.map((c) => [c.shop_id, c.id]))
 
-const recipes = COFFEES.filter((c) => idOf.has(c.shop_id)).flatMap((c) =>
+const recipes = chosen.filter((c) => idOf.has(c.shop_id)).flatMap((c) =>
   cups.map((cup) => ({ coffee_id: idOf.get(c.shop_id), cup, suggestion: suggestionFor(c, cup) })),
 )
 await db('work_recipes?on_conflict=coffee_id,cup', {
