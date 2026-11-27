@@ -350,7 +350,7 @@ export function Brew() {
           {work ? (
             // The overview goes on the card in Work mode, where the coffee
             // and its recipe are read, rather than under Start (see WorkCard).
-            <WorkCard onOverview={hasOverview(setup) ? () => setOverviewing(true) : undefined} />
+            <WorkCard onOverview={() => setOverviewing(true)} />
           ) : (
           <>
           {/* Offline it folds away rather than answering every tap with an

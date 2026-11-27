@@ -168,7 +168,12 @@ for (const theme of ['light', 'dark']) {
 
     // The steps are on the card, once, and open the overview.
     check((await card.getByRole('button', { name: /Go over the steps/ }).count()) === 1, 'Go over the steps is on the card')
-    check((await page.getByRole('button', { name: /Go over the steps/ }).count()) === 1, 'and not under Start as well')
+    // Every coffee's card carries one (the ones not in front are inert), so
+    // "not under Start" is: none outside the row of cards.
+    const outside = await page.evaluate(
+      () => [...document.querySelectorAll('button')].filter((b) => /Go over the steps/.test(b.textContent ?? '') && !b.closest('[data-slide]')).length,
+    )
+    check(outside === 0, 'and not under Start as well')
     const tileTop = await card.getByRole('button', { name: /Go over the steps/ }).evaluate((el) => el.getBoundingClientRect().bottom)
     check(tileTop < 852, `it is in view without scrolling (bottom at ${Math.round(tileTop)} of 852)`)
     if (shots) await page.screenshot({ path: `${shots}/steps-on-card.png` })
@@ -186,7 +191,36 @@ for (const theme of ['light', 'dark']) {
     if (shots) await card.screenshot({ path: `${shots}/two-cups.png` })
     await card.getByRole('button', { name: 'Clarity' }).click()
 
+    // An About left open folds as the swipe starts, so the next card comes in
+    // at its own height rather than stretched to the open one's.
+    const chelchelAbout = page.locator('[data-slide][aria-label^="Yirgacheffe Chelchel"]').getByRole('button', { name: 'About this coffee' })
+    if ((await chelchelAbout.getAttribute('aria-expanded')) !== 'true') await chelchelAbout.click()
+    await page.waitForTimeout(600)
+    await card.evaluate((slide) => {
+      const row = slide.parentElement
+      row.style.scrollSnapType = 'none'
+      row.scrollBy({ left: slide.offsetWidth * 0.4, behavior: 'instant' })
+    })
+    await page.waitForTimeout(200)
+    if (shots) await page.screenshot({ path: `${shots}/about-swiping.png` })
+    await card.evaluate((slide) => {
+      const row = slide.parentElement
+      row.scrollBy({ left: -slide.offsetWidth * 0.4, behavior: 'instant' })
+      row.style.scrollSnapType = ''
+    })
     await pick(page, 'El Diviso')
+    await page.waitForTimeout(600)
+    check(
+      (await page.locator('[data-slide][aria-label^="Yirgacheffe Chelchel"] button[aria-expanded]').getAttribute('aria-expanded')) === 'false',
+      'an open About folds when the card is swiped away',
+    )
+    const gap = await card.evaluate((slide) => {
+      const foot = slide.querySelector('[data-face] > .mt-auto')
+      const above = foot?.previousElementSibling
+      return foot && above ? Math.round(foot.getBoundingClientRect().top - above.getBoundingClientRect().bottom) : null
+    })
+    check(gap !== null && gap < 24, `and the next card arrives at its own height (gap above its About: ${gap} px)`)
+    if (shots) await page.screenshot({ path: `${shots}/about-after-swipe.png` })
     const next = card.getByRole('button', { name: 'About this coffee' })
     check((await next.getAttribute('aria-expanded')) === 'false', 'the next coffee starts closed')
     await next.click()

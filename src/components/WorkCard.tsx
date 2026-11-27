@@ -15,6 +15,7 @@ import {
 } from '../lib/work'
 import { ErrorNote, Label } from './ui'
 import { OverviewTile } from './BrewOverview'
+import { hasOverview } from '../lib/brewGuide'
 import { IconChevron } from './Icons'
 
 /**
@@ -72,6 +73,15 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
   // recipe was already on its card as it came in.
   const [switched, setSwitched] = useState(false)
 
+  // Counts swipes begun, and every card's About folds shut on each: an About
+  // left open kept the whole row its height (the cards stretch to the
+  // tallest), so the next coffee came in as a tall card with a gap down its
+  // middle and its own About pinned to the bottom, and the row only dropped
+  // back once the old card was swiped well away. Folding as the swipe starts
+  // has the row shrink back while the card is still moving, which is the
+  // swipe's own change of state, and the next card arrives at its own size.
+  const [folds, setFolds] = useState(0)
+
   const choose = (recipe: WorkRecipe) => applyRecipe(setupForWorkRecipe(recipe))
 
   // With nothing from the lineup on the tab (the first visit, or a setup
@@ -117,6 +127,7 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
     <CoffeeCarousel
       coffees={coffees}
       index={Math.max(0, index)}
+      onLeave={() => setFolds((n) => n + 1)}
       onSettle={(i) => {
         if (i === index || timer.started) return
         setSwitched(false)
@@ -137,7 +148,8 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
               setSwitched(true)
               choose(option)
             }}
-            onOverview={live ? onOverview : undefined}
+            onOverview={onOverview}
+            fold={folds}
           />
         )
       }}
@@ -171,11 +183,14 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
 function CoffeeCarousel({
   coffees,
   index,
+  onLeave,
   onSettle,
   renderSlide,
 }: {
   coffees: WorkCoffee[]
   index: number
+  /** Once per swipe, as soon as the row moves off the card in front. */
+  onLeave: () => void
   onSettle: (index: number) => void
   renderSlide: (coffee: WorkCoffee, index: number) => React.ReactNode
 }) {
@@ -190,6 +205,12 @@ function CoffeeCarousel({
   // render to see the current coffee.
   const settleRef = useRef(onSettle)
   settleRef.current = onSettle
+  const leaveRef = useRef(onLeave)
+  leaveRef.current = onLeave
+  const indexRef = useRef(index)
+  indexRef.current = index
+  // Whether the row has moved off the card in front since it last settled.
+  const leaving = useRef(false)
 
   // The cards are drawn once per change of the tab, not once per scroll
   // event. `shown` moves as the row scrolls and re-renders this component
@@ -303,10 +324,21 @@ function CoffeeCarousel({
     const settle = () => {
       window.clearTimeout(settleTimer.current)
       if (touching.current) return
+      leaving.current = false
       settleRef.current(nearest())
     }
     const onScroll = () => {
       schedulePaint()
+      // Six pixels off the card in front is a swipe begun, not a wobble of
+      // the snap, nor this component's own scroll to the card already there.
+      const front = slides()[indexRef.current]
+      if (!leaving.current && front) {
+        const rest = front.offsetLeft + front.offsetWidth / 2 - el.clientWidth / 2
+        if (Math.abs(el.scrollLeft - rest) > 6) {
+          leaving.current = true
+          leaveRef.current()
+        }
+      }
       setShown(nearest())
       window.clearTimeout(settleTimer.current)
       settleTimer.current = window.setTimeout(settle, SETTLE_MS)
@@ -415,6 +447,7 @@ function CoffeeSlide({
   fade,
   onChoose,
   onOverview,
+  fold,
 }: {
   coffee: WorkCoffee
   recipe: WorkRecipe
@@ -422,6 +455,8 @@ function CoffeeSlide({
   fade: boolean
   onChoose: (recipe: WorkRecipe) => void
   onOverview?: () => void
+  /** A count that shuts About whenever it moves (see `folds`). */
+  fold: number
 }) {
   // Iced, the water is what is poured and the ice is said beside it, as the
   // Brew tab's own readout does: 168 g poured onto 72 g of ice, not 240 g.
@@ -478,15 +513,18 @@ function CoffeeSlide({
       {/* The steps, on the card rather than under Start as on the ordinary
           Brew tab: at the bar the card is what is read first, and the owner
           wanted the way into them in sight with the coffee, not a scroll
-          below the timer. Only on the card in front, since the overview is
-          of the recipe on the tab. */}
-      {onOverview && <OverviewTile onOpen={onOverview} />}
+          below the timer. On every card, describing that card's recipe, so
+          it comes in with the card: drawn only on the card in front, it
+          appeared a beat after a swipe had stopped, once the recipe had gone
+          on. Only the card in front can be tapped (the others are inert), and
+          by then its recipe is the tab's, which is what the overview opens. */}
+      {onOverview && hasOverview(setup) && <OverviewTile onOpen={onOverview} setup={setup} />}
 
       {/* At the card's foot whatever its height: the cards stretch to the
           tallest in the row, and this stays at the bottom edge of each. */}
       {(coffee.about_en || coffee.about_he) && (
         <div className="mt-auto">
-          <AboutCoffee key={coffee.id} en={coffee.about_en ?? null} he={coffee.about_he ?? null} />
+          <AboutCoffee key={coffee.id} en={coffee.about_en ?? null} he={coffee.about_he ?? null} fold={fold} />
         </div>
       )}
     </>
@@ -546,8 +584,9 @@ function aboutSections(text: string): { title: string | null; body: string[] }[]
  * account. With only one language written, that one is shown and the switch
  * is not.
  */
-function AboutCoffee({ en, he }: { en: string | null; he: string | null }) {
+function AboutCoffee({ en, he, fold }: { en: string | null; he: string | null; fold: number }) {
   const [open, setOpen] = useState(false)
+  useEffect(() => setOpen(false), [fold])
   const [chosen, setChosen] = useState<AboutLang>(savedLang)
   const lang: AboutLang = !he ? 'en' : !en ? 'he' : chosen
   const text = (lang === 'he' ? he : en) ?? ''

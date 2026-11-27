@@ -257,7 +257,7 @@ for (const theme of ['light', 'dark']) {
   }
   await card.getByRole('button', { name: 'Sweetness' }).click()
 
-  await page.getByRole('button', { name: /Go over the steps/ }).click()
+  await card.getByRole('button', { name: /Go over the steps/ }).click()
   const sheet = page.getByRole('dialog')
   await sheet.waitFor()
   const over = await sheet.innerText()

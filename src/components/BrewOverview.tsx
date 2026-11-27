@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
 import { IconChevron, IconDrop, IconIce, IconSuggest } from './Icons'
-import { useBrewSession } from '../lib/brewSession'
+import { useBrewSession, type BrewSetup } from '../lib/brewSession'
 import { guideSources, liveGuide, overviewOf, type GuideNote, type OverviewStep } from '../lib/brewGuide'
 import { formatClock, round } from '../lib/format'
 
@@ -147,8 +147,15 @@ export function BrewOverview({
  * Under Start and not above it: above, it pushed the button down the screen
  * on a short phone, and the button is what the tab is for.
  */
-export function OverviewTile({ onOpen }: { onOpen: () => void }) {
-  const { setup } = useBrewSession()
+/**
+ * `setup` is for a tile describing a recipe that is not on the tab yet: Work
+ * mode's coffees each carry the tile on their card, so it is already there as
+ * a card swipes in rather than appearing once the swipe has settled and the
+ * recipe gone on. Without it, the tab's own setup.
+ */
+export function OverviewTile({ onOpen, setup: shown }: { onOpen: () => void; setup?: BrewSetup }) {
+  const session = useBrewSession()
+  const setup = shown ?? session.setup
   const overview = overviewOf(setup)
   const { guide } = liveGuide(setup)
   const pours = overview.steps.filter((step) => step.pourTo !== null)
