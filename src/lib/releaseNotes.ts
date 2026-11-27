@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.25.1',
+    date: '2026-11-27',
+    notes: [
+      'In Work mode, swipe through the coffees on the bar instead of picking from a list. The cup you chose comes along with you, and Bensa Bombe and Descanso La Palma have joined the lineup.',
+    ],
+  },
+  {
     version: 'v1.25',
     date: '2026-11-25',
     notes: [
