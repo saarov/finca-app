@@ -44,6 +44,15 @@ import { IconChevron } from './Icons'
 
 let lineupSeen: { owner: string | null; list: WorkCoffee[] } | null = null
 
+/**
+ * The country chosen above the coffees, kept here rather than in the card's
+ * state because the card is unmounted while a brew runs (it folds away above
+ * the timer), and a filter that reset after every brew would have to be
+ * chosen again for every cup. Not kept across a reload: it is a way of
+ * finding a coffee on this shift, not a setting.
+ */
+let countrySeen: string | null = null
+
 /** How long the row has to be still before the coffee in front is taken as chosen. */
 const SETTLE_MS = 140
 
@@ -56,10 +65,26 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
   // A coffee with no recipes yet has nothing to put on the tab, so it has no
   // card: one in the row would be a place a swipe could stop where Start
   // would still brew the coffee before it.
-  const coffees = lineup?.filter((coffee) => coffee.work_recipes.length > 0) ?? null
+  const all = lineup?.filter((coffee) => coffee.work_recipes.length > 0) ?? null
 
+  // The countries on the bar, in the bar's own order, for the row of chips
+  // above the cards. A country whose last coffee has been hidden since it was
+  // chosen is simply no longer a choice, and the row reads as All again.
+  const countries = [...new Set((all ?? []).map((coffee) => coffee.origin).filter((o): o is string => !!o))]
+  const [chosenCountry, setChosenCountry] = useState<string | null>(countrySeen)
+  const country = chosenCountry && countries.includes(chosenCountry) ? chosenCountry : null
+  const chooseCountry = (next: string | null) => {
+    countrySeen = next
+    setChosenCountry(next)
+  }
+  const coffees = all && country ? all.filter((coffee) => coffee.origin === country) : all
+
+  // The recipe on the tab is looked for among all the coffees, not only the
+  // country's, so the cup it is in still carries to the next coffee when a
+  // country is chosen that does not include it.
+  const currentRecipe =
+    all?.flatMap((coffee) => coffee.work_recipes).find((r) => r.id === setup.workRecipeId) ?? null
   const index = coffees?.findIndex((coffee) => coffee.work_recipes.some((r) => r.id === setup.workRecipeId)) ?? -1
-  const currentRecipe = index >= 0 ? coffees![index].work_recipes.find((r) => r.id === setup.workRecipeId)! : null
 
   // What each card offers before it is in front: the cup being brewed now, if
   // that coffee has it, else its first. Swiping from the iced recipe of one
@@ -84,15 +109,17 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
 
   const choose = (recipe: WorkRecipe) => applyRecipe(setupForWorkRecipe(recipe))
 
-  // With nothing from the lineup on the tab (the first visit, or a setup
-  // from outside Work mode), the first coffee is put on, since it is the
-  // card in front and Start would otherwise brew something the card does not
-  // say. Never under a brew: the card is folded away then, but a recipe
-  // applied would reset the clock.
-  const first = coffees?.[0]?.work_recipes[0] ?? null
+  // With none of the coffees in the row on the tab (the first visit, a setup
+  // from outside Work mode, or a country just chosen that the coffee on the
+  // tab is not from), the first in the row is put on, in the cup already
+  // chosen where it has it, since it is the card in front and Start would
+  // otherwise brew something the card does not say. Never under a brew: the
+  // card is folded away then, but a recipe applied would reset the clock.
+  const arriving = index === -1 && coffees?.[0] ? offered(coffees[0]) : null
   useEffect(() => {
-    if (index === -1 && first && !timer.started) applyRecipe(setupForWorkRecipe(first))
-  }, [index, first, timer.started, applyRecipe])
+    if (arriving && !timer.started) applyRecipe(setupForWorkRecipe(arriving))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arriving?.id, timer.started, applyRecipe])
 
   if (error && !lineup) {
     return (
@@ -124,36 +151,43 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
   }
 
   return (
-    <CoffeeCarousel
-      coffees={coffees}
-      index={Math.max(0, index)}
-      onLeave={() => setFolds((n) => n + 1)}
-      onSettle={(i) => {
-        if (i === index || timer.started) return
-        setSwitched(false)
-        choose(offered(coffees[i]))
-      }}
-      renderSlide={(coffee, i) => {
-        const live = i === index
-        const recipe = live ? currentRecipe! : offered(coffee)
-        return (
-          <CoffeeSlide
-            coffee={coffee}
-            recipe={recipe}
-            // The card in front reads the tab's own setup, which is what Start
-            // brews; the others read the setup their recipe would make.
-            setup={live ? setup : setupForWorkRecipe(recipe)}
-            fade={live && switched}
-            onChoose={(option) => {
-              setSwitched(true)
-              choose(option)
-            }}
-            onOverview={onOverview}
-            fold={folds}
-          />
-        )
-      }}
-    />
+    <>
+      {countries.length > 1 && <CountryRow countries={countries} selected={country} onChoose={chooseCountry} />}
+      {/* Keyed on the country, so a new choice mounts the row afresh: placed
+          straight on its card rather than gliding there from wherever the
+          last list left it, past coffees that are no longer in it. */}
+      <CoffeeCarousel
+        key={country ?? ''}
+        coffees={coffees}
+        index={Math.max(0, index)}
+        onLeave={() => setFolds((n) => n + 1)}
+        onSettle={(i) => {
+          if (i === index || timer.started) return
+          setSwitched(false)
+          choose(offered(coffees[i]))
+        }}
+        renderSlide={(coffee, i) => {
+          const live = i === index
+          const recipe = live ? currentRecipe! : offered(coffee)
+          return (
+            <CoffeeSlide
+              coffee={coffee}
+              recipe={recipe}
+              // The card in front reads the tab's own setup, which is what Start
+              // brews; the others read the setup their recipe would make.
+              setup={live ? setup : setupForWorkRecipe(recipe)}
+              fade={live && switched}
+              onChoose={(option) => {
+                setSwitched(true)
+                choose(option)
+              }}
+              onOverview={onOverview}
+              fold={folds}
+            />
+          )
+        }}
+      />
+    </>
   )
 }
 
@@ -741,6 +775,80 @@ function Pill({ pill }: { pill: PillBox | null }) {
       }`}
       style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
     />
+  )
+}
+
+/**
+ * The countries on the bar, as chips above the coffees: All, then each
+ * country in the order its first coffee stands on the bar. Choosing one
+ * narrows the row of cards to that country's coffees (see `WorkCard`).
+ *
+ * Chips in a row that scrolls sideways rather than a segmented control like
+ * the recipes': six countries and All are wider than any phone, and a
+ * control that has to shrink its words to fit would not fit the next country
+ * either. The row runs to the screen's edges like the cards under it. The
+ * filled pill slides from one chip to the next, the same pill as the recipe
+ * row's, and the chosen chip is scrolled into view, so a choice at the far
+ * end is not left half under the edge.
+ */
+const ALL = ''
+
+function CountryRow({
+  countries,
+  selected,
+  onChoose,
+}: {
+  countries: string[]
+  selected: string | null
+  onChoose: (country: string | null) => void
+}) {
+  const row = useRef<HTMLDivElement>(null)
+  const id = selected ?? ALL
+  const pill = useSlidingPill(row, id, countries.length + 1)
+  const placed = useRef(false)
+
+  useEffect(() => {
+    const chip = row.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
+    const el = row.current
+    if (!chip || !el) return
+    const left = chip.offsetLeft - 24
+    const right = chip.offsetLeft + chip.offsetWidth + 24 - el.clientWidth
+    const target = el.scrollLeft > left ? left : el.scrollLeft < right ? right : null
+    if (target !== null) el.scrollTo({ left: target, behavior: placed.current ? 'smooth' : 'instant' })
+    placed.current = true
+  }, [id])
+
+  const options: { id: string; label: string }[] = [
+    { id: ALL, label: 'All' },
+    ...countries.map((country) => ({ id: country, label: country })),
+  ]
+
+  return (
+    <div
+      ref={row}
+      role="group"
+      aria-label="Country"
+      className="relative -mx-6 mt-4 flex gap-1.5 overflow-x-auto px-6 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      <Pill pill={pill} />
+      {options.map((option) => {
+        const on = option.id === id
+        return (
+          <button
+            key={option.id}
+            data-id={option.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChoose(option.id === ALL ? null : option.id)}
+            className={`press relative min-h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-caption font-medium transition-colors duration-(--duration-quick) ${
+              on ? 'text-on-accent' : 'bg-raised text-muted'
+            }`}
+          >
+            {option.label}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

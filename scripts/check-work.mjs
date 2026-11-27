@@ -286,6 +286,34 @@ for (const theme of ['light', 'dark']) {
   const after = recipeOf(await onTab())
   check(after?.index === before.index + step && after?.cup === 'sweetness', `the cup is kept across a swipe (${after?.cup})`)
 
+  // The country chips narrow the row, and a country the coffee on the tab is
+  // not from puts its first coffee on, in the same cup.
+  const countryRow = page.getByRole('group', { name: 'Country' })
+  const origins = [...new Set(COFFEES.map((c) => c.origin))]
+  check((await countryRow.getByRole('button').count()) === origins.length + 1, `All and ${origins.length} countries`)
+  const away = LINEUP[after.index].origin === 'Colombia' ? 'Ethiopia' : 'Colombia'
+  await countryRow.getByRole('button', { name: away }).click()
+  await page.waitForTimeout(600)
+  const theirs = COFFEES.filter((c) => c.origin === away).length
+  check((await carousel.locator('[data-slide]').count()) === theirs, `${away} narrows the row to its ${theirs} coffees`)
+  const there = recipeOf(await onTab())
+  check(
+    LINEUP[there?.index]?.origin === away && there?.cup === 'sweetness',
+    `and puts one of them on, in the same cup (${LINEUP[there?.index]?.name}, ${there?.cup})`,
+  )
+  check(
+    (await countryRow.getByRole('button', { name: away }).getAttribute('aria-pressed')) === 'true',
+    'the chip says which country is chosen',
+  )
+  if (shots) {
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: `${shots}/work-country-${theme}.png` })
+  }
+  await countryRow.getByRole('button', { name: 'All' }).click()
+  await page.waitForTimeout(600)
+  check((await carousel.locator('[data-slide]').count()) === COFFEES.length, 'All brings every coffee back')
+  check(recipeOf(await onTab())?.id === there?.id, 'and keeps the coffee that was on')
+
   // Off again, so the e2e account is left as it was found.
   await page.getByRole('link', { name: 'Settings' }).click()
   await page.getByRole('switch', { name: 'Work mode' }).click()
