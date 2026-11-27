@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.25.2',
+    date: '2026-11-27',
+    notes: [
+      'In Work mode, tap a country above the coffees to see only its coffees. Your cup stays as it was, and All brings the whole bar back.',
+    ],
+  },
+  {
     version: 'v1.25.1',
     date: '2026-11-27',
     notes: [
