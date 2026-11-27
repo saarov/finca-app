@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBrewSession, type BrewSetup } from '../lib/brewSession'
 import { useAsync } from '../lib/useAsync'
 import { cacheOwner } from '../lib/readCache'
@@ -180,14 +180,24 @@ function CoffeeCarousel({
   renderSlide: (coffee: WorkCoffee, index: number) => React.ReactNode
 }) {
   const row = useRef<HTMLDivElement>(null)
+  const dots = useRef<HTMLDivElement>(null)
   const [shown, setShown] = useState(index)
   const touching = useRef(false)
   const settleTimer = useRef<number | undefined>(undefined)
+  const frame = useRef(0)
   const placed = useRef(false)
   // The latest handler, so the listeners below need not be rebound on every
   // render to see the current coffee.
   const settleRef = useRef(onSettle)
   settleRef.current = onSettle
+
+  // The cards are drawn once per change of the tab, not once per scroll
+  // event. `shown` moves as the row scrolls and re-renders this component
+  // for the dots; rebuilding nine cards (each working out its recipe's
+  // setup) on every one of those was most of what made the first version
+  // stutter on a phone. `renderSlide` is a new function only when the card
+  // above re-renders, which is when the cards have something new to say.
+  const slideNodes = useMemo(() => coffees.map(renderSlide), [coffees, renderSlide])
 
   const slides = () => Array.from(row.current?.querySelectorAll<HTMLElement>('[data-slide]') ?? [])
 
@@ -210,6 +220,62 @@ function CoffeeCarousel({
 
   const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
+  /**
+   * The motion, drawn from the scroll position itself, once per frame, so it
+   * is exactly as fast as the finger and stops when the finger does: no
+   * animation runs on its own, which is the rule for motion here (it has to
+   * mark a change, and this one is the change of coffee as it happens).
+   *
+   * Each card's distance from the middle, in cards (`p`, -1 to 1), sets:
+   * - its size, down to 92% beside the middle, moved in by what the shrink
+   *   took off so the neighbour's edge still shows past the gap (a plain
+   *   scale pulled the twelve-pixel edge out of sight, and with it the only
+   *   sign that the row swipes);
+   * - its contents' place and strength: they sit up to 24 px further out
+   *   than the card, on its outer side, and fade to 45%, so as a card comes
+   *   in its words trail it and settle a beat after the card does, which
+   *   reads as the coffee coming forward rather than a printed sheet sliding
+   *   past. The card clips them, so they never run over its edge. (The first
+   *   try moved them the other way, ahead of the card, and the incoming
+   *   card's text sat hard against its left edge);
+   * - its dot's length, so the dots stretch from one to the next with the
+   *   swipe instead of jumping across when the middle is passed.
+   * With reduced motion asked for, only the fade and the dots: nothing
+   * changes size or drifts.
+   *
+   * Written to the elements' styles rather than through React state, since
+   * a render per frame is the stutter this replaced.
+   */
+  const paint = () => {
+    frame.current = 0
+    const el = row.current
+    if (!el) return
+    const still = reduceMotion()
+    const mid = el.scrollLeft + el.clientWidth / 2
+    const dotEls = dots.current ? Array.from(dots.current.querySelectorAll<HTMLElement>('[data-dot]')) : []
+    slides().forEach((slide, i) => {
+      const stride = slide.offsetWidth + 12
+      const p = Math.max(-1, Math.min(1, (slide.offsetLeft + slide.offsetWidth / 2 - mid) / stride))
+      const a = Math.abs(p)
+      const scale = 1 - 0.08 * a
+      const inward = (-p * slide.offsetWidth * (1 - scale)) / 2
+      slide.style.transform = still ? '' : `translateX(${inward.toFixed(2)}px) scale(${scale.toFixed(4)})`
+      const face = slide.querySelector<HTMLElement>('[data-face]')
+      if (face) {
+        face.style.transform = still ? '' : `translateX(${(p * 24).toFixed(2)}px)`
+        face.style.opacity = (1 - 0.55 * a).toFixed(3)
+      }
+      const dot = dotEls[i]
+      if (dot) {
+        dot.style.width = `${(6 + 10 * (1 - a)).toFixed(2)}px`
+        dot.dataset.on = a < 0.5 ? 'true' : 'false'
+      }
+    })
+  }
+  const schedulePaint = () => {
+    if (!frame.current) frame.current = requestAnimationFrame(paint)
+  }
+
   const scrollTo = (i: number, smooth: boolean) => {
     const el = row.current
     const slide = slides()[i]
@@ -221,11 +287,13 @@ function CoffeeCarousel({
 
   // Follow the tab: on first showing straight to the coffee in use, with no
   // glide past the ones before it, and afterwards to whichever coffee the
-  // tab says, which after a swipe is the card already in front.
+  // tab says, which after a swipe is the card already in front. Painted at
+  // once, so the first frame already has the side cards drawn back.
   useLayoutEffect(() => {
     scrollTo(index, placed.current)
     placed.current = true
     setShown(index)
+    paint()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, coffees.length])
 
@@ -238,6 +306,7 @@ function CoffeeCarousel({
       settleRef.current(nearest())
     }
     const onScroll = () => {
+      schedulePaint()
       setShown(nearest())
       window.clearTimeout(settleTimer.current)
       settleTimer.current = window.setTimeout(settle, SETTLE_MS)
@@ -259,6 +328,7 @@ function CoffeeCarousel({
       if (el.clientWidth === width) return
       width = el.clientWidth
       scrollTo(nearest(), false)
+      paint()
     })
     el.addEventListener('scroll', onScroll, { passive: true })
     el.addEventListener('scrollend', settle)
@@ -268,6 +338,8 @@ function CoffeeCarousel({
     observer.observe(el)
     return () => {
       window.clearTimeout(settleTimer.current)
+      cancelAnimationFrame(frame.current)
+      frame.current = 0
       el.removeEventListener('scroll', onScroll)
       el.removeEventListener('scrollend', settle)
       el.removeEventListener('touchstart', onTouchStart)
@@ -296,14 +368,19 @@ function CoffeeCarousel({
             aria-roledescription="slide"
             aria-label={many ? `${coffee.name}, ${i + 1} of ${coffees.length}` : coffee.name}
             inert={i !== index}
-            className="flex w-full shrink-0 snap-center snap-always flex-col rounded-lg bg-surface p-5 shadow-sm"
+            className="flex w-full shrink-0 snap-center snap-always flex-col overflow-hidden rounded-lg bg-surface p-5 shadow-sm will-change-transform"
           >
-            {renderSlide(coffee, i)}
+            {/* The card's contents, which drift and fade apart from the card
+                itself (see `paint`); a column, so About still sits at the
+                foot of a stretched card. */}
+            <div data-face className="flex flex-1 flex-col will-change-transform">
+              {slideNodes[i]}
+            </div>
           </div>
         ))}
       </div>
       {many && (
-        <div className="-mt-1 flex justify-center" role="group" aria-label="Choose a coffee">
+        <div ref={dots} className="-mt-1 flex justify-center" role="group" aria-label="Choose a coffee">
           {coffees.map((coffee, i) => (
             <button
               key={coffee.id}
@@ -313,11 +390,14 @@ function CoffeeCarousel({
               onClick={() => scrollTo(i, true)}
               className="press flex min-h-9 min-w-6 items-center justify-center"
             >
+              {/* Its length is set per frame by `paint`; only its colour
+                  eases, so the one in front lights as it arrives. */}
               <span
                 aria-hidden="true"
-                className={`h-1.5 rounded-full transition-[width,background-color] duration-(--duration-quick) ${
-                  i === shown ? 'w-4 bg-accent' : 'w-1.5 bg-faint/50'
-                }`}
+                data-dot
+                data-on={i === index ? 'true' : 'false'}
+                style={{ width: i === index ? 16 : 6 }}
+                className="h-1.5 rounded-full bg-faint/50 transition-colors duration-(--duration-quick) data-[on=true]:bg-accent"
               />
             </button>
           ))}
