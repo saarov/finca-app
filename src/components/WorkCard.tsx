@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { useBrewSession } from '../lib/brewSession'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useBrewSession, type BrewSetup } from '../lib/brewSession'
 import { useAsync } from '../lib/useAsync'
 import { cacheOwner } from '../lib/readCache'
 import { formatClock } from '../lib/format'
@@ -19,43 +19,70 @@ import { IconChevron } from './Icons'
 
 /**
  * The top of the Brew tab in Work mode, where the method row, the suggester
- * and the recipe card are otherwise: the coffees on the bar, and for the one
- * chosen, its cups to choose between.
+ * and the recipe card are otherwise: the coffees on the bar as a row of
+ * cards to swipe through, and on each, its cups to choose between.
  *
  * Choosing puts the recipe on the tab exactly as a saved recipe would, so
  * everything below (the figures, the plan, the overview, Start) is the Brew
- * tab as it always is. Choosing a coffee puts its first cup on straight
- * away, so a coffee and Start is the whole of it on a busy bar; the other
- * cups are one tap.
+ * tab as it always is. Settling on a coffee puts it on straight away, so a
+ * swipe and Start is the whole of it on a busy bar; the other cups are one
+ * tap.
+ *
+ * It was a list behind a "Change" link at first: two taps and a screen of
+ * names to go from one coffee to the next, and the card the list replaced
+ * was gone while it was open. As a carousel the coffee in use is always the
+ * card in front, the next one shows its edge at the side to say there is
+ * more, and the dots under the row say how many and which. A swipe moves one
+ * coffee, never several (`snap-always`), because a flick that sails past
+ * three coffees lands on one nobody chose.
  *
  * The coffee on the tab is read back from the setup (`workRecipeId`), not
- * kept here, so it survives a reload and a trip to Settings, and the list
- * only opens again when asked for.
+ * kept here, so it survives a reload and a trip to Settings, and the row
+ * opens on it.
  */
 
 let lineupSeen: { owner: string | null; list: WorkCoffee[] } | null = null
 
+/** How long the row has to be still before the coffee in front is taken as chosen. */
+const SETTLE_MS = 140
+
 export function WorkCard({ onOverview }: { onOverview?: () => void }) {
-  const { setup, applyRecipe } = useBrewSession()
+  const { setup, timer, applyRecipe } = useBrewSession()
   const { data: fetched, error, reload } = useAsync(listWorkLineup)
   if (fetched) lineupSeen = { owner: cacheOwner(), list: fetched }
   // Last visit's list until this one's arrives, as the recipe card does.
   const lineup = fetched ?? (lineupSeen && lineupSeen.owner === cacheOwner() ? lineupSeen.list : null)
-  const [choosing, setChoosing] = useState(false)
+  // A coffee with no recipes yet has nothing to put on the tab, so it has no
+  // card: one in the row would be a place a swipe could stop where Start
+  // would still brew the coffee before it.
+  const coffees = lineup?.filter((coffee) => coffee.work_recipes.length > 0) ?? null
 
-  const current =
-    lineup
-      ?.flatMap((coffee) => coffee.work_recipes.map((recipe) => ({ coffee, recipe })))
-      .find(({ recipe }) => recipe.id === setup.workRecipeId) ?? null
+  const index = coffees?.findIndex((coffee) => coffee.work_recipes.some((r) => r.id === setup.workRecipeId)) ?? -1
+  const currentRecipe = index >= 0 ? coffees![index].work_recipes.find((r) => r.id === setup.workRecipeId)! : null
 
-  // Set once a recipe is chosen on this card, for the fade below; a coffee
-  // picked from the list shows its card with no fade, as on first showing.
+  // What each card offers before it is in front: the cup being brewed now, if
+  // that coffee has it, else its first. Swiping from the iced recipe of one
+  // coffee to the next is asking for the next one iced, and the card shows
+  // that before it lands, so what was seen is what goes on the tab.
+  const offered = (coffee: WorkCoffee): WorkRecipe =>
+    (currentRecipe && coffee.work_recipes.find((r) => r.cup === currentRecipe.cup)) ?? coffee.work_recipes[0]
+
+  // Set once a recipe is chosen on the card in front, for the fade below; a
+  // coffee arrived at by swiping shows its recipe with no fade, since that
+  // recipe was already on its card as it came in.
   const [switched, setSwitched] = useState(false)
 
-  const choose = (recipe: WorkRecipe) => {
-    applyRecipe(setupForWorkRecipe(recipe))
-    setChoosing(false)
-  }
+  const choose = (recipe: WorkRecipe) => applyRecipe(setupForWorkRecipe(recipe))
+
+  // With nothing from the lineup on the tab (the first visit, or a setup
+  // from outside Work mode), the first coffee is put on, since it is the
+  // card in front and Start would otherwise brew something the card does not
+  // say. Never under a brew: the card is folded away then, but a recipe
+  // applied would reset the clock.
+  const first = coffees?.[0]?.work_recipes[0] ?? null
+  useEffect(() => {
+    if (index === -1 && first && !timer.started) applyRecipe(setupForWorkRecipe(first))
+  }, [index, first, timer.started, applyRecipe])
 
   if (error && !lineup) {
     return (
@@ -71,11 +98,11 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
     )
   }
 
-  if (!lineup) {
+  if (!coffees) {
     return <section className="mt-4 h-40 rounded-lg bg-surface shadow-sm" aria-busy="true" />
   }
 
-  if (lineup.length === 0) {
+  if (coffees.length === 0) {
     return (
       <section className="mt-4 rounded-lg bg-surface p-5 shadow-sm">
         <Label>Work</Label>
@@ -86,72 +113,245 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
     )
   }
 
-  if (!current || choosing) {
-    return (
-      <section className="mt-4 rounded-lg bg-surface shadow-sm" aria-label="Coffees">
-        <div className="flex items-baseline justify-between px-5 pt-4 pb-1">
-          <Label>Which coffee?</Label>
-          {current && (
-            <button
-              type="button"
-              onClick={() => setChoosing(false)}
-              className="press -my-3 min-h-11 px-1 text-caption font-medium text-accent"
-            >
-              Cancel
-            </button>
-          )}
-        </div>
-        <ul>
-          {lineup.map((coffee) => {
-            const first = coffee.work_recipes[0]
-            return (
-              <li key={coffee.id} className="border-t border-hairline first:border-t-0">
-                <button
-                  type="button"
-                  disabled={!first}
-                  onClick={() => {
-                    if (!first) return
-                    setSwitched(false)
-                    choose(first)
-                  }}
-                  className="press flex w-full items-center gap-3 px-5 py-3.5 text-left disabled:opacity-40"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body font-semibold text-ink">{coffee.name}</span>
-                    <span className="mt-0.5 block text-caption text-muted">
-                      {[coffee.origin, coffee.process].filter(Boolean).join(' · ')}
-                    </span>
-                    {coffee.flavours && <span className="mt-0.5 block text-caption text-faint">{coffee.flavours}</span>}
-                  </span>
-                  <IconChevron className="h-4 w-4 shrink-0 text-faint" />
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-    )
+  return (
+    <CoffeeCarousel
+      coffees={coffees}
+      index={Math.max(0, index)}
+      onSettle={(i) => {
+        if (i === index || timer.started) return
+        setSwitched(false)
+        choose(offered(coffees[i]))
+      }}
+      renderSlide={(coffee, i) => {
+        const live = i === index
+        const recipe = live ? currentRecipe! : offered(coffee)
+        return (
+          <CoffeeSlide
+            coffee={coffee}
+            recipe={recipe}
+            // The card in front reads the tab's own setup, which is what Start
+            // brews; the others read the setup their recipe would make.
+            setup={live ? setup : setupForWorkRecipe(recipe)}
+            fade={live && switched}
+            onChoose={(option) => {
+              setSwitched(true)
+              choose(option)
+            }}
+            onOverview={live ? onOverview : undefined}
+          />
+        )
+      }}
+    />
+  )
+}
+
+/**
+ * The row itself: native horizontal scrolling with CSS snap points, so the
+ * swipe is the phone's own, with its momentum and its rubber band, and
+ * nothing here moves a card by hand. Which card is in front is read off the
+ * scroll position, and it is only taken as a choice once the row has been
+ * still for a moment and no finger is on it (`SETTLE_MS`, or `scrollend`
+ * where the browser has it): a coffee applied mid-drag would be a coffee
+ * nobody picked, put on the tab and taken off again a moment later.
+ *
+ * The row runs out to the screen's edges (`-mx-6`, the frame's padding) and
+ * pads itself back in, so each card sits where the old one did and the next
+ * one shows the twelve pixels of its edge past the gap. The cards stretch to
+ * the tallest, so swiping does not move the timer underneath them up and
+ * down by a line of flavour notes; each card's foot (About this coffee) sits
+ * at its bottom.
+ *
+ * The cards not in front are `inert`: their recipe buttons would choose a
+ * cup for a coffee that is not on the tab, and a screen reader would read
+ * five cards as one. A touch on one still swipes, because the row is what
+ * scrolls. The dots are buttons, for a thumb and for anyone who cannot
+ * swipe, and scroll to their card the same way a swipe does, so the choice
+ * is made in one place.
+ */
+function CoffeeCarousel({
+  coffees,
+  index,
+  onSettle,
+  renderSlide,
+}: {
+  coffees: WorkCoffee[]
+  index: number
+  onSettle: (index: number) => void
+  renderSlide: (coffee: WorkCoffee, index: number) => React.ReactNode
+}) {
+  const row = useRef<HTMLDivElement>(null)
+  const [shown, setShown] = useState(index)
+  const touching = useRef(false)
+  const settleTimer = useRef<number | undefined>(undefined)
+  const placed = useRef(false)
+  // The latest handler, so the listeners below need not be rebound on every
+  // render to see the current coffee.
+  const settleRef = useRef(onSettle)
+  settleRef.current = onSettle
+
+  const slides = () => Array.from(row.current?.querySelectorAll<HTMLElement>('[data-slide]') ?? [])
+
+  /** The card whose middle is nearest the row's middle. */
+  const nearest = () => {
+    const el = row.current
+    if (!el) return 0
+    const mid = el.scrollLeft + el.clientWidth / 2
+    let best = 0
+    let distance = Infinity
+    slides().forEach((slide, i) => {
+      const d = Math.abs(slide.offsetLeft + slide.offsetWidth / 2 - mid)
+      if (d < distance) {
+        distance = d
+        best = i
+      }
+    })
+    return best
   }
 
-  const { coffee, recipe } = current
+  const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+  const scrollTo = (i: number, smooth: boolean) => {
+    const el = row.current
+    const slide = slides()[i]
+    if (!el || !slide) return
+    const left = slide.offsetLeft + slide.offsetWidth / 2 - el.clientWidth / 2
+    if (Math.abs(el.scrollLeft - left) < 2) return
+    el.scrollTo({ left, behavior: smooth && !reduceMotion() ? 'smooth' : 'instant' })
+  }
+
+  // Follow the tab: on first showing straight to the coffee in use, with no
+  // glide past the ones before it, and afterwards to whichever coffee the
+  // tab says, which after a swipe is the card already in front.
+  useLayoutEffect(() => {
+    scrollTo(index, placed.current)
+    placed.current = true
+    setShown(index)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, coffees.length])
+
+  useEffect(() => {
+    const el = row.current
+    if (!el) return
+    const settle = () => {
+      window.clearTimeout(settleTimer.current)
+      if (touching.current) return
+      settleRef.current(nearest())
+    }
+    const onScroll = () => {
+      setShown(nearest())
+      window.clearTimeout(settleTimer.current)
+      settleTimer.current = window.setTimeout(settle, SETTLE_MS)
+    }
+    const onTouchStart = () => {
+      touching.current = true
+    }
+    const onTouchEnd = () => {
+      touching.current = false
+      // Momentum carries on past the lift, and every scroll it makes puts
+      // this off again, so the choice waits for the row to stop.
+      window.clearTimeout(settleTimer.current)
+      settleTimer.current = window.setTimeout(settle, SETTLE_MS)
+    }
+    // A turn of the phone changes the cards' width under a scroll position
+    // measured in pixels; put the card in front back in the middle.
+    let width = el.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      scrollTo(nearest(), false)
+    })
+    el.addEventListener('scroll', onScroll, { passive: true })
+    el.addEventListener('scrollend', settle)
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchend', onTouchEnd, { passive: true })
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true })
+    observer.observe(el)
+    return () => {
+      window.clearTimeout(settleTimer.current)
+      el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('scrollend', settle)
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchend', onTouchEnd)
+      el.removeEventListener('touchcancel', onTouchEnd)
+      observer.disconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const many = coffees.length > 1
+
+  return (
+    <section aria-roledescription="carousel" aria-label="Coffees" className="mt-3">
+      <div
+        ref={row}
+        className={`relative -mx-6 flex items-stretch gap-3 overflow-y-hidden px-6 pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          many ? 'snap-x snap-mandatory overflow-x-auto overscroll-x-contain' : 'overflow-x-hidden'
+        }`}
+      >
+        {coffees.map((coffee, i) => (
+          <div
+            key={coffee.id}
+            data-slide
+            role="group"
+            aria-roledescription="slide"
+            aria-label={many ? `${coffee.name}, ${i + 1} of ${coffees.length}` : coffee.name}
+            inert={i !== index}
+            className="flex w-full shrink-0 snap-center snap-always flex-col rounded-lg bg-surface p-5 shadow-sm"
+          >
+            {renderSlide(coffee, i)}
+          </div>
+        ))}
+      </div>
+      {many && (
+        <div className="-mt-1 flex justify-center" role="group" aria-label="Choose a coffee">
+          {coffees.map((coffee, i) => (
+            <button
+              key={coffee.id}
+              type="button"
+              aria-label={coffee.name}
+              aria-current={i === shown ? 'true' : undefined}
+              onClick={() => scrollTo(i, true)}
+              className="press flex min-h-9 min-w-6 items-center justify-center"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 rounded-full transition-[width,background-color] duration-(--duration-quick) ${
+                  i === shown ? 'w-4 bg-accent' : 'w-1.5 bg-faint/50'
+                }`}
+              />
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** One coffee's card: its name, its cups, the figures of the cup chosen, the steps, and what it is. */
+function CoffeeSlide({
+  coffee,
+  recipe,
+  setup,
+  fade,
+  onChoose,
+  onOverview,
+}: {
+  coffee: WorkCoffee
+  recipe: WorkRecipe
+  setup: BrewSetup
+  fade: boolean
+  onChoose: (recipe: WorkRecipe) => void
+  onOverview?: () => void
+}) {
   // Iced, the water is what is poured and the ice is said beside it, as the
   // Brew tab's own readout does: 168 g poured onto 72 g of ice, not 240 g.
   const { iceG, brewWaterG: water } = iceSplit(targetWaterG(setup.doseG, setup.ratio), setup.iced, setup.icePct)
   return (
-    <section className="mt-4 rounded-lg bg-surface p-5 shadow-sm" aria-label="Work recipe">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Label>{coffee.origin ?? 'Coffee'}</Label>
-          <p className="mt-1 font-display text-title font-semibold tracking-tight text-ink">{coffee.name}</p>
-          {coffee.flavours && <p className="mt-0.5 text-caption text-muted">{coffee.flavours}</p>}
-        </div>
-        <button
-          type="button"
-          onClick={() => setChoosing(true)}
-          className="press -my-2 min-h-11 shrink-0 px-1 text-caption font-medium text-accent"
-        >
-          Change
-        </button>
+    <>
+      <div className="min-w-0">
+        <Label>{coffee.origin ?? 'Coffee'}</Label>
+        <p className="mt-1 font-display text-title font-semibold tracking-tight text-ink">{coffee.name}</p>
+        {coffee.flavours && <p className="mt-0.5 text-caption text-muted">{coffee.flavours}</p>}
       </div>
 
       <RecipeRow
@@ -160,18 +360,15 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
           return option ? [{ id: option.id, label: cup.label, short: cup.short, recipe: option }] : []
         })}
         selected={recipe.id}
-        onChoose={(option) => {
-          setSwitched(true)
-          choose(option)
-        }}
+        onChoose={onChoose}
       />
 
       {/* Keyed on the recipe, so a switch mounts it afresh and it fades in
           as the pill arrives, rather than the words changing under the eye.
-          Not on the first showing (`switched`): the card itself arriving is
-          not a change to mark. Opacity only, `route-in`, so nothing in the
-          card shifts. */}
-      <div key={recipe.id} className={switched ? 'route-in' : undefined}>
+          Not on the first showing nor on a swipe (`fade`): the card itself
+          arriving is not a change to mark. Opacity only, `route-in`, so
+          nothing in the card shifts. */}
+      <div key={recipe.id} className={fade ? 'route-in' : undefined}>
         <p className="mt-4 text-small font-semibold text-ink">{recipeName(recipe)}</p>
         {recipeSummary(recipe) && (
           <p className="mt-1 text-caption leading-relaxed text-muted">{recipeSummary(recipe)}</p>
@@ -201,13 +398,18 @@ export function WorkCard({ onOverview }: { onOverview?: () => void }) {
       {/* The steps, on the card rather than under Start as on the ordinary
           Brew tab: at the bar the card is what is read first, and the owner
           wanted the way into them in sight with the coffee, not a scroll
-          below the timer. */}
+          below the timer. Only on the card in front, since the overview is
+          of the recipe on the tab. */}
       {onOverview && <OverviewTile onOpen={onOverview} />}
 
+      {/* At the card's foot whatever its height: the cards stretch to the
+          tallest in the row, and this stays at the bottom edge of each. */}
       {(coffee.about_en || coffee.about_he) && (
-        <AboutCoffee key={coffee.id} en={coffee.about_en ?? null} he={coffee.about_he ?? null} />
+        <div className="mt-auto">
+          <AboutCoffee key={coffee.id} en={coffee.about_en ?? null} he={coffee.about_he ?? null} />
+        </div>
       )}
-    </section>
+    </>
   )
 }
 

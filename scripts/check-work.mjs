@@ -127,10 +127,42 @@ for (const theme of ['light', 'dark']) {
   check((await page.getByRole('button', { name: 'Espresso' }).count()) === 0, 'no method row')
   check((await page.getByText('Suggest a recipe').count()) === 0, 'no suggester tile')
 
-  const list = page.getByRole('region', { name: 'Coffees' })
-  await list.waitFor()
-  check((await list.getByRole('button').count()) === COFFEES.length, `${COFFEES.length} coffees listed`)
-  if (shots && theme === 'light') await page.screenshot({ path: `${shots}/work-list-${theme}.png` })
+  const carousel = page.getByRole('region', { name: 'Coffees' })
+  await carousel.waitFor()
+  check((await carousel.locator('[data-slide]').count()) === COFFEES.length, `${COFFEES.length} coffees in the row`)
+  const onTab = () => page.evaluate(() => JSON.parse(localStorage.getItem('brew:session') ?? '{}').setup?.workRecipeId)
+  const recipeOf = (id) =>
+    LINEUP.flatMap((c, i) => c.work_recipes.map((r) => ({ index: i, cup: r.cup, id: r.id }))).find((r) => r.id === id)
+  await page.waitForTimeout(300)
+  check((await onTab()) === LINEUP[0].work_recipes[0].id, 'the first coffee, the card in front, is put on')
+  const swipe = async (steps) => {
+    await carousel.locator('[data-slide]').first().evaluate((slide, n) => {
+      slide.parentElement.scrollBy({ left: n * (slide.offsetWidth + 12), behavior: 'instant' })
+    }, steps)
+    await page.waitForTimeout(500)
+  }
+  await swipe(1)
+  check(recipeOf(await onTab())?.index === 1, 'a swipe puts the next coffee on')
+  check(
+    await carousel.evaluate((el) => [...el.querySelectorAll('[data-slide]')].every((s, i) => s.inert === (i !== 1))),
+    'only the card in front can be used',
+  )
+  if (shots && theme === 'light') {
+    await page.screenshot({ path: `${shots}/work-row-${theme}.png` })
+    // Halfway through a swipe, held there with snapping off, to see two cards.
+    await carousel.locator('[data-slide]').first().evaluate((slide) => {
+      const row = slide.parentElement
+      row.style.scrollSnapType = 'none'
+      row.scrollBy({ left: slide.offsetWidth * 0.4, behavior: 'instant' })
+    })
+    await page.screenshot({ path: `${shots}/work-swiping-${theme}.png` })
+    await carousel.locator('[data-slide]').first().evaluate((slide) => {
+      const row = slide.parentElement
+      row.scrollBy({ left: -slide.offsetWidth * 0.4, behavior: 'instant' })
+      row.style.scrollSnapType = ''
+    })
+    await page.waitForTimeout(500)
+  }
 
   if (theme === 'light') {
     // Every recipe through the app's own reading of it, the dev server's
@@ -155,9 +187,14 @@ for (const theme of ['light', 'dark']) {
     check(bad.length === 0, `all ${read.length} recipes read as timed plans with their notes${bad.length ? `: ${bad.map((b) => b.what).join(', ')}` : ''}`)
   }
 
-  await list.getByRole('button', { name: /Yirgacheffe Chelchel/ }).click()
-  const card = page.getByRole('region', { name: 'Work recipe' })
+  await carousel.getByRole('group', { name: 'Choose a coffee' }).getByRole('button', { name: /Yirgacheffe Chelchel/ }).click()
+  await page.waitForTimeout(900)
+  const card = carousel.getByRole('group', { name: /^Yirgacheffe Chelchel/ })
   await card.waitFor()
+  check(
+    LINEUP[recipeOf(await onTab())?.index]?.name.includes('Yirgacheffe Chelchel'),
+    'its dot scrolls to a coffee and puts it on',
+  )
   const text = await card.innerText()
   check(/Yirgacheffe Chelchel/.test(text), 'the card names the coffee')
   check(/Clean V60/.test(text), 'Clarity is on first')
@@ -240,6 +277,14 @@ for (const theme of ['light', 'dark']) {
   await page.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Start' }).waitFor()
   check(/4:6, sweet side/.test(await card.innerText()), 'Done clears the clock and keeps the recipe')
+
+  // The cup goes with the swipe: from Sweetness on one coffee to Sweetness on
+  // the next, as its card showed before it landed.
+  const before = recipeOf(await onTab())
+  const step = before.index < LINEUP.length - 1 ? 1 : -1
+  await swipe(step)
+  const after = recipeOf(await onTab())
+  check(after?.index === before.index + step && after?.cup === 'sweetness', `the cup is kept across a swipe (${after?.cup})`)
 
   // Off again, so the e2e account is left as it was found.
   await page.getByRole('link', { name: 'Settings' }).click()

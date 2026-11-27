@@ -346,7 +346,7 @@ export function Brew() {
             disappears the moment anything is typed there. It is the foot of
             the card rather than a card of its own because it is about the
             recipe directly above it. */}
-        <Collapse open={!timer.started} animateOnMount={false}>
+        <Collapse open={!timer.started} animateOnMount={false} bleed={work}>
           {work ? (
             // The overview goes on the card in Work mode, where the coffee
             // and its recipe are read, rather than under Start (see WorkCard).

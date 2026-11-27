@@ -682,6 +682,7 @@ export function Collapse({
   open,
   durationMs = COLLAPSE_MS,
   animateOnMount = true,
+  bleed = false,
   children,
 }: {
   open: boolean
@@ -694,6 +695,13 @@ export function Collapse({
    * they come back to the screen rather than unfolding at them every visit.
    */
   animateOnMount?: boolean
+  /**
+   * Widens the clip out to the screen's edges (the frame's `px-6`), padded
+   * back in, so a row inside that runs to the edges is not cut at the
+   * column. Work mode's coffees need it: the next card's edge, showing past
+   * the gap, is what says the row can be swiped, and the clip took it off.
+   */
+  bleed?: boolean
   children: ReactNode
 }) {
   const [mounted, setMounted] = useState(open)
@@ -735,7 +743,7 @@ export function Collapse({
       }`}
     >
       {/* The clip is what makes 0fr mean "gone" rather than "squashed". */}
-      <div className="overflow-hidden">{children}</div>
+      <div className={bleed ? '-mx-6 overflow-hidden px-6' : 'overflow-hidden'}>{children}</div>
     </div>
   )
 }
