@@ -78,15 +78,23 @@ export function IconBeans(props: IconProps) {
 }
 
 /**
- * A cupping bowl seen from the side with a spoon resting across its rim,
- * for Work mode's temporary Cupping tab (routes/Cupping.tsx).
+ * A cupping bowl, traced from photographs of the standard one, for Work mode's
+ * temporary Cupping tab (routes/Cupping.tsx).
+ *
+ * What makes it a cupping bowl and not a soup bowl is the profile: the top
+ * third of the wall stands nearly upright, then turns in at a soft shoulder
+ * about halfway down and sits on a short foot. That turn is the whole drawing.
+ * The rim is an ellipse, three-quarter on, so the bowl reads as open; the
+ * owner picked this over a pure side view and over versions with the coffee's
+ * surface, a band at the shoulder or a spoon, which crowded it at 24px. The
+ * first icon here was a round bowl with a spoon across it, which looked like
+ * any bowl.
  */
 export function IconCupping(props: IconProps) {
   return (
     <Svg {...props}>
-      <path d="M4.5 11.5h15a7.5 7.5 0 0 1-15 0z" />
-      <path d="M3.5 8.2l9.6 1.9" />
-      <ellipse cx="16.3" cy="10.7" rx="2.6" ry="1.2" transform="rotate(11 16.3 10.7)" />
+      <ellipse cx="12" cy="7.5" rx="8.5" ry="3" />
+      <path d="M3.5 7.5C3.5 10.2 3.8 11.8 4.3 12.6C5.2 14.4 6.6 16.1 8 17V18.6H16V17C17.4 16.1 18.8 14.4 19.7 12.6C20.2 11.8 20.5 10.2 20.5 7.5" />
     </Svg>
   )
 }
