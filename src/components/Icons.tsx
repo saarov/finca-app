@@ -77,6 +77,20 @@ export function IconBeans(props: IconProps) {
   )
 }
 
+/**
+ * A cupping bowl seen from the side with a spoon resting across its rim,
+ * for Work mode's temporary Cupping tab (routes/Cupping.tsx).
+ */
+export function IconCupping(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4.5 11.5h15a7.5 7.5 0 0 1-15 0z" />
+      <path d="M3.5 8.2l9.6 1.9" />
+      <ellipse cx="16.3" cy="10.7" rx="2.6" ry="1.2" transform="rotate(11 16.3 10.7)" />
+    </Svg>
+  )
+}
+
 /** A clock face — the log is a record of time as much as of coffee. */
 export function IconHistory(props: IconProps) {
   return (

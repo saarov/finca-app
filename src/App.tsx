@@ -36,6 +36,9 @@ import { Settings } from './routes/Settings'
  */
 const Admin = lazy(() => import('./routes/Admin').then((mod) => ({ default: mod.Admin })))
 
+/** Work mode's cupping table, temporary (lib/cupping.ts); lazy so no one else downloads it. */
+const Cupping = lazy(() => import('./routes/Cupping').then((mod) => ({ default: mod.Cupping })))
+
 export function App() {
   if (!isConfigured) return <Setup />
 
@@ -117,6 +120,14 @@ function Gate() {
             <Route path="/history/:id" element={<BrewDetail />} />
             <Route path="/history/:id/edit" element={<BrewEdit />} />
             <Route path="/history/:id/share" element={<BrewShare />} />
+            <Route
+              path="/cupping"
+              element={
+                <Suspense fallback={<Loading label="" />}>
+                  <Cupping />
+                </Suspense>
+              }
+            />
             <Route path="/settings" element={<Settings />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/whats-new" element={<WhatsNew />} />

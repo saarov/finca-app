@@ -123,7 +123,7 @@ for (const theme of ['light', 'dark']) {
   await page.getByRole('link', { name: 'Brew' }).click()
 
   const nav = page.locator('nav').last()
-  check((await nav.getByRole('link').count()) === 1, 'the tab bar is the Brew tab alone')
+  check((await nav.getByRole('link').count()) === 2, 'the tab bar is the Brew tab and, for the workshop, Cupping')
   check((await page.getByRole('button', { name: 'Espresso' }).count()) === 0, 'no method row')
   check((await page.getByText('Suggest a recipe').count()) === 0, 'no suggester tile')
 

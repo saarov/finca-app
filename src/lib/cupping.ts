@@ -1,0 +1,264 @@
+import type { WorkCoffee } from './work'
+
+/**
+ * Cupping, in Work mode, for a workshop at the café (2026-11-29). Temporary:
+ * the whole feature is this file, `routes/Cupping.tsx`, one route in App.tsx
+ * and one tab in BottomNav.tsx, and taking it out is deleting those.
+ *
+ * ## One table, several phones, nothing on the server
+ *
+ * Everyone scores on their own phone and nothing is sent anywhere, so no
+ * schema change was needed to have it on the day. What has to agree across
+ * phones is which coffee is in which bowl, since the bowls are cupped blind
+ * as A, B, C. Whoever sets the table chooses the coffees from the Work
+ * lineup, the phone shuffles them into letters, and the order is said as a
+ * short code the others type in. The code is each coffee's place in the
+ * lineup sorted by id (so the Admin's reordering of the bar does not move
+ * it), plus one character of check that also counts the lineup, so a typo,
+ * or a phone whose lineup is out of step, is refused rather than quietly
+ * giving somebody the wrong coffees at the reveal.
+ *
+ * ## Two sheets
+ *
+ * Each person picks theirs, and can change mid-table without losing either:
+ * a simple one (six things, 1 to 5) for whoever is new to it, and the SCA's
+ * classic form (seven attributes 6 to 10 in quarters, three five-cup boxes,
+ * defects off the top, out of 100) for whoever is not. Both are kept for
+ * every bowl, so switching is only a change of view.
+ *
+ * ## Kept on the phone, as its account's
+ *
+ * In localStorage under `cupping:table`, marked with the account, and
+ * ignored by any other account that signs in on the same phone, the same
+ * rule as `brew:session`. A reload or a locked phone keeps the scores and the
+ * clock (which is wall-clock, like the brew timer's). Clearing the table is
+ * the only way it goes.
+ */
+
+export const MAX_BOWLS = 8
+export const MIN_BOWLS = 2
+export const LETTERS = 'ABCDEFGH'
+
+/** No 0/O, 1/I: the code is read off one phone and typed into another. */
+const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+
+export type CuppingForm = 'simple' | 'sca'
+
+export const SIMPLE_ATTRS = [
+  { id: 'aroma', label: 'Aroma', hint: 'The dry grounds, then the wet crust' },
+  { id: 'acidity', label: 'Acidity', hint: 'Bright and lively, or flat' },
+  { id: 'sweetness', label: 'Sweetness', hint: 'Sugar, fruit, caramel, honey' },
+  { id: 'body', label: 'Body', hint: 'How good it feels in the mouth' },
+  { id: 'aftertaste', label: 'Aftertaste', hint: 'What stays after you spit' },
+  { id: 'overall', label: 'Overall', hint: 'Would you put it on the bar?' },
+] as const
+export type SimpleAttr = (typeof SIMPLE_ATTRS)[number]['id']
+
+export const SCA_ATTRS = [
+  { id: 'fragrance', label: 'Fragrance / Aroma' },
+  { id: 'flavor', label: 'Flavour' },
+  { id: 'aftertaste', label: 'Aftertaste' },
+  { id: 'acidity', label: 'Acidity' },
+  { id: 'body', label: 'Body' },
+  { id: 'balance', label: 'Balance' },
+  { id: 'overall', label: 'Overall' },
+] as const
+export type ScaAttr = (typeof SCA_ATTRS)[number]['id']
+
+/** Five cups each, two points a cup. */
+export const SCA_CUPS = [
+  { id: 'uniformity', label: 'Uniformity' },
+  { id: 'clean', label: 'Clean cup' },
+  { id: 'sweetness', label: 'Sweetness' },
+] as const
+export type ScaCups = (typeof SCA_CUPS)[number]['id']
+export const CUPS_PER_BOWL = 5
+
+/** The words on the SCA form's scale, for the figure beside each slider. */
+export function scaBand(value: number): string {
+  if (value >= 9) return 'Outstanding'
+  if (value >= 8) return 'Excellent'
+  if (value >= 7) return 'Very good'
+  return 'Good'
+}
+
+export interface BowlScore {
+  simple: Partial<Record<SimpleAttr, number>>
+  sca: Partial<Record<ScaAttr, number>>
+  /** Per box, which of the five cups passed. All pass until a cup is unticked. */
+  cups: Record<ScaCups, boolean[]>
+  /** Cups with a defect, and how bad: a taint is 2 a cup, a fault 4. */
+  defects: { cups: number; intensity: 2 | 4 }
+  notes: string[]
+  comment: string
+}
+
+export interface Bowl {
+  coffeeId: string
+  name: string
+  origin: string | null
+  process: string | null
+}
+
+export interface CuppingTable {
+  user: string
+  code: string
+  /** In letter order: bowls[0] is A. */
+  bowls: Bowl[]
+  scores: BowlScore[]
+  form: CuppingForm
+  revealed: boolean
+  /** When the water went in, or null before. */
+  startedAt: number | null
+  /** The bowl's water, for the dose line. */
+  bowlMl: number
+}
+
+export function emptyScore(): BowlScore {
+  const all = () => Array.from({ length: CUPS_PER_BOWL }, () => true)
+  return {
+    simple: {},
+    sca: {},
+    cups: { uniformity: all(), clean: all(), sweetness: all() },
+    defects: { cups: 0, intensity: 2 },
+    notes: [],
+    comment: '',
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* The code                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function sortedLineup(lineup: WorkCoffee[]): WorkCoffee[] {
+  return [...lineup].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+function checkChar(indices: number[], lineupSize: number): string {
+  const sum = indices.reduce((acc, index, k) => acc + (k + 1) * (index + 1), lineupSize * 7)
+  return ALPHABET[sum % ALPHABET.length]
+}
+
+function bowlOf(coffee: WorkCoffee): Bowl {
+  return { coffeeId: coffee.id, name: coffee.name, origin: coffee.origin, process: coffee.process }
+}
+
+/** Shuffles the chosen coffees into bowls and says them as a code. */
+export function setTable(chosen: WorkCoffee[], lineup: WorkCoffee[]): { code: string; bowls: Bowl[] } | null {
+  const sorted = sortedLineup(lineup)
+  if (sorted.length > ALPHABET.length) return null
+  const shuffled = [...chosen]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  const indices = shuffled.map((coffee) => sorted.findIndex((c) => c.id === coffee.id))
+  if (indices.some((i) => i < 0)) return null
+  const code = indices.map((i) => ALPHABET[i]).join('') + checkChar(indices, sorted.length)
+  return { code, bowls: shuffled.map(bowlOf) }
+}
+
+export function normaliseCode(text: string): string {
+  return text.toUpperCase().replace(/[^0-9A-Z]/g, '')
+}
+
+/** The bowls a code stands for on this phone's lineup, or null if it does not fit. */
+export function readCode(text: string, lineup: WorkCoffee[]): { code: string; bowls: Bowl[] } | null {
+  const code = normaliseCode(text)
+  if (code.length < MIN_BOWLS + 1 || code.length > MAX_BOWLS + 1) return null
+  const sorted = sortedLineup(lineup)
+  const indices = [...code.slice(0, -1)].map((ch) => ALPHABET.indexOf(ch))
+  if (indices.some((i) => i < 0 || i >= sorted.length)) return null
+  if (new Set(indices).size !== indices.length) return null
+  if (checkChar(indices, sorted.length) !== code.slice(-1)) return null
+  return { code, bowls: indices.map((i) => bowlOf(sorted[i])) }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Totals                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/** The simple sheet's average, or null with nothing scored. */
+export function simpleScore(score: BowlScore): number | null {
+  const values = Object.values(score.simple).filter((v): v is number => typeof v === 'number')
+  if (values.length === 0) return null
+  return values.reduce((a, b) => a + b, 0) / values.length
+}
+
+/** The SCA total once all seven attributes have a score; null until then. */
+export function scaScore(score: BowlScore): number | null {
+  const values = SCA_ATTRS.map((attr) => score.sca[attr.id])
+  if (values.some((v) => typeof v !== 'number')) return null
+  const attrs = (values as number[]).reduce((a, b) => a + b, 0)
+  const cups = SCA_CUPS.reduce((acc, box) => acc + score.cups[box.id].filter(Boolean).length * 2, 0)
+  return attrs + cups - score.defects.cups * score.defects.intensity
+}
+
+export function scaScored(score: BowlScore): number {
+  return SCA_ATTRS.filter((attr) => typeof score.sca[attr.id] === 'number').length
+}
+
+export function hasAnyScore(score: BowlScore, form: CuppingForm): boolean {
+  return form === 'simple' ? simpleScore(score) !== null : scaScored(score) > 0
+}
+
+/* -------------------------------------------------------------------------- */
+/* The clock                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The SCA's protocol as it goes at a table: the crust is broken at about four
+ * minutes, the tasting starts as the cups come down to about 70 °C (eight to
+ * ten minutes in), and sweetness, uniformity and clean cup are judged last,
+ * as they near room temperature. The times past the break are the usual
+ * ones, not the standard's: it sets temperatures, and the room sets the time.
+ */
+export const CUPPING_STEPS = [
+  { at: 0, title: 'Smell the crust', say: 'Water on every bowl, to the brim. Lean in as the crust forms: wet aroma.' },
+  { at: 240, title: 'Break the crust', say: 'Three pushes with the spoon, nose right over the bowl. Rinse the spoon between bowls.' },
+  { at: 330, title: 'Skim', say: 'Lift the foam and the floating grounds off with two spoons.' },
+  { at: 480, title: 'Taste it hot', say: 'Slurp hard. Flavour and aftertaste are clearest now.' },
+  { at: 720, title: 'Taste it warm', say: 'Acidity, body and balance, as it cools.' },
+  { at: 1020, title: 'Taste it cool', say: 'Sweetness, uniformity and clean cup. Then settle on overall.' },
+] as const
+
+export function stepAt(elapsedS: number): number {
+  let index = 0
+  CUPPING_STEPS.forEach((step, i) => {
+    if (elapsedS >= step.at) index = i
+  })
+  return index
+}
+
+/** The SCA's ratio: 8.25 g to 150 ml. */
+export function doseFor(ml: number): number {
+  return Math.round((ml * 8.25) / 150 * 10) / 10
+}
+
+/* -------------------------------------------------------------------------- */
+/* Storage                                                                     */
+/* -------------------------------------------------------------------------- */
+
+const KEY = 'cupping:table'
+
+export function loadTable(user: string | null): CuppingTable | null {
+  if (!user) return null
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return null
+    const table = JSON.parse(raw) as CuppingTable
+    if (table.user !== user || !Array.isArray(table.bowls) || table.bowls.length !== table.scores?.length) return null
+    return table
+  } catch {
+    return null
+  }
+}
+
+export function saveTable(table: CuppingTable | null): void {
+  try {
+    if (table) localStorage.setItem(KEY, JSON.stringify(table))
+    else localStorage.removeItem(KEY)
+  } catch {
+    // Private mode: the table lasts as long as the screen does.
+  }
+}
