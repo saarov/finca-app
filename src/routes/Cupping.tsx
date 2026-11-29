@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { Button, Chip, ErrorNote, Field, Label, Stepper, TextInput } from '../components/ui'
 import { NotePicker } from '../components/NotePicker'
@@ -21,7 +21,10 @@ import {
   doseFor,
   emptyScore,
   hasAnyScore,
+  loadName,
   loadTable,
+  saveName,
+  sendSheet,
   readCode,
   saveTable,
   scaBand,
@@ -366,6 +369,8 @@ function TableView({ table, onChange }: { table: CuppingTable; onChange: (table:
         </section>
       </div>
 
+      <Share table={table} onSent={(sentAs) => onChange({ ...table, sentAs })} />
+
       <Results table={table} onReveal={(revealed) => onChange({ ...table, revealed })} onOpen={goTo} />
 
       <Protocol bowlMl={table.bowlMl} onBowlMl={(bowlMl) => onChange({ ...table, bowlMl })} />
@@ -395,7 +400,7 @@ function TableView({ table, onChange }: { table: CuppingTable; onChange: (table:
         <div className="mt-5 border-t border-hairline pt-4">
           {clearing ? (
             <div className="rounded-sm border border-hairline p-4">
-              <p className="text-small text-ink">Clear the table? Your scores on this phone go with it.</p>
+              <p className="text-small text-ink">Clear the table? Your scores on this phone go with it. A sheet you sent stays in the table's results.</p>
               <div className="mt-3 flex gap-2">
                 <Button onClick={() => setClearing(false)}>Keep</Button>
                 <Button variant="danger" onClick={() => onChange(null)}>
@@ -670,6 +675,113 @@ function ScaSheet({ score, onChange }: { score: BowlScore; onChange: (score: Bow
         </div>
       </div>
     </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sending                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * "Send my sheet", for the results screen. Once sent, every change goes again
+ * a moment after the last tap (`SEND_AFTER_MS`), so a sheet scored after the
+ * first send still reaches the screen, and someone fixing a score while the
+ * room looks at it sees it move.
+ */
+const SEND_AFTER_MS = 1200
+
+function Share({ table, onSent }: { table: CuppingTable; onSent: (name: string) => void }) {
+  const [name, setName] = useState(() => table.sentAs ?? loadName(table.user))
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'failed'>(table.sentAs ? 'sent' : 'idle')
+  const sentAs = table.sentAs ?? null
+
+  const send = async (as: string) => {
+    setStatus('sending')
+    try {
+      await sendSheet(table, as)
+      setStatus('sent')
+      return true
+    } catch (e) {
+      console.warn('cupping: send failed', e)
+      setStatus('failed')
+      return false
+    }
+  }
+
+  // Sent again as the scores, the sheet or the name change. The first send is
+  // the button's; this only follows it.
+  const latest = useRef(table)
+  latest.current = table
+  const fingerprint = JSON.stringify([table.form, table.scores])
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    if (!sentAs) return
+    const id = window.setTimeout(() => void sendSheet(latest.current, sentAs).then(
+      () => setStatus('sent'),
+      () => setStatus('failed'),
+    ), SEND_AFTER_MS)
+    return () => window.clearTimeout(id)
+  }, [fingerprint, sentAs])
+
+  return (
+    <section className="rounded-lg bg-surface p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <Label>Share with the table</Label>
+        <Link to="/cupping/results" className="press -my-2 flex min-h-11 items-center text-caption font-medium text-accent">
+          Results
+        </Link>
+      </div>
+      {sentAs ? (
+        <p className="mt-3 text-small text-muted">
+          {status === 'failed' ? (
+            <span className="text-danger">Not sent: no connection. It goes again with your next score.</span>
+          ) : status === 'sending' ? (
+            'Sending…'
+          ) : (
+            <>
+              Sent as <span className="font-medium text-ink">{sentAs}</span>. Changes go to the results as you score.
+            </>
+          )}
+        </p>
+      ) : (
+        <>
+          <p className="mt-3 text-small text-muted">
+            Put your scores on the results screen, under your first name. Everyone at the café can see them.
+          </p>
+          <form
+            className="mt-4 flex gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const as = name.trim()
+              if (!as) return
+              saveName(table.user, as)
+              if (await send(as)) onSent(as)
+            }}
+          >
+            <TextInput
+              aria-label="Your first name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your first name"
+              autoComplete="given-name"
+              maxLength={40}
+            />
+            <Button type="submit" variant="primary" disabled={!name.trim() || status === 'sending'} className="shrink-0">
+              Send
+            </Button>
+          </form>
+          {status === 'failed' && (
+            <div className="mt-3">
+              <ErrorNote>Could not send it. Check the connection and try again.</ErrorNote>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   )
 }
 

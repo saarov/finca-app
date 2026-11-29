@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { IconBeans, IconCupping, IconHistory } from './Icons'
 import { FincaTabIcon } from './FincaMark'
 import { useWorkMode } from '../lib/work'
@@ -17,6 +17,10 @@ export function BottomNav() {
   // and the routes are still there for whoever types them; see lib/work.ts.
   // The Cupping tab is for a workshop (lib/cupping.ts) and goes when it does.
   const tabs = useWorkMode() ? [TABS[0], CUPPING_TAB] : TABS
+  // The cupping results go up on a television at the end of the workshop,
+  // where a tab bar would only cover the bottom rows; it has its own way back.
+  const { pathname } = useLocation()
+  if (pathname === '/cupping/results') return null
   return (
     // A hairline along the top, always: this bar sits over scrolling content
     // on every screen, and under an 85% blur the rows passing beneath it

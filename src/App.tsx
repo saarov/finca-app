@@ -38,6 +38,9 @@ const Admin = lazy(() => import('./routes/Admin').then((mod) => ({ default: mod.
 
 /** Work mode's cupping table, temporary (lib/cupping.ts); lazy so no one else downloads it. */
 const Cupping = lazy(() => import('./routes/Cupping').then((mod) => ({ default: mod.Cupping })))
+const CuppingResults = lazy(() =>
+  import('./routes/CuppingResults').then((mod) => ({ default: mod.CuppingResults })),
+)
 
 export function App() {
   if (!isConfigured) return <Setup />
@@ -125,6 +128,14 @@ function Gate() {
               element={
                 <Suspense fallback={<Loading label="" />}>
                   <Cupping />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/cupping/results"
+              element={
+                <Suspense fallback={<Loading label="" />}>
+                  <CuppingResults />
                 </Suspense>
               }
             />

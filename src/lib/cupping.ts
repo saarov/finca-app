@@ -1,3 +1,4 @@
+import { supabase } from './supabase'
 import type { WorkCoffee } from './work'
 
 /**
@@ -25,6 +26,15 @@ import type { WorkCoffee } from './work'
  * classic form (seven attributes 6 to 10 in quarters, three five-cup boxes,
  * defects off the top, out of 100) for whoever is not. Both are kept for
  * every bowl, so switching is only a change of view.
+ *
+ * ## Sending a sheet
+ *
+ * Added the same day for the results screen (routes/CuppingResults.tsx):
+ * "Send my sheet" puts this phone's scores, under a first name typed here,
+ * into `cupping_sheets` (the Cupping block of schema.sql), one row per person
+ * per table code, and from then on every change is sent again a moment
+ * later. Nothing is sent until someone asks; a sheet never sent is still only
+ * on the phone.
  *
  * ## Kept on the phone, as its account's
  *
@@ -112,6 +122,8 @@ export interface CuppingTable {
   startedAt: number | null
   /** The bowl's water, for the dose line. */
   bowlMl: number
+  /** The first name the sheet was sent under; absent until it is sent. */
+  sentAs?: string | null
 }
 
 export function emptyScore(): BowlScore {
@@ -260,5 +272,66 @@ export function saveTable(table: CuppingTable | null): void {
     else localStorage.removeItem(KEY)
   } catch {
     // Private mode: the table lasts as long as the screen does.
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sending, and reading what was sent                                          */
+/* -------------------------------------------------------------------------- */
+
+/** What goes in `cupping_sheets.sheet`: enough to read the sheet on its own. */
+export interface SentSheet {
+  v: 1
+  form: CuppingForm
+  bowls: Bowl[]
+  scores: BowlScore[]
+}
+
+export interface SheetRow {
+  table_code: string
+  user_id: string
+  name: string
+  sheet: SentSheet
+  updated_at: string
+}
+
+export async function sendSheet(table: CuppingTable, name: string): Promise<void> {
+  const sheet: SentSheet = { v: 1, form: table.form, bowls: table.bowls, scores: table.scores }
+  const { error } = await supabase
+    .from('cupping_sheets')
+    .upsert({ table_code: table.code, user_id: table.user, name: name.trim().slice(0, 40), sheet }, { onConflict: 'table_code,user_id' })
+  if (error) throw error
+}
+
+/** Every sheet sent, newest first; the table is small and short-lived. */
+export async function listSheets(): Promise<SheetRow[]> {
+  const { data, error } = await supabase
+    .from('cupping_sheets')
+    .select('table_code, user_id, name, sheet, updated_at')
+    .order('updated_at', { ascending: false })
+    .limit(500)
+  if (error) throw error
+  return ((data ?? []) as SheetRow[]).filter(
+    (row) => row.sheet?.v === 1 && Array.isArray(row.sheet.bowls) && row.sheet.bowls.length === row.sheet.scores?.length,
+  )
+}
+
+const NAME_KEY = 'cupping:name'
+
+/** The first name last sent under, for this account. */
+export function loadName(user: string | null): string {
+  try {
+    const saved = JSON.parse(localStorage.getItem(NAME_KEY) ?? 'null') as { user?: string; name?: string } | null
+    return saved && saved.user === user && typeof saved.name === 'string' ? saved.name : ''
+  } catch {
+    return ''
+  }
+}
+
+export function saveName(user: string, name: string): void {
+  try {
+    localStorage.setItem(NAME_KEY, JSON.stringify({ user, name }))
+  } catch {
+    // Private mode: it is asked again next table.
   }
 }

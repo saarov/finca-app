@@ -1373,3 +1373,56 @@ create trigger work_recipes_touch before update on public.work_recipes
   for each row execute function public.touch_updated_at();
 
 notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- Cupping — the sheets sent from a cupping table, for the results screen
+--
+-- Temporary, like the Cupping tab (src/lib/cupping.ts): added for a workshop
+-- at the café on 2026-11-29, and dropped with `drop table
+-- public.cupping_sheets` when the tab goes.
+--
+-- Scoring stays on the phone; this is only what someone chose to send with
+-- "Send my sheet", under a first name they typed, so the table's results can
+-- be put on one screen and talked over. One row per person per table code,
+-- replaced each time they send again. A sheet carries its own bowls (which
+-- coffee is behind each letter) so the results need nothing else to read it.
+--
+-- Whoever works at the café reads every sheet, the same circle that reads
+-- the Work coffees, since a cupping is done together and its results are
+-- the point. Each writes and deletes only their own.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.cupping_sheets (
+  table_code  text not null check (table_code ~ '^[2-9A-Z]{3,9}$'),
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name        text not null check (char_length(btrim(name)) between 1 and 40),
+  sheet       jsonb not null check (octet_length(sheet::text) < 60000),
+  updated_at  timestamptz not null default now(),
+  primary key (table_code, user_id)
+);
+
+alter table public.cupping_sheets enable row level security;
+
+drop policy if exists "cupping sheets: read" on public.cupping_sheets;
+create policy "cupping sheets: read" on public.cupping_sheets
+  for select to authenticated using (public.works_here());
+drop policy if exists "cupping sheets: send own" on public.cupping_sheets;
+create policy "cupping sheets: send own" on public.cupping_sheets
+  for insert to authenticated with check (user_id = auth.uid() and public.works_here());
+drop policy if exists "cupping sheets: resend own" on public.cupping_sheets;
+create policy "cupping sheets: resend own" on public.cupping_sheets
+  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid() and public.works_here());
+drop policy if exists "cupping sheets: delete own" on public.cupping_sheets;
+create policy "cupping sheets: delete own" on public.cupping_sheets
+  for delete to authenticated using (user_id = auth.uid());
+
+revoke all on public.cupping_sheets from anon;
+revoke truncate, references, trigger on public.cupping_sheets from authenticated;
+grant select, insert, update, delete on public.cupping_sheets to authenticated;
+grant all on public.cupping_sheets to service_role;
+
+drop trigger if exists cupping_sheets_touch on public.cupping_sheets;
+create trigger cupping_sheets_touch before update on public.cupping_sheets
+  for each row execute function public.touch_updated_at();
+
+notify pgrst, 'reload schema';
