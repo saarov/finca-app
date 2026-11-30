@@ -58,11 +58,24 @@ The other variables Supabase offers are `{{ .Token }}` (six-digit code),
 
 Mail clients are not browsers. Gmail strips `<style>` blocks, so every rule is
 inline; it understands neither `var()` nor flexbox, so the palette is
-hard-coded hex and the layout is tables. Georgia stands in for Iowan Old Style,
-which is the same fallback the app itself declares. The carafe is an `<img>`
-pointing at the deployed `icon-192.png` because SVG is stripped in most
-clients, and it is decorative — images are blocked by default often enough
-that the wordmark beside it has to be live text.
+hard-coded hex and the layout is tables.
+
+The type follows the sign-in screen: "Finca" and each heading in the app's
+display stack (`--font-display`: `ui-rounded`, then SF Pro Rounded by name) at
+weight 600, the rest in its sans. Apple Mail and Gmail on an iPhone have the
+rounded face; Gmail on the web and on Android fall through to the plain system
+sans, which still reads as the app and never as the serif the emails used to
+wear, from before the app's display face changed.
+
+The carafe is `public/email-mark.png`, the `FincaMark` path drawn in ink on the
+cream ground at 3× and shown at 34 × 28, beside the name, sitting on its
+baseline as it does in the app. It is a PNG because SVG is stripped in most
+clients, so it is live only once deployed, and it is decorative: images are
+blocked by default often enough that the wordmark beside it has to be live
+text. The cream is drawn into it rather than left transparent, because Gmail's
+dark mode darkens the email but not its images, and an ink carafe on a
+transparent ground would vanish there. If the mark is redrawn, render the PNG
+again from `FincaMark.tsx`.
 
 If the palette changes in `src/styles/theme.css`, these hex values do not
 follow. They are a copy, and the only thing keeping them in step is noticing.

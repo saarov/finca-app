@@ -5,8 +5,9 @@
   Written for mail clients, not browsers, so it breaks the app's own rules on
   purpose: table layout instead of flex, inline styles instead of tokens, and
   no custom properties — Gmail strips <style> blocks and understands neither
-  var() nor flexbox. Georgia stands in for the app's Iowan Old Style, which is
-  the same fallback the app itself uses.
+  var() nor flexbox. The name and headings are in the app's display stack
+  (SF Pro Rounded, weight 600), the body in its sans; README.md says why the
+  mark is a PNG and what happens where those fonts are missing.
 
   The link is ours, not Supabase's ConfirmationURL: mail from
   fincacafe.casa whose button opens <ref>.supabase.co reads as phishing (Resend
@@ -34,26 +35,17 @@
         <!-- Wordmark. The carafe is decorative: images are blocked by default
              in plenty of clients, so the name is live text beside it. -->
         <tr>
-          <td align="center" style="padding:0 0 26px">
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-              <tr>
-                <td style="font-family:Georgia,'Iowan Old Style','Times New Roman',serif;
-                           font-size:30px;line-height:30px;color:#1a1714;letter-spacing:-0.4px;
-                           padding-right:9px">Finca</td>
-                <td>
-                  <img src="https://fincacafe.casa/icon-192.png" width="26" height="26" alt=""
-                       style="display:block;border:0;width:26px;height:26px;border-radius:6px">
-                </td>
-              </tr>
-            </table>
-          </td>
+          <td style="padding:0 0 22px;font-family:ui-rounded,'SF Pro Rounded','Hiragino Maru Gothic ProN','Varela Round','Nunito',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+                     font-size:34px;line-height:34px;font-weight:600;color:#1a1714;letter-spacing:-0.6px">Finca<img
+                src="https://fincacafe.casa/email-mark.png" width="34" height="28" alt=""
+                style="display:inline-block;vertical-align:baseline;border:0;width:34px;height:28px;margin-left:10px"></td>
         </tr>
 
         <tr>
-          <td style="background-color:#fffdf9;border:1px solid #ddd5c9;border-radius:18px;padding:34px 30px">
+          <td style="background-color:#fffdf9;border:1px solid #ddd5c9;border-radius:20px;padding:34px 30px">
 
-            <p style="margin:0 0 10px;font-family:Georgia,'Iowan Old Style','Times New Roman',serif;
-                      font-size:22px;line-height:28px;color:#1a1714">
+            <p style="margin:0 0 10px;font-family:ui-rounded,'SF Pro Rounded','Hiragino Maru Gothic ProN','Varela Round','Nunito',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+                      font-size:22px;line-height:28px;font-weight:600;color:#1a1714;letter-spacing:-0.3px">
               Confirm your email
             </p>
 
@@ -64,10 +56,10 @@
             <!-- Outlook ignores padding on <a>, so the cell carries it. -->
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
               <tr>
-                <td align="center" bgcolor="#b5552a" style="border-radius:12px">
+                <td align="center" bgcolor="#ac4d21" style="border-radius:14px">
                   <a href="https://fincacafe.casa/auth/confirm?token_hash={{ .TokenHash }}&amp;type=signup"
                      style="display:inline-block;padding:14px 30px;font-size:15px;font-weight:600;
-                            line-height:20px;color:#fffdf9;text-decoration:none;border-radius:12px;
+                            line-height:20px;color:#fffdf9;text-decoration:none;border-radius:14px;
                             mso-line-height-rule:exactly">Confirm email address</a>
                 </td>
               </tr>
@@ -80,14 +72,14 @@
               <!-- Muted, not accent: four wrapped lines of terracotta outshouted
                    the button, and anyone reading this line is copying it rather
                    than clicking it. -->
-              <a href="https://fincacafe.casa/auth/confirm?token_hash={{ .TokenHash }}&amp;type=signup" style="color:#9a9089;text-decoration:underline">https://fincacafe.casa/auth/confirm?token_hash={{ .TokenHash }}&amp;type=signup</a>
+              <a href="https://fincacafe.casa/auth/confirm?token_hash={{ .TokenHash }}&amp;type=signup" style="color:#857c72;text-decoration:underline">https://fincacafe.casa/auth/confirm?token_hash={{ .TokenHash }}&amp;type=signup</a>
             </p>
 
           </td>
         </tr>
 
         <tr>
-          <td style="padding:22px 6px 0;font-size:12px;line-height:18px;color:#9a9089">
+          <td style="padding:22px 6px 0;font-size:12px;line-height:18px;color:#857c72">
             You are getting this because someone used this address to sign up for Finca.
             If that was not you, ignore this message and nothing will happen.
           </td>
