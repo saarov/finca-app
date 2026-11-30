@@ -38,8 +38,7 @@ import {
 } from '../lib/cupping'
 
 /**
- * The cupping table, Work mode's second tab for as long as the workshop
- * needs it. Everything it knows is in `lib/cupping.ts`, which says why it is
+ * The cupping table, Work mode's second tab. Everything it knows is in `lib/cupping.ts`, which says why it is
  * shaped this way; this file is the screen: set or join a table, the clock
  * with the protocol's steps, a sheet per bowl, and the reveal.
  */
@@ -62,7 +61,7 @@ export function Cupping() {
   }
 
   return (
-    <Screen title="Cupping" subtitle={table ? `Table ${table.code} · ${table.bowls.length} bowls` : 'A table for the workshop'}>
+    <Screen title="Cupping" subtitle={table ? `Table ${table.code} · ${table.bowls.length} bowls` : 'Cup coffees blind, together'}>
       {table ? (
         <TableView table={table} onChange={update} />
       ) : (

@@ -79,7 +79,7 @@ export function IconBeans(props: IconProps) {
 
 /**
  * A cupping bowl, traced from photographs of the standard one, for Work mode's
- * temporary Cupping tab (routes/Cupping.tsx).
+ * Cupping tab (routes/Cupping.tsx).
  *
  * What makes it a cupping bowl and not a soup bowl is the profile: the top
  * third of the wall stands nearly upright, then turns in at a soft shoulder

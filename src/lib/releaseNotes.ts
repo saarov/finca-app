@@ -39,6 +39,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.26',
+    date: '2026-11-30',
+    notes: [
+      'Work mode has a Cupping tab. Set a table from the coffees on the bar, share its code, and everyone cups the same bowls blind, scoring on a simple sheet or the SCA form, with a clock that calls each step.',
+      'Send your sheet and the whole table comes together on one screen, ready for a television, with the favourite, the bowl that split the room and everyone\'s notes. The coffees stay hidden until you reveal them.',
+    ],
+  },
+  {
     version: 'v1.25.2',
     date: '2026-11-27',
     notes: [

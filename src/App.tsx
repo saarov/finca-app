@@ -36,7 +36,7 @@ import { Settings } from './routes/Settings'
  */
 const Admin = lazy(() => import('./routes/Admin').then((mod) => ({ default: mod.Admin })))
 
-/** Work mode's cupping table, temporary (lib/cupping.ts); lazy so no one else downloads it. */
+/** Work mode's cupping table (lib/cupping.ts); lazy so no one outside Work mode downloads it. */
 const Cupping = lazy(() => import('./routes/Cupping').then((mod) => ({ default: mod.Cupping })))
 const CuppingResults = lazy(() =>
   import('./routes/CuppingResults').then((mod) => ({ default: mod.CuppingResults })),

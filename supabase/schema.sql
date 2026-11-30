@@ -1377,9 +1377,8 @@ notify pgrst, 'reload schema';
 -- ---------------------------------------------------------------------------
 -- Cupping — the sheets sent from a cupping table, for the results screen
 --
--- Temporary, like the Cupping tab (src/lib/cupping.ts): added for a workshop
--- at the café on 2026-11-29, and dropped with `drop table
--- public.cupping_sheets` when the tab goes.
+-- Added for a workshop at the café on 2026-11-29 and meant to be dropped after
+-- it; the owner kept the Cupping tab (src/lib/cupping.ts), so it stays.
 --
 -- Scoring stays on the phone; this is only what someone chose to send with
 -- "Send my sheet", under a first name they typed, so the table's results can

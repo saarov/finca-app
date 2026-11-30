@@ -15,9 +15,9 @@ const CUPPING_TAB = { to: '/cupping', label: 'Cupping', Icon: IconCupping, end: 
 export function BottomNav() {
   // Work mode keeps no journal and no shelf, so the bar is only the Brew tab
   // and the routes are still there for whoever types them; see lib/work.ts.
-  // The Cupping tab is for a workshop (lib/cupping.ts) and goes when it does.
+  // Cupping is Work mode's second tab (lib/cupping.ts).
   const tabs = useWorkMode() ? [TABS[0], CUPPING_TAB] : TABS
-  // The cupping results go up on a television at the end of the workshop,
+  // The cupping results go up on a television at the end of a session,
   // where a tab bar would only cover the bottom rows; it has its own way back.
   const { pathname } = useLocation()
   if (pathname === '/cupping/results') return null

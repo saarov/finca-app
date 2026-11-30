@@ -2,14 +2,18 @@ import { supabase } from './supabase'
 import type { WorkCoffee } from './work'
 
 /**
- * Cupping, in Work mode, for a workshop at the café (2026-11-29). Temporary:
- * the whole feature is this file, `routes/Cupping.tsx`, one route in App.tsx
- * and one tab in BottomNav.tsx, and taking it out is deleting those.
+ * Cupping, in Work mode: a table of coffees cupped blind, together. Built for
+ * a workshop at the café on 2026-11-29 and meant to go after it; the owner
+ * kept it the next day. The feature is this file, `routes/Cupping.tsx`, the
+ * results screen (`routes/CuppingResults.tsx`), two routes in App.tsx, one
+ * tab in BottomNav.tsx and the Cupping block of schema.sql.
  *
- * ## One table, several phones, nothing on the server
+ * ## One table, several phones
  *
- * Everyone scores on their own phone and nothing is sent anywhere, so no
- * schema change was needed to have it on the day. What has to agree across
+ * Everyone scores on their own phone, and the scoring needs nothing from the
+ * server; only a sheet someone chooses to send leaves it (below). It was
+ * built that way so it could be had on the day without a schema change, and
+ * it stays that way because a cupping should not stall on café Wi-Fi. What has to agree across
  * phones is which coffee is in which bowl, since the bowls are cupped blind
  * as A, B, C. Whoever sets the table chooses the coffees from the Work
  * lineup, the phone shuffles them into letters, and the order is said as a
@@ -29,7 +33,7 @@ import type { WorkCoffee } from './work'
  *
  * ## Sending a sheet
  *
- * Added the same day for the results screen (routes/CuppingResults.tsx):
+ * Added the same day as the table, for the results screen (routes/CuppingResults.tsx):
  * "Send my sheet" puts this phone's scores, under a first name typed here,
  * into `cupping_sheets` (the Cupping block of schema.sql), one row per person
  * per table code, and from then on every change is sent again a moment

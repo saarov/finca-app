@@ -19,7 +19,7 @@ import {
 } from '../lib/cupping'
 
 /**
- * The results of a cupping table, for the end of the workshop: every sheet
+ * The results of a cupping table, for the end of a session: every sheet
  * sent from the Cupping tab (lib/cupping.ts), put together on one screen to
  * be talked over. Laid out for a laptop or a television first, and still
  * readable on a phone; it reads again every few seconds, so a sheet sent or
