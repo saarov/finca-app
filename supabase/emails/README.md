@@ -23,12 +23,11 @@ The app never calls `updateUser({ email })`, so nothing can send it. Add it to
 the `TEMPLATES` table in `scripts/push-email-templates.mjs` if that changes;
 it takes `{{ .Email }}` and `{{ .NewEmail }}` as well as the URL.
 
-Only two of these are reachable from the app itself. `confirm-signup` fires on
-sign-up and `magic-link` on the emailed-link button. **Recovery has no
-entry point** — there is no forgot-password link on the sign-in screen, so a
-reset can only be started from the Supabase dashboard. The template is written
-as though the user asked for it, because that is what it will mean the day the
-link exists. `invite` is admin-only by nature.
+Three of these are reachable from the app itself. `confirm-signup` fires on
+sign-up, `magic-link` on the emailed-link button, and `recovery` on "Forgot?"
+beside the password field on the sign-in screen, which opens "Email a reset
+link". The reset link opens the new password screen (`NewPassword.tsx`), not
+the app. `invite` is admin-only by nature.
 
 ## The link points at fincacafe.casa, never at Supabase
 
