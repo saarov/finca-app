@@ -69,7 +69,9 @@ wear, from before the app's display face changed.
 
 The carafe is `public/email-mark.png`, the `FincaMark` path drawn in ink on the
 cream ground at 3× and shown at 34 × 28, beside the name, sitting on its
-baseline as it does in the app. It is a PNG because SVG is stripped in most
+baseline as it does in the app. The pair is centred, where the app sets it
+left: there it lines up with the form fields, and here a left edge would sit
+30px off the card's text and line up with nothing. It is a PNG because SVG is stripped in most
 clients, so it is live only once deployed, and it is decorative: images are
 blocked by default often enough that the wordmark beside it has to be live
 text. The cream is drawn into it rather than left transparent, because Gmail's
