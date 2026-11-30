@@ -30,9 +30,30 @@ reset can only be started from the Supabase dashboard. The template is written
 as though the user asked for it, because that is what it will mean the day the
 link exists. `invite` is admin-only by nature.
 
-`{{ .ConfirmationURL }}` is substituted by Supabase and carries a token that
-expires; the other variables it offers are `{{ .Token }}` (six-digit code),
-`{{ .TokenHash }}`, `{{ .SiteURL }}`, `{{ .Email }}` and `{{ .RedirectTo }}`.
+## The link points at fincacafe.casa, never at Supabase
+
+Every button is `https://fincacafe.casa/auth/confirm?token_hash={{ .TokenHash }}&type=…`,
+not `{{ .ConfirmationURL }}`. The latter is Supabase's own
+`<ref>.supabase.co/auth/v1/verify?token=…` address, and Resend flagged it
+("Ensure link URLs match sending domain"): mail from fincacafe.casa whose only
+button opens a different, random-looking domain is what phishing looks like,
+and spam filters treat it so. The app reads the hash off the address and
+spends it with `verifyOtp` (`EMAIL_LINK` in `src/lib/auth.tsx`), so each
+template's `type` (`signup`, `magiclink`, `recovery`, `invite`) has to be one
+it knows. That also means a mail scanner which opens every link no longer
+uses the token up: Supabase's link signed in on a plain GET.
+
+Two consequences. **The app that handles `/auth/confirm` has to be live
+before these templates are pushed**, or every link lands on a page that
+ignores it. And a magic link asked for on the dev server now opens
+production, since `{{ .RedirectTo }}` is no longer part of the link; test the
+handler with `scripts/check-email-link.mjs`, which makes its own links.
+
+Never put a `{{ … }}` tag in a template's comment: Supabase renders it there
+too, and the comment goes out in every email.
+
+The other variables Supabase offers are `{{ .Token }}` (six-digit code),
+`{{ .SiteURL }}`, `{{ .Email }}` and `{{ .RedirectTo }}`.
 
 ## Rules these files break on purpose
 

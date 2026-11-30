@@ -21,6 +21,12 @@ interface AuthValue {
    * tomorrow, and with no way back to the thing they came to do.
    */
   recovering: boolean
+  /**
+   * Set when an emailed link was opened and could not be used (it expired, or
+   * was used already). The sign-in screen says it; otherwise the person lands
+   * there with no idea why the link did nothing.
+   */
+  linkError: string | null
   signInWithPassword: (email: string, password: string) => Promise<void>
   signUpWithPassword: (
     email: string,
@@ -92,10 +98,81 @@ async function sendWhatIsWaiting(): Promise<void> {
 const ARRIVED_FOR_RECOVERY =
   typeof window !== 'undefined' && /[#&]type=recovery/.test(window.location.hash)
 
+/**
+ * The emailed links, and why they point here rather than at Supabase.
+ *
+ * Every auth email is sent as hello@fincacafe.casa. Its button used to be
+ * `{{ .ConfirmationURL }}`, which Supabase fills with its own address
+ * (`<ref>.supabase.co/auth/v1/verify?token=…`), and Resend flagged it: mail
+ * from one domain whose only button opens another, random-looking one is
+ * what phishing looks like, and it is the mail a new account is waiting on.
+ * A Supabase custom domain would fix the address but needs a paid plan; a
+ * Vercel rewrite to Supabase would fix it by hiding auth behind a proxy.
+ *
+ * So the templates link to `fincacafe.casa/auth/confirm?token_hash=…&type=…`
+ * and the app spends the token itself, with `verifyOtp`, which is the route
+ * Supabase documents for this. A side benefit: the old link signed you in on
+ * a plain GET, so a corporate mail scanner that opens every link (Outlook's
+ * Safe Links) could use it up before the person ever tapped. Here nothing
+ * happens until the page runs.
+ *
+ * The old `#access_token` links still work through `detectSessionInUrl`, so
+ * an email sent before the templates changed is not stranded.
+ *
+ * Read at module load, like the recovery check above, and taken off the
+ * address at once: a reload, the back button or a bookmark must not try to
+ * spend the token a second time and show "expired" to someone signed in.
+ * `/auth/confirm` is not a route; the router sees `/`.
+ */
+const LINK_TYPES = ['signup', 'magiclink', 'recovery', 'invite', 'email'] as const
+type LinkType = (typeof LINK_TYPES)[number]
+
+const EMAIL_LINK: { tokenHash: string; type: LinkType } | null = (() => {
+  if (typeof window === 'undefined') return null
+  const params = new URLSearchParams(window.location.search)
+  const tokenHash = params.get('token_hash')
+  const type = params.get('type') as LinkType | null
+  if (!tokenHash || !type || !LINK_TYPES.includes(type)) return null
+  window.history.replaceState(null, '', '/')
+  return { tokenHash, type }
+})()
+
+/**
+ * Spent once per page load, not once per effect: StrictMode runs the effect
+ * twice in development, and the second `verifyOtp` would find the token used
+ * and report a perfectly good link as expired.
+ */
+let spending: Promise<string | null> | null = null
+let linkSettled = !EMAIL_LINK
+function spendEmailLink(): Promise<string | null> {
+  if (!EMAIL_LINK) return Promise.resolve(null)
+  spending ??= supabase.auth
+    .verifyOtp({ token_hash: EMAIL_LINK.tokenHash, type: EMAIL_LINK.type })
+    .then(({ error }) => (error ? linkFailure(error.message) : null))
+    .catch(() => linkFailure(''))
+    .finally(() => {
+      linkSettled = true
+    })
+  return spending
+}
+
+/**
+ * Said on the sign-in screen. Supabase's own words ("Email link is invalid or
+ * has expired") are accurate but leave the person with nothing to do next.
+ * A failure that is not about the token (no signal) gets its own line, since
+ * "expired" would send someone off to ask for a link they do not need.
+ */
+function linkFailure(message: string): string {
+  return /expired|invalid|not found/i.test(message)
+    ? 'That link has expired or has already been used. Sign in below, or ask for a new one.'
+    : 'That link could not be checked just now. Try it again in a moment.'
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
   const [recovering, setRecovering] = useState(ARRIVED_FOR_RECOVERY)
+  const [linkError, setLinkError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isConfigured) {
@@ -104,17 +181,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let active = true
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return
-      // Before the session reaches state, because the routes mount with it and
-      // their reads run before this provider's own effects do. A read that
-      // arrived first would find no owner and quietly skip the cache.
-      setCacheOwner(data.session?.user?.id ?? null)
-      setSession(data.session)
-      setLoading(false)
-    })
+    // The link first, then the session: asked the other way round, the
+    // sign-in screen flashes up for the moment before the link signs them in.
+    // `recovering` is set here only once the link has worked. Set from the
+    // address alone, a dead reset link would put the new-password screen in
+    // front of the next ordinary sign-in.
+    spendEmailLink()
+      .then((failure) => {
+        if (!active) return
+        if (failure) setLinkError(failure)
+        else if (EMAIL_LINK?.type === 'recovery') setRecovering(true)
+      })
+      .then(() => supabase.auth.getSession())
+      .then(({ data }) => {
+        if (!active) return
+        // Before the session reaches state, because the routes mount with it
+        // and their reads run before this provider's own effects do. A read
+        // that arrived first would find no owner and quietly skip the cache.
+        setCacheOwner(data.session?.user?.id ?? null)
+        setSession(data.session)
+        setLoading(false)
+      })
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      // The client announces the session it started with (none, for someone
+      // opening a link on a new phone) before the link has been spent. Taken
+      // at its word, that is the sign-in screen for half a second, then the
+      // app. The chain above settles it once the link is done.
+      if (event === 'INITIAL_SESSION' && !linkSettled) return
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
       setCacheOwner(next?.user?.id ?? null)
       if (event === 'SIGNED_OUT') void forgetDevice()
@@ -134,6 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       loading,
       recovering,
+      linkError,
 
       async signInWithPassword(email, password) {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -202,7 +297,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setRecovering(false)
       },
     }),
-    [session, loading, recovering],
+    [session, loading, recovering, linkError],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

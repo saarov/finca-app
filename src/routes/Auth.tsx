@@ -48,12 +48,15 @@ export function Auth() {
     signUpWithPassword,
     sendMagicLink,
     sendPasswordReset,
+    linkError,
   } = useAuth();
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Starts with what went wrong with an emailed link, if one was just opened
+  // and could not be used, so the screen it lands on says why.
+  const [error, setError] = useState<string | null>(linkError);
   const [notice, setNotice] = useState<string | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
 
