@@ -452,4 +452,110 @@ export const ABOUT = {
       ],
     ]),
   },
+
+  // Santuário Sul Geisha. Added 2026-12-03, from Unico's page (farm, owner,
+  // altitude and acreage as CarmoCoffees gives them, process, roast, notes),
+  // plus the Cup of Excellence's farm directory and the Alliance for Coffee
+  // Excellence for the farm's founding, its finals and its owner's standing.
+  // The altitude is given as a range because CoE's lots list 1,200 and
+  // 1,250 m and Unico's source 1,300. Unico gives no score, so none is said.
+  90963: {
+    en: en([
+      [
+        'The place',
+        'Carmo de Minas, in the Mantiqueira hills of southern Minas Gerais, Brazil: one of the country’s best-known specialty regions, and higher and cooler than most of Brazil’s coffee land. Grown at about 1,200–1,300 m.',
+      ],
+      [
+        'The farm',
+        'Fazenda Santuário Sul, Luiz Paulo Dias Pereira Filho’s farm, run with partners. He set it up in 2015 as an experimental farm, and it has been a regular finalist in Brazil’s Cup of Excellence since. About 80 of its 120 hectares are coffee: Geisha, Yellow and Red Bourbon among them. In 2025 the Alliance for Coffee Excellence named him one of specialty coffee’s first six “legends”.',
+      ],
+      [
+        'The variety',
+        'Geisha (or Gesha): a variety from the forests around Gesha in south-west Ethiopia, made famous in Panama in the 2000s for its jasmine-like florals, and rare on a Brazilian farm.',
+      ],
+      [
+        'The process',
+        'Natural, fermented. Cherries picked at their ripest ferment for a time chosen for the flavour the farm is after, then dry with the fruit still around the bean.',
+      ],
+      [
+        'In the cup',
+        'Floral, with peach, plum and green grape, and a sweetness like biscuit. Light roast. Part of Unico’s Blue Barrel Collection.',
+      ],
+    ]),
+    he: he([
+      [
+        'המקום',
+        'קארמו דה מינאס, בגבעות המנטיקיירה שבדרום מינאס ז׳ראיס, ברזיל: אחד מאזורי הספשלטי הידועים במדינה, גבוה וקריר מרוב אזורי הקפה של ברזיל. גדל בגובה של כ־1,200–1,300 מטר.',
+      ],
+      [
+        'החווה',
+        'Fazenda Santuário Sul, החווה של לואיז פאולו דיאס פריירה פיליו ושותפיו. הוא הקים אותה ב־2015 כחווה ניסיונית, ומאז היא מגיעה שוב ושוב לגמר ה־Cup of Excellence של ברזיל. כ־80 מתוך 120 ההקטרים שלה מוקדשים לקפה: גיישה, בורבון צהוב ובורבון אדום, בין היתר. ב־2025 בחרה בו ה־Alliance for Coffee Excellence לאחת משש ה״אגדות״ הראשונות של עולם הספשלטי.',
+      ],
+      [
+        'הזן',
+        'גיישה (או גשה): זן מהיערות סביב גשה שבדרום־מערב אתיופיה, שהתפרסם בפנמה בשנות האלפיים בזכות פרחוניות שמזכירה יסמין, ונדיר בחווה ברזילאית.',
+      ],
+      [
+        'העיבוד',
+        'טבעי, עם תסיסה. דובדבנים שנקטפו בשיא הבשלות תוססים לאורך זמן שנבחר לפי הטעם שהחווה מחפשת, ואז מתייבשים כשהפרי עוד עוטף את הפול.',
+      ],
+      [
+        'בכוס',
+        'פרחוני, עם אפרסק, שזיף וענבים ירוקים, ומתיקות שמזכירה ביסקוויט. קלייה בהירה. חלק מסדרת החבית הכחולה של Unico.',
+      ],
+    ]),
+  },
+
+  // Finca Monte Azul. Added 2026-12-03, from Unico's page (place, process,
+  // roast, notes, that the finca works with growers around it) and Royal
+  // Coffee's listings of the estate's lots (family-run, its own wet mill,
+  // exports itself). Unico names no lot, variety or altitude, and the
+  // listings disagree on the altitude and list several varieties without
+  // saying which went into which lot, so neither is said.
+  90947: {
+    en: en([
+      [
+        'The place',
+        'Huatusco, in the mountains of central Veracruz, on Mexico’s Gulf side.',
+      ],
+      [
+        'The farm',
+        'Finca Monte Azul, a family business that grows coffee, mills it on the estate and exports it itself, and buys from growers around Huatusco too.',
+      ],
+      [
+        'The variety',
+        'Unico does not name it, and the estate grows several, so it is not said here.',
+      ],
+      [
+        'The process',
+        'Washed. The skin and fruit are taken off, the sticky layer underneath washed away, and the beans dried still in their parchment.',
+      ],
+      [
+        'In the cup',
+        'Chocolate and cocoa, nuts, and a sweetness like honey. Medium roast. Unico roasts it with espresso and the moka pot in mind.',
+      ],
+    ]),
+    he: he([
+      [
+        'המקום',
+        'וואטוסקו (Huatusco), בהרים של מרכז מדינת וראקרוס, בצד המפרצי של מקסיקו.',
+      ],
+      [
+        'החווה',
+        'Finca Monte Azul, עסק משפחתי שמגדל קפה, מעבד אותו בתחנה שבחווה ומייצא אותו בעצמו, וקונה גם ממגדלים באזור וואטוסקו.',
+      ],
+      [
+        'הזן',
+        'Unico לא מציינים אותו, ובחווה גדלים כמה זנים, ולכן הוא לא נכתב כאן.',
+      ],
+      [
+        'העיבוד',
+        'שטוף. מסירים את הקליפה ואת ציפת הפרי, שוטפים את השכבה הרירית שמתחתיה, ומייבשים את הפולים כשהם עוד עטופים בקלף.',
+      ],
+      [
+        'בכוס',
+        'שוקולד וקקאו, אגוזים ומתיקות שמזכירה דבש. קלייה בינונית. Unico קולים אותו עם אספרסו ומקינטה בראש.',
+      ],
+    ]),
+  },
 }

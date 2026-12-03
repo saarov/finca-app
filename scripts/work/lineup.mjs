@@ -287,6 +287,52 @@ export const COFFEES = [
       body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a rounder cup with the chocolate deeper.',
     },
   },
+  // Added 2026-12-03, the two coffees Unico listed since, by hand like the
+  // rest at the owner's asking. Cuba's Turquino (out of stock) and the Jamaica
+  // Blue Mountain (100 g only, roasted to order) were in the category when the
+  // bar was first filled and were not put on it then, so they are not now.
+  {
+    shop_id: 90963,
+    name: 'Santuário Sul Geisha',
+    origin: 'Brazil',
+    process: 'Natural, fermented',
+    roast: 'Light',
+    flavours: 'Floral, peach, plum, green grape, biscuit',
+    link: 'https://unicoffee.co.il/product/brazil-santuario-sul-geisha-natural/',
+    // A natural given a fermentation timed for the profile, not a sealed tank
+    // or a thermal shock, so not `fermented`: Descanso's 93/92/92 and grind,
+    // the low end of the natural's range, which also spares the florals a
+    // Geisha is bought for.
+    temps: { clarity: 93, sweetness: 92, body: 92 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, so the Geisha’s florals lead and the peach and green grape stay clean.',
+      sweetness: 'Kasuya’s 4:6 with a small first pour, for the plum and the biscuit-like sweetness under it.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a rounder, riper cup of the same stone fruit.',
+    },
+  },
+  {
+    shop_id: 90947,
+    name: 'Finca Monte Azul',
+    origin: 'Mexico',
+    process: 'Washed',
+    roast: 'Medium',
+    flavours: 'Chocolate, cocoa, nuts, honey',
+    link: 'https://unicoffee.co.il/product/mexico-finca-monte-azul/',
+    // A washed medium roast, like Kigasali, and brewed as that one is. Unico
+    // roasts it with espresso and the moka pot in mind; at the bar it is a
+    // V60 like everything else.
+    temps: { clarity: 90, sweetness: 89, body: 89 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
+    light: false,
+    summaries: {
+      clarity: 'A gentle Hoffmann V60 with plenty of water, for a lighter, cleaner cup of cocoa and nuts.',
+      sweetness: 'Kasuya’s 4:6 with a small first pour, to bring the honey sweetness forward.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a chocolatey cup with a full body.',
+    },
+  },
 ]
 
 const GRIND_NOTE =
