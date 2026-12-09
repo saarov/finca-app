@@ -9,6 +9,7 @@ import { forgetBrewSession } from './brewSession'
 import { forgetScaleCurve } from './scaleSession'
 import { countPending } from './queue'
 import { flushQueue } from './sync'
+import { appKind } from './appKind'
 
 interface AuthValue {
   session: Session | null
@@ -27,6 +28,16 @@ interface AuthValue {
    * there with no idea why the link did nothing.
    */
   linkError: string | null
+  /**
+   * Set when a confirmation link was opened in a browser for an account that
+   * was created in the app: the Home Screen app or the iOS app. The person is
+   * signed in here, in a Safari tab, and the app they meant to use is still
+   * waiting on its "Check your email" screen. The gate shows a page saying to
+   * go back there (ConfirmedElsewhere.tsx) instead of opening the app in the
+   * tab. Cleared by `stayHere()`, for someone who would rather carry on here.
+   */
+  startedIn: 'home-screen' | 'ios-app' | null
+  stayHere: () => void
   signInWithPassword: (email: string, password: string) => Promise<void>
   signUpWithPassword: (
     email: string,
@@ -142,18 +153,44 @@ const EMAIL_LINK: { tokenHash: string; type: LinkType } | null = (() => {
  * twice in development, and the second `verifyOtp` would find the token used
  * and report a perfectly good link as expired.
  */
-let spending: Promise<string | null> | null = null
+type LinkOutcome = { failure: string | null; startedIn: 'home-screen' | 'ios-app' | null }
+
+let spending: Promise<LinkOutcome> | null = null
 let linkSettled = !EMAIL_LINK
-function spendEmailLink(): Promise<string | null> {
-  if (!EMAIL_LINK) return Promise.resolve(null)
+function spendEmailLink(): Promise<LinkOutcome> {
+  if (!EMAIL_LINK) return Promise.resolve({ failure: null, startedIn: null })
   spending ??= supabase.auth
     .verifyOtp({ token_hash: EMAIL_LINK.tokenHash, type: EMAIL_LINK.type })
-    .then(({ error }) => (error ? linkFailure(error.message) : null))
-    .catch(() => linkFailure(''))
+    .then(({ data, error }): LinkOutcome =>
+      error
+        ? { failure: linkFailure(error.message), startedIn: null }
+        : { failure: null, startedIn: whereItStarted(data.user) },
+    )
+    .catch(() => ({ failure: linkFailure(''), startedIn: null }))
     .finally(() => {
       linkSettled = true
     })
   return spending
+}
+
+/**
+ * Where a just-confirmed account was created, when that matters: the app,
+ * while the link has been opened in a browser.
+ *
+ * Sign-up writes it into the account's metadata (`signed_up_in`, below) for
+ * this one moment, and it is wiped here as soon as it has been read, wherever
+ * the link was opened, so it is kept only between signing up and confirming.
+ * The privacy page says so. Only a sign-up link counts; a magic link opened in
+ * Safari by somebody who signed up in the app long ago is somebody who chose
+ * to sign in there.
+ */
+function whereItStarted(user: User | null): 'home-screen' | 'ios-app' | null {
+  if (EMAIL_LINK?.type !== 'signup' || !user) return null
+  const started = user.user_metadata?.signed_up_in
+  if (started == null) return null
+  void supabase.auth.updateUser({ data: { signed_up_in: null } }).catch(() => undefined)
+  if (appKind() !== 'browser') return null
+  return started === 'home-screen' || started === 'ios-app' ? started : null
 }
 
 /**
@@ -173,6 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [recovering, setRecovering] = useState(ARRIVED_FOR_RECOVERY)
   const [linkError, setLinkError] = useState<string | null>(null)
+  const [startedIn, setStartedIn] = useState<'home-screen' | 'ios-app' | null>(null)
 
   useEffect(() => {
     if (!isConfigured) {
@@ -187,10 +225,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // address alone, a dead reset link would put the new-password screen in
     // front of the next ordinary sign-in.
     spendEmailLink()
-      .then((failure) => {
+      .then(({ failure, startedIn }) => {
         if (!active) return
         if (failure) setLinkError(failure)
         else if (EMAIL_LINK?.type === 'recovery') setRecovering(true)
+        setStartedIn(startedIn)
       })
       .then(() => supabase.auth.getSession())
       .then(({ data }) => {
@@ -229,6 +268,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       recovering,
       linkError,
+      startedIn,
+      stayHere: () => setStartedIn(null),
 
       async signInWithPassword(email, password) {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -236,7 +277,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
 
       async signUpWithPassword(email, password) {
-        const { data, error } = await supabase.auth.signUp({ email, password })
+        // Where the account is being made, if that is the app: the
+        // confirmation link will open in a browser, which reads this to know
+        // it should send the person back (whereItStarted, above). A sign-up in
+        // a browser tab records nothing, since that is where the link lands.
+        const where = appKind()
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: where === 'browser' ? undefined : { data: { signed_up_in: where } },
+        })
         if (error) throw new Error(error.message)
 
         /*
@@ -295,9 +345,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         publishGrinders(null)
         setSession(null)
         setRecovering(false)
+        setStartedIn(null)
       },
     }),
-    [session, loading, recovering, linkError],
+    [session, loading, recovering, linkError, startedIn],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

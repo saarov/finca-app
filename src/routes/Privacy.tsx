@@ -49,6 +49,11 @@ export function Privacy() {
             is how a message I send to whoever is using Finca right now reaches the right phones.
             And for each message sent to you that way, whether you have closed it.
           </P>
+          <P>
+            If you create your account in the app, a note saying so, until you confirm your
+            address. The confirmation link opens in your browser, and the note is how that page
+            knows to send you back to the app. It is deleted as soon as the link is opened.
+          </P>
           <P>That is the whole list. There is nothing else, and nothing is inferred about you.</P>
         </Section>
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
-import { nativeApp } from '../lib/native'
+import { appKind } from '../lib/appKind'
 
 /**
  * Shown once, before signing in, explaining how to keep the app on the home
@@ -33,11 +33,7 @@ function detectPlatform(): Platform {
  * have, in a Safari it is not running in.
  */
 function isStandalone(): boolean {
-  return (
-    nativeApp() ||
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  )
+  return appKind() !== 'browser'
 }
 
 const STEPS: Record<Platform, { title: string; steps: string[] }> = {

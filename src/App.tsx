@@ -16,6 +16,7 @@ import { NoticeSheet } from './components/NoticeSheet'
 import { Loading } from './components/ui'
 import { Auth } from './routes/Auth'
 import { NewPassword } from './routes/NewPassword'
+import { ConfirmedElsewhere } from './routes/ConfirmedElsewhere'
 import { Privacy } from './routes/Privacy'
 import { WhatsNew } from './routes/WhatsNew'
 import { Setup } from './routes/Setup'
@@ -81,7 +82,7 @@ function ScrollToTop() {
 
 /** Auth is all-or-nothing here: there is no useful signed-out view of a journal. */
 function Gate() {
-  const { session, loading, recovering } = useAuth()
+  const { session, loading, recovering, startedIn } = useAuth()
   const { pathname } = useLocation()
 
   if (loading) {
@@ -100,6 +101,10 @@ function Gate() {
   // they land on the Brew screen looking fine and still cannot log in
   // tomorrow. It sits inside the session check because by now they have one.
   if (recovering) return <NewPassword />
+
+  // A confirmation link opened in Safari for an account made in the app: say
+  // to go back there rather than becoming the app in a browser tab.
+  if (startedIn) return <ConfirmedElsewhere />
 
   return (
     <BrewSessionProvider>

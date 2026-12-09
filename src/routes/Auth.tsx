@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { Button, ErrorNote, Field, Spinner, TextInput } from "../components/ui";
@@ -59,6 +59,50 @@ export function Auth() {
   const [error, setError] = useState<string | null>(linkError);
   const [notice, setNotice] = useState<string | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
+
+  /*
+   * Waiting on a confirmation, the account is one tap in another app away from
+   * working, and the person will come back here once they have tapped it. So
+   * every time the page returns to the front, it tries the password they just
+   * chose, quietly. Until the link is tapped Supabase refuses with "Email not
+   * confirmed" and nothing shows; once it has been, the sign-in goes through
+   * and the gate opens the app, with nothing typed.
+   *
+   * This is what makes a confirmation work in the Home Screen app at all. On
+   * an iPhone the link opens in Safari, which keeps its own storage, so
+   * confirming there signs in Safari and leaves the app where it was. Safari
+   * says to come back (ConfirmedElsewhere.tsx); this is the app being ready
+   * when they do.
+   *
+   * The password stays in this component's state, as it already was for the
+   * "Back to signing in" button, and goes nowhere else: not storage, not the
+   * address bar. If iOS closes the app in the background it goes with it, and
+   * the person signs in by hand, which is the same as before this existed.
+   * Tried on return only, never on a timer: each try is a sign-in attempt, and
+   * Supabase limits those.
+   */
+  const trying = useRef(false);
+  useEffect(() => {
+    if (sent?.kind !== "confirm" || password.length === 0) return;
+    const address = sent.email;
+    const tryNow = () => {
+      if (document.visibilityState !== "visible" || trying.current) return;
+      trying.current = true;
+      signInWithPassword(address, password)
+        .catch(() => undefined)
+        .finally(() => {
+          trying.current = false;
+        });
+    };
+    document.addEventListener("visibilitychange", tryNow);
+    window.addEventListener("focus", tryNow);
+    window.addEventListener("pageshow", tryNow);
+    return () => {
+      document.removeEventListener("visibilitychange", tryNow);
+      window.removeEventListener("focus", tryNow);
+      window.removeEventListener("pageshow", tryNow);
+    };
+  }, [sent, password, signInWithPassword]);
 
   const switchTo = (next: Mode) => {
     setMode(next);
@@ -451,8 +495,8 @@ function SentPanel({ sent, onBack }: { sent: Sent; onBack: () => void }) {
       </>
     ) : (
       <>
-        Confirm the account from the email sent to {address}, then come back
-        and sign in.
+        Tap the link in the email sent to {address}, then come back here and
+        Finca will sign you in.
       </>
     );
   return (

@@ -39,6 +39,13 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.26.3',
+    date: '2026-12-09',
+    notes: [
+      'Creating an account from Finca on your Home Screen is smoother. The confirmation link opens in your browser, which now tells you to head back to the app, and the app signs you in when you get there.',
+    ],
+  },
+  {
     version: 'v1.26.2',
     date: '2026-12-09',
     notes: [
