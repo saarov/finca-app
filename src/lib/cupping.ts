@@ -58,13 +58,22 @@ const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 
 export type CuppingForm = 'simple' | 'sca'
 
+/**
+ * The simple sheet scores how much of each thing someone notices, not how
+ * good it is, and every hint says what 1 and 5 are. Overall is the one place
+ * for liking it. Reworded on 2026-12-09, before a team cupping for staff new
+ * to tasting: the first hints mixed the two ("How good it feels in the mouth"
+ * beside "Sugar, fruit, caramel, honey"), and someone unsure of their palate
+ * scores "good" as a 4 for everything, where "how much" has no wrong answer
+ * and is what tells the bowls apart.
+ */
 export const SIMPLE_ATTRS = [
-  { id: 'aroma', label: 'Aroma', hint: 'The dry grounds, then the wet crust' },
-  { id: 'acidity', label: 'Acidity', hint: 'Bright and lively, or flat' },
-  { id: 'sweetness', label: 'Sweetness', hint: 'Sugar, fruit, caramel, honey' },
-  { id: 'body', label: 'Body', hint: 'How good it feels in the mouth' },
-  { id: 'aftertaste', label: 'Aftertaste', hint: 'What stays after you spit' },
-  { id: 'overall', label: 'Overall', hint: 'Would you put it on the bar?' },
+  { id: 'aroma', label: 'Aroma', hint: 'How much it smells: 1 hardly, 5 fills your nose' },
+  { id: 'acidity', label: 'Acidity', hint: 'How bright and juicy: 1 flat, 5 mouth-watering' },
+  { id: 'sweetness', label: 'Sweetness', hint: 'How sweet: 1 not at all, 5 like fruit or caramel' },
+  { id: 'body', label: 'Body', hint: 'How heavy in the mouth: 1 like tea, 5 like whole milk' },
+  { id: 'aftertaste', label: 'Aftertaste', hint: 'How long it stays: 1 gone at once, 5 still there' },
+  { id: 'overall', label: 'Overall', hint: 'How much you like it: 1 not for me, 5 put it on the bar' },
 ] as const
 export type SimpleAttr = (typeof SIMPLE_ATTRS)[number]['id']
 
