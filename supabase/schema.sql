@@ -1425,3 +1425,101 @@ create trigger cupping_sheets_touch before update on public.cupping_sheets
   for each row execute function public.touch_updated_at();
 
 notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- Cupping — who set a table, and whether its coffees are revealed
+--
+-- Added 2026-12-09. Until then the reveal was each phone's own button, so
+-- anyone who joined a table could tap Reveal and see what was in the bowls
+-- before scoring them, and so could anyone opening the results screen. Now
+-- the phone that sets the table is its host, and only the host reveals, for
+-- every phone and the results screen at once.
+--
+-- One row per table code. A code is the coffees and their order (see
+-- src/lib/cupping.ts), so the same choice made another day comes out as the
+-- same code: setting a code takes it over when the row is the caller's own
+-- or more than twelve hours old, and starts it blind again. Inside those
+-- twelve hours somebody else setting the same code is setting the same
+-- table, and joins it rather than hosting it.
+--
+-- Read by whoever works at the café, like the sheets. Nobody writes the
+-- table directly: the two functions below are the only way in, and the
+-- reveal checks the host on every call, so a joined phone cannot reveal
+-- however it asks.
+--
+-- What this does not stop: a joined phone holds the bowls' names (it needs
+-- them for the reveal, which must work in a room with poor Wi-Fi once it
+-- comes), so someone reading the phone's storage could see them. That is
+-- cheating with tools, not with a button.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.cupping_tables (
+  table_code  text primary key check (table_code ~ '^[2-9A-Z]{3,9}$'),
+  host        uuid not null references auth.users (id) on delete cascade,
+  revealed    boolean not null default false,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.cupping_tables enable row level security;
+
+drop policy if exists "cupping tables: read" on public.cupping_tables;
+create policy "cupping tables: read" on public.cupping_tables
+  for select to authenticated using (public.works_here());
+
+revoke all on public.cupping_tables from anon;
+revoke insert, update, delete, truncate, references, trigger on public.cupping_tables from authenticated;
+grant select on public.cupping_tables to authenticated;
+grant all on public.cupping_tables to service_role;
+
+drop trigger if exists cupping_tables_touch on public.cupping_tables;
+create trigger cupping_tables_touch before update on public.cupping_tables
+  for each row execute function public.touch_updated_at();
+
+-- Set a table: the caller becomes its host, blind, unless someone else set
+-- the same code within twelve hours. Answers whether the caller is the host.
+create or replace function public.open_cupping_table(p_code text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.works_here() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  insert into public.cupping_tables (table_code, host) values (p_code, auth.uid())
+    on conflict (table_code) do update
+      set host = excluded.host, revealed = false, created_at = now()
+      where public.cupping_tables.host = auth.uid()
+         or public.cupping_tables.created_at < now() - interval '12 hours';
+  return exists (
+    select 1 from public.cupping_tables t where t.table_code = p_code and t.host = auth.uid()
+  );
+end;
+$$;
+
+-- Reveal a table's coffees, or put them away again: the host only. Answers
+-- whether anything changed, which is false for anyone else.
+create or replace function public.reveal_cupping_table(p_code text, p_on boolean)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.works_here() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  update public.cupping_tables t set revealed = p_on
+   where t.table_code = p_code and t.host = auth.uid();
+  return found;
+end;
+$$;
+
+revoke all on function public.open_cupping_table(text) from public, anon;
+grant execute on function public.open_cupping_table(text) to authenticated;
+revoke all on function public.reveal_cupping_table(text, boolean) from public, anon;
+grant execute on function public.reveal_cupping_table(text, boolean) to authenticated;
+
+notify pgrst, 'reload schema';

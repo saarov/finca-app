@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { supabase } from './supabase'
 import type { WorkCoffee } from './work'
 
@@ -130,7 +131,17 @@ export interface CuppingTable {
   bowls: Bowl[]
   scores: BowlScore[]
   form: CuppingForm
+  /**
+   * Whether the coffees are named. Only the host changes it; every other
+   * phone takes it from the table's row on the server (`useSharedReveal`).
+   */
   revealed: boolean
+  /**
+   * Whether this phone set the table and the server agreed it is the host
+   * (`openTable`). Absent on a table from before hosts, which is then a
+   * joined one: it reveals when a host does, and never by itself.
+   */
+  host?: boolean
   /** When the water went in, or null before. */
   startedAt: number | null
   /** The bowl's water, for the dose line. */
@@ -327,6 +338,95 @@ export async function listSheets(): Promise<SheetRow[]> {
   return ((data ?? []) as SheetRow[]).filter(
     (row) => row.sheet?.v === 1 && Array.isArray(row.sheet.bowls) && row.sheet.bowls.length === row.sheet.scores?.length,
   )
+}
+
+/* -------------------------------------------------------------------------- */
+/* The host, and the reveal                                                    */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * Whoever sets a table is its host, and only the host reveals the coffees,
+ * for everyone at once (the second Cupping block of schema.sql). Until
+ * 2026-12-09 the reveal was each phone's own button, and a joined phone could
+ * see the bowls before scoring them. The server is the judge rather than the
+ * phone, since a phone can be told anything: `reveal_cupping_table` checks
+ * the host on every call.
+ *
+ * The other phones learn of a reveal by reading the table's row every few
+ * seconds while the table is on screen, as the results screen reads the
+ * sheets. Realtime would be quicker, but a reveal is a moment the host
+ * announces out loud anyway, and five seconds is nothing beside it.
+ */
+
+export interface TableState {
+  revealed: boolean
+  host: string
+}
+
+/** A row older than this is an earlier table that happened to have the same code. */
+const TABLE_LIFE_MS = 12 * 60 * 60 * 1000
+export const REVEAL_POLL_MS = 5000
+
+/** Registers this phone as the table's host. False when someone else set the same table first. */
+export async function openTable(code: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('open_cupping_table', { p_code: code })
+  if (error) throw error
+  return data === true
+}
+
+/** The host's reveal, or hide. False if the server did not take it from this account. */
+export async function revealTable(code: string, on: boolean): Promise<boolean> {
+  const { data, error } = await supabase.rpc('reveal_cupping_table', { p_code: code, p_on: on })
+  if (error) throw error
+  return data === true
+}
+
+/** The table's row, or null when there is none of today's. */
+export async function readTableState(code: string): Promise<TableState | null> {
+  const { data, error } = await supabase
+    .from('cupping_tables')
+    .select('revealed, host, created_at')
+    .eq('table_code', code)
+    .maybeSingle()
+  if (error) throw error
+  if (!data || Date.now() - new Date(data.created_at as string).getTime() > TABLE_LIFE_MS) return null
+  return { revealed: data.revealed === true, host: data.host as string }
+}
+
+/**
+ * Keeps a table's `revealed` in step with the server while it is on screen,
+ * for a joined phone and the host's alike (the host may have revealed from
+ * the results screen). A failed read changes nothing: the table stays as it
+ * was, blind or not, until a read gets through.
+ */
+export function useSharedReveal(table: CuppingTable, onChange: (table: CuppingTable) => void): void {
+  const latest = useRef({ table, onChange })
+  latest.current = { table, onChange }
+  useEffect(() => {
+    let active = true
+    const read = () =>
+      readTableState(table.code).then(
+        (state) => {
+          const { table: now, onChange: change } = latest.current
+          const revealed = state?.revealed ?? false
+          if (active && now.code === table.code && now.revealed !== revealed) change({ ...now, revealed })
+        },
+        () => {},
+      )
+    void read()
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void read()
+    }, REVEAL_POLL_MS)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void read()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      active = false
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [table.code])
 }
 
 const NAME_KEY = 'cupping:name'

@@ -39,6 +39,14 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.26.2',
+    date: '2026-12-09',
+    notes: [
+      'At a cupping, only whoever set the table can reveal the coffees, and when they do, the names appear on every phone and on the results screen together. No peeking.',
+      'The simple sheet now says what a 1 and a 5 mean. Score how much you notice each thing, and save what you think of it for Overall.',
+    ],
+  },
+  {
     version: 'v1.26.1',
     date: '2026-11-30',
     notes: [

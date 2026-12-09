@@ -8,7 +8,12 @@
  *   have the same coffee behind each letter. A wrong code is refused.
  * - The simple sheet and the SCA sheet each score, and keep each other's.
  * - A reload keeps the table, the scores and the clock.
- * - Reveal names the coffees in the ranking.
+ * - Only the phone that set the table has the key and the Reveal button;
+ *   the joined phone is blind until the host reveals, and then names the
+ *   same coffee behind each letter. `cupping_tables` and its two functions
+ *   are answered here by a pretend server shared by both phones, which knows
+ *   them apart by which phone asked (they are signed in as one account). The
+ *   real refusal is the SQL's, and scripts/check-cupping-sql.mjs tests it.
  *
  * `--shots <dir>` saves the screen, light and dark.
  */
@@ -44,7 +49,10 @@ const LINEUP = COFFEES.map((c, position) => {
 
 const browser = await chromium.launch()
 
-async function open(theme, work = true) {
+// The pretend server's cupping_tables: code → { host, revealed }.
+const tables = new Map()
+
+async function open(theme, work = true, who = 'host') {
   const context = await browser.newContext({ ...devices['iPhone 15 Pro'], viewport: { width: 393, height: 852 } })
   const page = await context.newPage()
   page.on('pageerror', (e) => console.log('  pageerror: ' + e.message))
@@ -57,6 +65,24 @@ async function open(theme, work = true) {
   const json = (body) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) })
   await page.route('**/rest/v1/rpc/works_here', (route) => route.fulfill(json(work)))
   await page.route('**/rest/v1/work_coffees*', (route) => route.fulfill(json(LINEUP)))
+  await page.route('**/rest/v1/rpc/open_cupping_table', (route) => {
+    const { p_code } = route.request().postDataJSON()
+    const row = tables.get(p_code)
+    if (!row || row.host === who) tables.set(p_code, { host: who, revealed: false })
+    route.fulfill(json(tables.get(p_code).host === who))
+  })
+  await page.route('**/rest/v1/rpc/reveal_cupping_table', (route) => {
+    const { p_code, p_on } = route.request().postDataJSON()
+    const row = tables.get(p_code)
+    const ok = !!row && row.host === who
+    if (ok) row.revealed = p_on
+    route.fulfill(json(ok))
+  })
+  await page.route('**/rest/v1/cupping_tables*', (route) => {
+    const code = new URL(route.request().url()).searchParams.get('table_code')?.replace(/^eq\./, '')
+    const row = tables.get(code)
+    route.fulfill(json(row ? [{ ...row, created_at: new Date().toISOString() }] : []))
+  })
   await page.goto(base, { waitUntil: 'networkidle' })
   if (await page.getByPlaceholder('you@example.com').isVisible().catch(() => false)) {
     await page.getByPlaceholder('you@example.com').fill(get('E2E_EMAIL'))
@@ -94,8 +120,9 @@ console.log('\nNot at the café')
 
 for (const theme of ['light', 'dark']) {
   console.log(`\nTwo phones, ${theme}`)
-  const host = await open(theme)
-  const guest = await open(theme)
+  tables.clear()
+  const host = await open(theme, true, 'host')
+  const guest = await open(theme, true, 'guest')
 
   const tab = host.page.locator('nav').last().getByRole('link', { name: 'Cupping' })
   check((await tab.count()) === 1, 'the Cupping tab is in the bar')
@@ -120,8 +147,10 @@ for (const theme of ['light', 'dark']) {
   await box.fill(code.toLowerCase())
   await guest.page.getByRole('button', { name: 'Join', exact: true }).click()
   await guest.page.getByRole('heading', { name: 'Bowl A' }).waitFor()
-  const guestKey = await keyOf(guest.page)
-  check(JSON.stringify(hostKey) === JSON.stringify(guestKey) && hostKey.length === 3, `the same coffee behind each letter (${hostKey.join(' | ')})`)
+  check(hostKey.length === 3, `the host has the key (${hostKey.join(' | ')})`)
+  check((await guest.page.getByRole('button', { name: /Show the key/ }).count()) === 0, 'the guest has no key')
+  check((await guest.page.getByRole('button', { name: /Reveal the coffees/ }).count()) === 0, 'the guest has no Reveal')
+  check(await guest.page.getByText('The names appear here when whoever set the table reveals them').isVisible(), 'the guest is told who reveals')
 
   const p = guest.page
   await p.getByRole('radio', { name: 'Aroma 4' }).click()
@@ -146,13 +175,33 @@ for (const theme of ['light', 'dark']) {
   check(await p.getByText('Smell the crust').isVisible(), 'a reload keeps the clock running')
   if (shots) await p.screenshot({ path: `${shots}/4-table-${theme}.png` })
 
-  await p.getByRole('button', { name: 'Reveal the coffees' }).click()
-  const ranking = await p.locator('section', { hasText: 'Your ranking' }).innerText()
-  const first = guestKey[0].replace(/^A /, '')
-  check(ranking.includes(first), `reveal names bowl A: ${first}`)
+  const named = () => hostKey.every((line) => line.length > 2)
+  const blindRanking = await p.locator('section', { hasText: 'Your ranking' }).innerText()
+  check(named() && !hostKey.some((line) => blindRanking.includes(line.slice(2))), 'the guest is still blind after a reload')
   if (shots) {
     await p.locator('section', { hasText: 'Your ranking' }).scrollIntoViewIfNeeded()
-    await p.screenshot({ path: `${shots}/5-reveal-${theme}.png` })
+    await p.screenshot({ path: `${shots}/5-guest-blind-${theme}.png` })
+  }
+
+  await host.page.getByRole('button', { name: 'Reveal the coffees for everyone' }).click()
+  await host.page.getByRole('button', { name: 'Hide names for everyone' }).waitFor()
+  check(true, 'the host reveals')
+  // The guest reads the table every five seconds.
+  const t0 = Date.now()
+  await p.locator('section', { hasText: 'Your ranking' }).getByText(hostKey[0].slice(2)).waitFor({ timeout: 8000 })
+  const ranking = await p.locator('section', { hasText: 'Your ranking' }).locator('li').allInnerTexts()
+  const guestKey = ranking
+    .map((t) => t.split('\n').map((x) => x.trim()).filter(Boolean))
+    .map(([letter, name]) => `${letter} ${name}`)
+    .sort()
+  check(
+    JSON.stringify(guestKey) === JSON.stringify([...hostKey].sort()),
+    `the guest sees it in ${((Date.now() - t0) / 1000).toFixed(1)} s, the same coffee behind each letter`,
+  )
+  check((await p.getByRole('button', { name: /Hide names/ }).count()) === 0, 'the guest cannot hide them either')
+  if (shots) {
+    await p.locator('section', { hasText: 'Your ranking' }).scrollIntoViewIfNeeded()
+    await p.screenshot({ path: `${shots}/6-guest-revealed-${theme}.png` })
   }
 
   await host.context.close()

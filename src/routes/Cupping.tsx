@@ -23,6 +23,8 @@ import {
   hasAnyScore,
   loadName,
   loadTable,
+  openTable,
+  revealTable,
   saveName,
   sendSheet,
   readCode,
@@ -33,6 +35,7 @@ import {
   setTable,
   simpleScore,
   stepAt,
+  useSharedReveal,
   type BowlScore,
   type CuppingTable,
 } from '../lib/cupping'
@@ -81,8 +84,9 @@ function NoTable({ user, onSet }: { user: string; onSet: (table: CuppingTable) =
   const [chosen, setChosen] = useState<string[]>([])
   const [typed, setTyped] = useState('')
   const [wrong, setWrong] = useState(false)
+  const [opening, setOpening] = useState<'idle' | 'opening' | 'failed'>('idle')
 
-  const start = (code: string, bowls: CuppingTable['bowls']) =>
+  const start = (code: string, bowls: CuppingTable['bowls'], host: boolean) =>
     onSet({
       user,
       code,
@@ -90,9 +94,25 @@ function NoTable({ user, onSet }: { user: string; onSet: (table: CuppingTable) =
       scores: bowls.map(() => emptyScore()),
       form: 'simple',
       revealed: false,
+      host,
       startedAt: null,
       bowlMl: 150,
     })
+
+  // Setting a table needs the server, once, to make this phone its host:
+  // without that nobody could reveal it. If someone else set these same
+  // coffees in the same order today, theirs is the table and this phone
+  // joins it.
+  const open = async (code: string, bowls: CuppingTable['bowls']) => {
+    setOpening('opening')
+    try {
+      const host = await openTable(code)
+      setOpening('idle')
+      start(code, bowls, host)
+    } catch {
+      setOpening('failed')
+    }
+  }
 
   const toggle = (coffee: WorkCoffee) =>
     setChosen((list) =>
@@ -141,7 +161,7 @@ function NoTable({ user, onSet }: { user: string; onSet: (table: CuppingTable) =
                 setWrong(true)
                 return
               }
-              start(read.code, read.bowls)
+              start(read.code, read.bowls, false)
             }}
           >
             <TextInput
@@ -212,16 +232,25 @@ function NoTable({ user, onSet }: { user: string; onSet: (table: CuppingTable) =
             variant="primary"
             full
             className="mt-4"
-            disabled={!lineup || chosen.length < MIN_BOWLS}
+            disabled={!lineup || chosen.length < MIN_BOWLS || opening === 'opening'}
             onClick={() => {
               if (!lineup) return
               const coffees = chosen.map((id) => lineup.find((c) => c.id === id)).filter((c): c is WorkCoffee => !!c)
               const set = setTable(coffees, lineup)
-              if (set) start(set.code, set.bowls)
+              if (set) void open(set.code, set.bowls)
             }}
           >
-            {chosen.length < MIN_BOWLS ? `Choose ${MIN_BOWLS - chosen.length} more` : `Set ${chosen.length} bowls`}
+            {chosen.length < MIN_BOWLS
+              ? `Choose ${MIN_BOWLS - chosen.length} more`
+              : opening === 'opening'
+                ? 'Setting the table…'
+                : `Set ${chosen.length} bowls`}
           </Button>
+          {opening === 'failed' && (
+            <div className="mt-3">
+              <ErrorNote>Could not reach the server to set the table. Check the Wi-Fi and try again.</ErrorNote>
+            </div>
+          )}
         </section>
       )}
     </div>
@@ -272,6 +301,7 @@ function TableView({ table, onChange }: { table: CuppingTable; onChange: (table:
   const [showKey, setShowKey] = useState(false)
   const [clearing, setClearing] = useState(false)
   const sheetRef = useRef<HTMLDivElement>(null)
+  useSharedReveal(table, onChange)
 
   const score = table.scores[bowl]
   const setScore = (next: BowlScore) =>
@@ -378,14 +408,20 @@ function TableView({ table, onChange }: { table: CuppingTable; onChange: (table:
         <Label>The table</Label>
         <p className="mt-3 text-small text-muted">Anyone joining types this code:</p>
         <div className="tnum mt-1 font-display text-hero font-semibold tracking-[0.18em] text-ink">{table.code}</div>
-        <button
-          type="button"
-          onClick={() => setShowKey((v) => !v)}
-          className="press mt-3 min-h-11 text-caption font-medium text-accent"
-        >
-          {showKey ? 'Hide the key' : 'Show the key, to label the bowls'}
-        </button>
-        {showKey && (
+        {/* The key is the host's, to label the bowls: on a joined phone it
+            would be the answers, so there it waits for the reveal. */}
+        {table.host ? (
+          <button
+            type="button"
+            onClick={() => setShowKey((v) => !v)}
+            className="press mt-3 min-h-11 text-caption font-medium text-accent"
+          >
+            {showKey ? 'Hide the key' : 'Show the key, to label the bowls'}
+          </button>
+        ) : (
+          <p className="mt-3 text-caption text-muted">The coffees are named when whoever set the table reveals them.</p>
+        )}
+        {table.host && showKey && (
           <ul className="mt-2 space-y-1.5">
             {table.bowls.map((b, i) => (
               <li key={b.coffeeId} className="flex gap-3 text-small text-ink">
@@ -797,6 +833,19 @@ function Results({
   onReveal: (revealed: boolean) => void
   onOpen: (bowl: number) => void
 }) {
+  const [revealing, setRevealing] = useState<'idle' | 'busy' | 'failed'>('idle')
+  // The host's button reveals for every phone, through the server, and the
+  // table only turns over here once the server has taken it.
+  const reveal = async (on: boolean) => {
+    setRevealing('busy')
+    try {
+      const ok = await revealTable(table.code, on)
+      setRevealing(ok ? 'idle' : 'failed')
+      if (ok) onReveal(on)
+    } catch {
+      setRevealing('failed')
+    }
+  }
   const valueOf = (score: BowlScore) => (table.form === 'simple' ? simpleScore(score) : scaScore(score))
   const rows = table.bowls
     .map((bowl, i) => ({ bowl, i, score: table.scores[i], value: valueOf(table.scores[i]) }))
@@ -806,9 +855,14 @@ function Results({
     <section className="rounded-lg bg-surface p-5 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <Label>Your ranking</Label>
-        {table.revealed && (
-          <button type="button" onClick={() => onReveal(false)} className="press -my-2 min-h-11 text-caption font-medium text-muted">
-            Hide names
+        {table.host && table.revealed && (
+          <button
+            type="button"
+            disabled={revealing === 'busy'}
+            onClick={() => void reveal(false)}
+            className="press -my-2 min-h-11 text-caption font-medium text-muted"
+          >
+            Hide names for everyone
           </button>
         )}
       </div>
@@ -845,10 +899,20 @@ function Results({
           </li>
         ))}
       </ol>
-      {!table.revealed && (
-        <Button variant="primary" full className="mt-3" onClick={() => onReveal(true)}>
-          Reveal the coffees
-        </Button>
+      {!table.revealed &&
+        (table.host ? (
+          <Button variant="primary" full className="mt-3" disabled={revealing === 'busy'} onClick={() => void reveal(true)}>
+            {revealing === 'busy' ? 'Revealing…' : 'Reveal the coffees for everyone'}
+          </Button>
+        ) : (
+          <p className="mt-3 text-small text-muted">
+            The names appear here when whoever set the table reveals them.
+          </p>
+        ))}
+      {revealing === 'failed' && (
+        <div className="mt-3">
+          <ErrorNote>Could not reach the server. Check the Wi-Fi and try again.</ErrorNote>
+        </div>
       )}
     </section>
   )

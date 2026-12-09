@@ -10,12 +10,16 @@ import {
   LETTERS,
   SCA_ATTRS,
   SIMPLE_ATTRS,
+  REVEAL_POLL_MS,
   listSheets,
   loadTable,
+  readTableState,
+  revealTable,
   scaScore,
   simpleScore,
   type Bowl,
   type SheetRow,
+  type TableState,
 } from '../lib/cupping'
 
 /**
@@ -25,10 +29,13 @@ import {
  * readable on a phone; it reads again every few seconds, so a sheet sent or
  * corrected while the room is looking arrives on its own.
  *
- * Blind until Reveal, like the phones, so the names can drop in for
- * everyone at once. The reveal is this screen's alone and is not kept: a
- * reload puts the letters back, which is the safe way round for a screen
- * that might be up before the last bowl is scored.
+ * Blind until the table's host reveals it, from their phone or from here,
+ * and then for every phone and this screen at once: the reveal is the
+ * table's row on the server (the second Cupping block of schema.sql), read
+ * every few seconds like the sheets. Until 2026-12-09 it was this screen's
+ * own button, which let anyone who had joined a table open this page and
+ * see the coffees before scoring them; now the button is only shown to the
+ * host, and the server refuses anyone else.
  *
  * Two scales, never mixed. The simple sheet is 1 to 5 and the SCA's is out
  * of 100; someone who scored a bowl on both counts in both, and when the
@@ -140,7 +147,8 @@ export function CuppingResults() {
   const [rows, setRows] = useState<SheetRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [readAt, setReadAt] = useState<Date | null>(null)
-  const [revealed, setRevealed] = useState<string | null>(null)
+  const [tableState, setTableState] = useState<{ code: string; state: TableState | null } | null>(null)
+  const [revealFailed, setRevealFailed] = useState(false)
   const [measureChosen, setMeasureChosen] = useState<Measure | null>(null)
 
   useEffect(() => {
@@ -180,7 +188,41 @@ export function CuppingResults() {
   const hasSca = sheets.some((r) => r.sheet.scores.some((s) => scaScore(s) !== null))
   const measure: Measure = measureChosen ?? (hasSimple || !hasSca ? 'simple' : 'sca')
   const { people, results } = useMemo(() => analyse(sheets, measure), [sheets, measure])
-  const isRevealed = revealed === code
+  const state = tableState && tableState.code === code ? tableState.state : null
+  const isRevealed = state?.revealed === true
+  const isHost = !!state && !!user && state.host === user.id
+
+  useEffect(() => {
+    if (works !== true || !code) return
+    let active = true
+    const read = () =>
+      readTableState(code).then(
+        (next) => {
+          if (active) setTableState({ code, state: next })
+        },
+        () => {},
+      )
+    void read()
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void read()
+    }, REVEAL_POLL_MS)
+    return () => {
+      active = false
+      window.clearInterval(id)
+    }
+  }, [works, code])
+
+  const toggleReveal = async () => {
+    if (!code || !state) return
+    setRevealFailed(false)
+    try {
+      const on = !isRevealed
+      if (await revealTable(code, on)) setTableState({ code, state: { ...state, revealed: on } })
+      else setRevealFailed(true)
+    } catch {
+      setRevealFailed(true)
+    }
+  }
 
   if (works === false) return <Navigate to="/" replace />
 
@@ -213,10 +255,10 @@ export function CuppingResults() {
             {readAt && <> · live, read {formatTimeOfDay(readAt.toISOString())}</>}
           </p>
         </div>
-        {sheets.length > 0 && (
+        {sheets.length > 0 && isHost && (
           <button
             type="button"
-            onClick={() => setRevealed(isRevealed ? null : code)}
+            onClick={() => void toggleReveal()}
             className={`press min-h-11 rounded-sm border px-5 text-body font-semibold ${
               isRevealed
                 ? 'border-hairline bg-surface text-ink shadow-xs'
@@ -225,6 +267,14 @@ export function CuppingResults() {
           >
             {isRevealed ? 'Hide the coffees' : 'Reveal the coffees'}
           </button>
+        )}
+        {sheets.length > 0 && !isHost && !isRevealed && (
+          <p className="text-caption text-muted">Blind until whoever set the table reveals it</p>
+        )}
+        {revealFailed && (
+          <div className="w-full">
+            <ErrorNote>Could not reach the server to reveal. Try again.</ErrorNote>
+          </div>
         )}
       </header>
 

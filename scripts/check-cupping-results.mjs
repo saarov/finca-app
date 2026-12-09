@@ -8,6 +8,8 @@
  * - A score changed after sending is sent again by itself.
  * - The results rank the bowls, stay blind until Reveal, show every person,
  *   and ask which scale to rank by when the table used both.
+ * - Reveal is only offered to the table's host (its `cupping_tables` row,
+ *   answered here), and a reveal by the host from a phone reaches the screen.
  *
  * `--shots <dir>` saves the screen at television and phone size, light and dark.
  */
@@ -77,6 +79,8 @@ const seeded = PEOPLE.map(([name, base], p) => ({
 
 const browser = await chromium.launch()
 const sent = []
+// The table's row: someone else hosts it until a test says otherwise.
+const table = { host: '22222222-0000-4000-8000-000000000000', revealed: false }
 
 async function open(theme, viewport) {
   const context = await browser.newContext({ ...devices['iPhone 15 Pro'], viewport })
@@ -91,6 +95,12 @@ async function open(theme, viewport) {
   const json = (body, status = 200) => ({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) })
   await page.route('**/rest/v1/rpc/works_here', (route) => route.fulfill(json(true)))
   await page.route('**/rest/v1/work_coffees*', (route) => route.fulfill(json(LINEUP)))
+  await page.route('**/rest/v1/cupping_tables*', (route) => route.fulfill(json([{ ...table, created_at: now }])))
+  await page.route('**/rest/v1/rpc/reveal_cupping_table', (route) => {
+    const { p_on } = route.request().postDataJSON()
+    table.revealed = p_on
+    route.fulfill(json(true))
+  })
   await page.route('**/rest/v1/cupping_sheets*', (route) => {
     const req = route.request()
     if (req.method() === 'POST') {
@@ -156,13 +166,31 @@ for (const theme of ['light', 'dark']) {
   check(await page.getByRole('button', { name: 'SCA, of 100' }).isVisible(), 'asks which scale to rank by, the table used both')
   const people = await page.locator('section', { hasText: 'Who liked what' }).locator('tbody tr').count()
   check(people === 7, 'a row per person')
+  check((await page.getByRole('button', { name: /Reveal the coffees/ }).count()) === 0, 'no Reveal for someone who did not set the table')
+  check(await page.getByText('Blind until whoever set the table reveals it').isVisible(), 'says who reveals')
   if (shots) await page.screenshot({ path: `${shots}/2-blind-${theme}.png`, fullPage: true })
-  await page.getByRole('button', { name: 'Reveal the coffees' }).click()
+
+  // The host reveals from their phone: the screen follows within a read.
+  table.revealed = true
+  await page.getByRole('region', { name: 'Ranking' }).getByText(chosen[0].name).first().waitFor({ timeout: 8000 })
+  check(true, "the host's reveal from a phone reaches the screen")
+  table.revealed = false
+  await page.getByText('Blind until whoever set the table reveals it').waitFor({ timeout: 8000 })
+  check(true, 'and putting them away again does too')
+
+  // This account as the host: the button is there, and it reveals.
+  table.host = await page.evaluate(() => {
+    const owner = Object.keys(localStorage).find((k) => k.startsWith('sb-') && k.endsWith('-auth-token'))
+    return JSON.parse(localStorage.getItem(owner)).user.id
+  })
+  await page.getByRole('button', { name: 'Reveal the coffees' }).click({ timeout: 8000 })
   const open_ = await page.getByRole('region', { name: 'Ranking' }).innerText()
   check(chosen.every((c) => open_.includes(c.name)), 'Reveal names every coffee')
   const firstCard = await page.getByRole('region', { name: 'Ranking' }).locator('article').first().innerText()
   check(firstCard.includes('#1') && firstCard.includes(bowls[0].name), `the top bowl is A (${bowls[0].name}), as the scores say`)
   if (shots) await page.screenshot({ path: `${shots}/3-revealed-${theme}.png`, fullPage: true })
+  table.host = '22222222-0000-4000-8000-000000000000'
+  table.revealed = false
   await page.getByRole('button', { name: 'SCA, of 100' }).click()
   check((await page.getByRole('region', { name: 'Ranking' }).innerText()).includes('of 100'), 'ranks by SCA when asked')
   if (theme === 'light') {
