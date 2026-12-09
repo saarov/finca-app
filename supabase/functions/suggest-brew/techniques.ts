@@ -56,6 +56,8 @@ const TECHNIQUES = `Pour-over techniques with a name and a record. Build the pla
 - Rao's V60 (Scott Rao): a finger-made well in the grounds, a bloom of three times the coffee's weight spun hard at once, then at 0:40 a pour to about 60% and a very gentle spin, under a second, just enough to fill the ribs of the cone; when the slurry is about 70% drained, the rest, and another very gentle spin. The stream low, steady and nearly vertical. 1:16.5, 97 °C, 4:00 to 4:30, and a high extraction. On the tab: bloom, two pours, drawdown.
 - Winton's five pours (Matt Winton, 2021 World Brewers Cup): bloomed at 93 °C and the rest poured at 88 (on the tab, one temperature: about 90), quite coarse, five pours on a cone, each as the bed runs dry, and no stirring: the turbulence of the kettle's stream does the agitating. A bloom of about 50 g, then the rest in roughly equal pours.
 
+The temperatures above are the ones each technique was written at, kept for the record. They are not this brew's: take the temperature from the coffee, as "The temperature" says, and keep a technique's own only for Kasuya's 4:6. Hoffmann's and Rao's pours work as well at 92 °C with the grind a little finer.
+
 Choosing among them:
 - A gentler technique (Hoffmann's V60, Rao's) suits a cup wanted clean and bright; Kasuya's 4:6 with a smaller first pour, a sweeter cup; more, smaller pours (the one-cup, Winton's, 4:6 with three last pours), a fuller one. A double bloom is for coffee that is very fresh, which means days off roast is given and is low.
 - What they have brewed of this coffee before comes first: if their best-rated brew of it used a plan, keep its shape and move the figures.

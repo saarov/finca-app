@@ -58,7 +58,7 @@ const RECIPE = {
   dose_g: 15,
   ratio: 16.5,
   target_s: 170,
-  temp_c: 96,
+  temp_c: 93,
   grind: null,
   grind_general: 'Medium-fine',
   grind_texture: 'like table salt',
@@ -73,7 +73,7 @@ const RECIPE = {
   drawdown_at_s: 115,
   reasons: {
     ratio: { why: 'More water to the gram keeps it light, sweet and tea-like.', basis: 'strength' },
-    temp: { why: 'Hot water, because a light roast needs it to extract fully.', basis: 'temperature' },
+    temp: { why: 'Below boiling, so the jasmine stays in the cup.', basis: 'temperature' },
     drawdown: { why: 'Roasters agree this is best.', basis: 'folklore' },
   },
   stage_starts: null,
@@ -162,6 +162,22 @@ for (const explain of ['true', 1, null]) {
   const odd = await suggest({ method: 'pourover', saved_coffee: COFFEE, explain }, PLAIN)
   check(odd.asked === plain.asked, `explain: ${JSON.stringify(explain)} is not asking`)
 }
+
+console.log('\nThe ceiling on a filter temperature')
+const hot = await suggest({ method: 'pourover', saved_coffee: COFFEE, explain: true }, { ...RECIPE, temp_c: 97 })
+check(hot.suggestion.temp_c === 95, `a pour-over asked at 97 °C goes out at 95 (${hot.suggestion.temp_c})`)
+check(!('temp' in hot.suggestion.reasons) && hot.suggestion.reasons.ratio?.basis === 'strength', 'its temperature reason goes with it, and the others stay')
+check(out.suggestion.temp_c === 93, 'one at 93 is left as it was')
+for (const method of ['aeropress', 'frenchpress']) {
+  const r = await suggest({ method, saved_coffee: COFFEE }, { ...PLAIN, pours: null, drawdown_at_s: null, temp_c: 98 })
+  check(r.suggestion.temp_c === 95, `${method} has the same ceiling`)
+}
+const shot = await suggest({ method: 'espresso', saved_coffee: COFFEE }, { ...PLAIN, pours: null, drawdown_at_s: null, temp_c: 96 })
+check(shot.suggestion.temp_c === 96, 'espresso is the boiler, and left alone')
+for (const phrase of ['Never above 95', '92 to 94', '87 to 90']) {
+  check(prompt.includes(phrase), `the prompt says "${phrase}"`)
+}
+check(!/near boiling: 94 to 97/.test(prompt), 'and no longer "near boiling, 94 to 97"')
 
 console.log(failures ? `\n${failures} failed` : '\nAll good')
 process.exit(failures ? 1 : 0)

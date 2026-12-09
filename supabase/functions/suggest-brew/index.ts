@@ -269,7 +269,7 @@ Is there enough to go on?
 
 How to decide:
 - Use what you know about the coffee (origin, process, roast level, tasting notes) to choose dose, ratio, temperature and time. A description may instead ask for a style of cup ("something sweet for iced", "a bigger mug") — honour it.
-- The temperature, for a filter brew (pour-over, AeroPress, French press), is what the kettle reads, and the coffee in the brewer is always cooler. A light roast, washed or honey, near boiling: 94 to 97 °C. A heavily fermented one (anaerobic, thermal shock, carbonic maceration, co-fermented or infused) dissolves faster and runs harsh hot: about 90 to 92 °C, with the grind a touch finer to keep the time. A plain natural sits between, about 93 to 94. A medium roast about 89 to 91, a dark one 85 to 88. Brewed to the same strength, temperature has no taste of its own; it sets how fast the coffee extracts, so move the grind with it. A technique that names its own temperature (Kasuya's 4:6) keeps it.
+- The temperature, for a filter brew (pour-over, AeroPress, French press), is what the kettle reads, and the coffee in the brewer is always cooler. Brew below boiling, and lean cooler rather than hotter: the hottest water drives off the floral and fruit aromatics a light roast is bought for, and competition brewers mostly brew at 92 to 94 °C. A light roast, washed or honey: 92 to 94 °C, and 95 only for a very light, dense one. A plain natural: 90 to 92. A heavily fermented one (anaerobic, thermal shock, carbonic maceration, co-fermented or infused) dissolves faster and runs harsh hot: 87 to 90 °C, with the grind a touch finer to keep the time. A medium roast 86 to 89, a dark one 82 to 86. Never above 95. Brewed to the same strength, temperature has no taste of its own; it sets how fast the coffee extracts, so move the grind with it: cooler water wants a finer grind or a longer brew. The temperatures the named techniques were written at are their authors' and are not this coffee's; set the temperature by the coffee, except Kasuya's 4:6, whose 93/88/83 by roast is part of the method.
 - If they have brewed this same coffee before, start from their best-rated brew of it and adjust using its rating and their grind note rather than starting over.
 - The grind: {grind_rule}
 - Keep it practical for a home brewer: round numbers, nothing exotic.
@@ -344,6 +344,34 @@ function cleanSavedCoffee(raw: unknown): Record<string, string | number> | null 
 }
 /** The history and shelf are trimmed on the phone; this is only a backstop. */
 const MAX_CONTEXT_CHARS = 20_000
+
+/**
+ * The hottest a filter recipe goes out at: 95 °C, which the prompt's "The
+ * temperature" line asks for and this makes sure of.
+ *
+ * Added 2026-12-09, when the owner found the suggestions still ran at 94 and
+ * above after the ranges had been lowered once. The prompt is the real fix (it
+ * no longer says "near boiling", and it tells the model not to copy the 97 °C
+ * Hoffmann's and Rao's techniques were written at); this is the backstop,
+ * because asking nicely is not a guarantee, which is what the grind taught
+ * (see settleGrind). Espresso is left alone: its figure is the machine's
+ * boiler, a different thing on a different scale.
+ *
+ * A temperature brought down here takes its reason with it: a "why" written
+ * for 97 °C would be a sentence about water the recipe no longer uses. The
+ * grind is not moved to make up for the degree or two, which is inside what
+ * the grind note's "starting point" already allows.
+ */
+const FILTER_MAX_C = 95
+
+function settleTemperature(suggestion: Record<string, unknown>, method: string) {
+  if (method === 'espresso') return
+  const temp = suggestion.temp_c
+  if (typeof temp !== 'number' || temp <= FILTER_MAX_C) return
+  suggestion.temp_c = FILTER_MAX_C
+  const reasons = suggestion.reasons
+  if (reasons && typeof reasons === 'object') delete (reasons as Record<string, unknown>).temp
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -540,6 +568,7 @@ Deno.serve(async (req) => {
   }
   settleGrind(suggestion, { grinder, scale, words, lookupFailed })
   if (explain) settleReasons(suggestion)
+  settleTemperature(suggestion, method)
   settleOnline(suggestion, await looking)
   return reply(200, { suggestion: cup ? { ...suggestion, cup } : suggestion, grinder_scale: scale })
 })
