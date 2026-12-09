@@ -333,6 +333,31 @@ export const COFFEES = [
       body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a chocolatey cup with a full body.',
     },
   },
+  // Added 2026-12-09 for a team cupping that day, at the owner's asking. Not
+  // a specialty coffee: Unico's house blend, from the blends category, put on
+  // the bar because the Cupping tab sets its table from the Work lineup and
+  // nothing else. The owner wanted it in Cupping only and agreed to the bar
+  // too rather than wait for a column and a deploy; it can be hidden from
+  // Admin → Work afterwards, which also takes it out of Cupping.
+  //   Five Arabicas from Central and South America and 10% washed Indian
+  // Robusta, medium roast, so brewed as Monte Azul is.
+  {
+    shop_id: 354,
+    name: 'Toscana Gold',
+    origin: 'Central and South America, India',
+    process: 'Blend, with 10% washed Robusta',
+    roast: 'Medium',
+    flavours: 'Gentle fruit, bright acidity, velvety body',
+    link: 'https://unicoffee.co.il/product/toscana-gold/',
+    temps: { clarity: 90, sweetness: 89, body: 89 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9.5' },
+    light: false,
+    summaries: {
+      clarity: 'A gentle Hoffmann V60 with plenty of water, so the blend’s fruit and fresh acidity come through.',
+      sweetness: 'Kasuya’s 4:6 with a small first pour, for a rounder, sweeter cup of the house blend.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for the full, velvety body the Robusta gives it.',
+    },
+  },
 ]
 
 const GRIND_NOTE =

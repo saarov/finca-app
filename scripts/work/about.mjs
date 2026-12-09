@@ -558,4 +558,38 @@ export const ABOUT = {
       ],
     ]),
   },
+  // Toscana Gold, Unico's house blend (2026-12-09). A blend has no one
+  // place, farm or variety, so its sections are what it is made of, why the
+  // Robusta, and the cup, all from Unico's own page and no further: Unico
+  // does not name the five Arabicas or their countries.
+  354: {
+    en: en([
+      [
+        'The blend',
+        'Unico’s house blend: five Arabicas from Central and South America, with 10% Indian Robusta. Unico does not say which five.',
+      ],
+      [
+        'The Robusta',
+        'Washed, which Unico says takes away the coarse bitterness Robusta is known for and leaves the body, depth and a thick, lasting crema.',
+      ],
+      [
+        'In the cup',
+        'Fresh, lively acidity, a medium to full body that is round and velvety, gentle fruit and a clean finish. Medium roast. Made first for espresso, and Unico suggests it for filter too.',
+      ],
+    ]),
+    he: he([
+      [
+        'התערובת',
+        'תערובת הבית של Unico: חמישה זני ערביקה ממרכז ודרום אמריקה, ואליהם 10% רובוסטה הודית. Unico לא מציינים אילו חמישה.',
+      ],
+      [
+        'הרובוסטה',
+        'שטופה, ולפי Unico השטיפה מנקה ממנה את המרירות הגסה שרובוסטה ידועה בה ומשאירה גוף, עומק וקרמה סמיכה ויציבה.',
+      ],
+      [
+        'בכוס',
+        'חומציות רעננה וחיה, גוף בינוני-מלא, עגול וקטיפתי, רמזים עדינים של פירות וסיומת נקייה. קלייה בינונית. נעשתה קודם כל לאספרסו, ו-Unico ממליצים עליה גם לפילטר.',
+      ],
+    ]),
+  },
 }
