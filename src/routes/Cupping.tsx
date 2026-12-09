@@ -33,6 +33,7 @@ import {
   scaScore,
   scaScored,
   setTable,
+  simpleAverage,
   simpleScore,
   stepAt,
   useSharedReveal,
@@ -466,13 +467,20 @@ function Total({ score, form }: { score: BowlScore; form: CuppingTable['form'] }
   if (form === 'simple') {
     // The bowl's score is its Overall; until that is given, say so rather
     // than show a dash that looks like nothing has been scored.
+    // The average of all six beside it, smaller, at the owner's asking.
     const value = simpleScore(score)
-    return value === null ? (
-      <span className="text-caption text-muted">Overall not scored</span>
-    ) : (
-      <span className="tnum text-lead font-semibold text-ink">
-        {value}
-        <span className="text-caption font-normal text-muted"> / 5</span>
+    const average = simpleAverage(score)
+    return (
+      <span className="flex flex-col items-end">
+        {value === null ? (
+          <span className="text-caption text-muted">Overall not scored</span>
+        ) : (
+          <span className="tnum text-lead font-semibold text-ink">
+            {value}
+            <span className="text-caption font-normal text-muted"> / 5</span>
+          </span>
+        )}
+        {average !== null && <span className="tnum text-caption text-muted">average {average.toFixed(1)}</span>}
       </span>
     )
   }
@@ -898,13 +906,16 @@ function Results({
                   <span className="mt-0.5 block truncate text-caption text-muted">{score.notes.join(', ')}</span>
                 )}
               </span>
-              <span className="tnum shrink-0 pt-0.5 text-body font-semibold text-ink">
+              <span className="tnum flex shrink-0 flex-col items-end pt-0.5 text-body font-semibold text-ink">
                 {value === null ? (
                   <span className="text-faint">–</span>
                 ) : table.form === 'simple' ? (
                   value
                 ) : (
                   value.toFixed(2)
+                )}
+                {table.form === 'simple' && simpleAverage(score) !== null && (
+                  <span className="text-caption font-normal text-muted">avg {simpleAverage(score)!.toFixed(1)}</span>
                 )}
               </span>
             </button>

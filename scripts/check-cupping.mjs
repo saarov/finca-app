@@ -159,7 +159,8 @@ for (const theme of ['light', 'dark']) {
   await p.getByRole('radio', { name: 'Aroma 4' }).click()
   check((await head()).includes('Overall not scored'), 'simple: no score for the bowl until Overall is given')
   await p.getByRole('radio', { name: 'Overall 5' }).click()
-  check(/5\s*\/\s*5/.test(await head()) && !(await head()).includes('4.5'), "simple: the bowl's score is its Overall, not the average")
+  check(/5\s*\/\s*5/.test(await head()), "simple: the bowl's score is its Overall")
+  check((await head()).includes('average 4.5'), 'and the average of all six beside it')
   await p.getByRole('button', { name: 'SCA', exact: true }).click()
   for (const name of ['Fragrance / Aroma', 'Flavour', 'Aftertaste', 'Acidity', 'Body', 'Balance', 'Overall']) {
     await p.getByRole('slider', { name }).fill('8')

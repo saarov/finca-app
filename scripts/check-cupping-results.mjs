@@ -184,18 +184,27 @@ for (const theme of ['light', 'dark']) {
     return JSON.parse(localStorage.getItem(owner)).user.id
   })
   await page.getByRole('button', { name: 'Reveal the coffees' }).click({ timeout: 8000 })
+  // The reveal goes through the server before the screen turns over.
+  await page.getByRole('button', { name: 'Hide the coffees' }).waitFor()
   const open_ = await page.getByRole('region', { name: 'Ranking' }).innerText()
   check(chosen.every((c) => open_.includes(c.name)), 'Reveal names every coffee')
   const firstCard = await page.getByRole('region', { name: 'Ranking' }).locator('article').first().innerText()
   check(firstCard.includes('#1') && firstCard.includes(bowls[0].name), `the top bowl is A (${bowls[0].name}), as the scores say`)
   if (shots) await page.screenshot({ path: `${shots}/3-revealed-${theme}.png`, fullPage: true })
+  const card = () => page.getByRole('region', { name: 'Ranking' }).locator('article').first().innerText()
+  check((await card()).includes('Average of all six'), 'ranked by Overall, each bowl also shows its average of all six')
+  await page.getByRole('button', { name: 'Average of all six' }).click()
+  const byAverage = await card()
+  check(/Overall \d\.\d/.test(byAverage) && !byAverage.includes('Average of all six'), 'ranked by the average, each bowl shows its Overall instead')
+  if (shots) await page.screenshot({ path: `${shots}/3b-average-${theme}.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Overall, 1–5' }).click()
   table.host = '22222222-0000-4000-8000-000000000000'
   table.revealed = false
   await page.getByRole('button', { name: 'SCA, of 100' }).click()
   check((await page.getByRole('region', { name: 'Ranking' }).innerText()).includes('of 100'), 'ranks by SCA when asked')
   if (theme === 'light') {
     await page.setViewportSize({ width: 393, height: 852 })
-    await page.getByRole('button', { name: 'Simple, 1–5' }).click()
+    await page.getByRole('button', { name: 'Overall, 1–5' }).click()
     if (shots) await page.screenshot({ path: `${shots}/4-phone.png`, fullPage: true })
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > 393 + 1)
     if (overflow) console.log(await page.evaluate(() => [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > 394).slice(0, 5).map((el) => `${el.tagName}.${String(el.className).slice(0, 60)} ${Math.round(el.getBoundingClientRect().right)}`).join('\n')))

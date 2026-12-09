@@ -17,6 +17,7 @@ import {
   readTableState,
   revealTable,
   scaScore,
+  simpleAverage,
   simpleScore,
   type Bowl,
   type SheetRow,
@@ -50,7 +51,13 @@ import {
 
 const POLL_MS = 5000
 
-type Measure = 'simple' | 'sca'
+/**
+ * What the bowls are ranked by. `simple` is the simple sheet's Overall,
+ * `average` the same sheet's average of all six, offered beside it at the
+ * owner's asking so the room can see the two disagree; `sca` the SCA total.
+ */
+type Measure = 'simple' | 'average' | 'sca'
+const onSimpleSheet = (m: Measure) => m !== 'sca'
 
 interface Person {
   key: string
@@ -66,6 +73,8 @@ interface BowlResult {
   min: number | null
   max: number | null
   spread: number | null
+  /** On the simple sheet, the table's mean of the other simple measure: average when ranking by Overall, and back. */
+  other: number | null
   attrs: Record<string, number | null>
   notes: { note: string; count: number }[]
   comments: { name: string; text: string }[]
@@ -86,7 +95,12 @@ function analyse(rows: SheetRow[], measure: Measure) {
   const valueOf = (row: SheetRow, i: number) => {
     const score = row.sheet.scores[i]
     if (!score) return null
-    return measure === 'simple' ? simpleScore(score) : scaScore(score)
+    return measure === 'simple' ? simpleScore(score) : measure === 'average' ? simpleAverage(score) : scaScore(score)
+  }
+  const otherOf = (row: SheetRow, i: number) => {
+    const score = row.sheet.scores[i]
+    if (!score) return null
+    return measure === 'simple' ? simpleAverage(score) : measure === 'average' ? simpleScore(score) : null
   }
 
   const people: Person[] = rows
@@ -100,12 +114,12 @@ function analyse(rows: SheetRow[], measure: Measure) {
     const values = scored.map((p) => p.value)
 
     const attrs: Record<string, number | null> = {}
-    const list = measure === 'simple' ? SIMPLE_ATTRS : SCA_ATTRS
+    const list = onSimpleSheet(measure) ? SIMPLE_ATTRS : SCA_ATTRS
     list.forEach((attr) => {
       const vals = rows
         .map((row) => {
           const score = row.sheet.scores[i]
-          const v = measure === 'simple'
+          const v = onSimpleSheet(measure)
             ? (score?.simple as Record<string, number | undefined>)?.[attr.id]
             : (score?.sca as Record<string, number | undefined>)?.[attr.id]
           return typeof v === 'number' ? v : null
@@ -132,6 +146,7 @@ function analyse(rows: SheetRow[], measure: Measure) {
       min: values.length ? Math.min(...values) : null,
       max: values.length ? Math.max(...values) : null,
       spread: stdev(values),
+      other: mean(rows.map((row) => otherOf(row, i)).filter((v): v is number => v !== null)),
       attrs,
       notes,
       comments,
@@ -229,13 +244,13 @@ export function CuppingResults() {
 
   const ranked = [...results].sort((a, b) => (b.mean ?? -Infinity) - (a.mean ?? -Infinity) || a.index - b.index)
   const domain: [number, number] =
-    measure === 'simple'
+    onSimpleSheet(measure)
       ? [1, 5]
       : [
           Math.min(70, Math.floor(Math.min(...results.map((r) => r.min ?? 80)) - 1)),
           Math.max(90, Math.ceil(Math.max(...results.map((r) => r.max ?? 80)) + 1)),
         ]
-  const fmt = (v: number | null) => (v === null ? '–' : measure === 'simple' ? v.toFixed(1) : v.toFixed(2))
+  const fmt = (v: number | null) => (v === null ? '–' : onSimpleSheet(measure) ? v.toFixed(1) : v.toFixed(2))
   const nameOf = (r: { index: number; bowl: Bowl }) => (isRevealed ? r.bowl.name : `Bowl ${LETTERS[r.index]}`)
 
   return (
@@ -279,7 +294,7 @@ export function CuppingResults() {
         )}
       </header>
 
-      {(codes.length > 1 || (hasSimple && hasSca)) && (
+      {(codes.length > 1 || hasSimple) && (
         <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
           {codes.length > 1 && (
             <div className="flex flex-wrap items-center gap-2">
@@ -291,15 +306,20 @@ export function CuppingResults() {
               ))}
             </div>
           )}
-          {hasSimple && hasSca && (
+          {hasSimple && (
             <div className="flex flex-wrap items-center gap-2">
               <Label>Rank by</Label>
               <Chip size="sm" choice selected={measure === 'simple'} onClick={() => setMeasureChosen('simple')}>
-                Simple, 1–5
+                Overall, 1–5
               </Chip>
-              <Chip size="sm" choice selected={measure === 'sca'} onClick={() => setMeasureChosen('sca')}>
-                SCA, of 100
+              <Chip size="sm" choice selected={measure === 'average'} onClick={() => setMeasureChosen('average')}>
+                Average of all six
               </Chip>
+              {hasSca && (
+                <Chip size="sm" choice selected={measure === 'sca'} onClick={() => setMeasureChosen('sca')}>
+                  SCA, of 100
+                </Chip>
+              )}
             </div>
           )}
         </div>
@@ -345,9 +365,14 @@ export function CuppingResults() {
                     {fmt(r.mean)}
                   </span>
                   <span className="text-caption text-muted">
-                    {measure === 'simple' ? 'of 5' : 'of 100'} · {r.people.length} {r.people.length === 1 ? 'score' : 'scores'}
+                    {onSimpleSheet(measure) ? 'of 5' : 'of 100'} · {r.people.length} {r.people.length === 1 ? 'score' : 'scores'}
                   </span>
                 </div>
+                {r.other !== null && (
+                  <div className="tnum mt-1 text-small text-muted">
+                    {measure === 'simple' ? 'Average of all six' : 'Overall'} {fmt(r.other)}
+                  </div>
+                )}
                 <DotStrip people={r.people} mean={r.mean} domain={domain} fmt={fmt} />
                 {r.notes.length > 0 && (
                   <div className="mt-4 flex flex-wrap gap-1.5">
@@ -392,7 +417,7 @@ function Headlines({
   const top = scored[0]
   if (!top) return null
   const items = [
-    { label: 'The table’s favourite', value: nameOf(top), detail: `${fmt(top.mean)} on average` },
+    { label: 'The table’s favourite', value: nameOf(top), detail: `${fmt(top.mean)} across the table` },
     agreed && { label: 'Most agreed on', value: nameOf(agreed), detail: `scores from ${fmt(agreed.min)} to ${fmt(agreed.max)}` },
     divided && divided !== agreed && {
       label: 'Most divided',
@@ -483,14 +508,14 @@ function AttrTable({
   measure: Measure
   nameOf: (r: BowlResult) => string
 }) {
-  const attrs = measure === 'simple' ? SIMPLE_ATTRS : SCA_ATTRS
-  const [lo, hi] = measure === 'simple' ? [1, 5] : [6, 10]
+  const attrs = onSimpleSheet(measure) ? SIMPLE_ATTRS : SCA_ATTRS
+  const [lo, hi] = onSimpleSheet(measure) ? [1, 5] : [6, 10]
   // Capped at 55% of the accent, where the ink still reads on the cell.
   const tint = (v: number) =>
     `color-mix(in oklab, var(--accent) ${Math.round(6 + ((v - lo) / (hi - lo)) * 49)}%, var(--surface))`
   return (
     <section className="min-w-0 rounded-lg bg-surface p-5 shadow-sm">
-      <Label>{measure === 'simple' ? 'How much of each, the table’s average' : 'Attributes, the table’s average'}</Label>
+      <Label>{onSimpleSheet(measure) ? 'How much of each, the table’s average' : 'Attributes, the table’s average'}</Label>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full border-separate border-spacing-[2px] text-small">
           <thead>
@@ -519,7 +544,7 @@ function AttrTable({
                       className="tnum h-10 min-w-12 rounded-[4px] text-center text-ink"
                       style={{ backgroundColor: v === null ? 'var(--raised)' : tint(v) }}
                     >
-                      {v === null ? <span className="text-faint">–</span> : v.toFixed(measure === 'simple' ? 1 : 2)}
+                      {v === null ? <span className="text-faint">–</span> : v.toFixed(onSimpleSheet(measure) ? 1 : 2)}
                     </td>
                   )
                 })}

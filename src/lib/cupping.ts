@@ -227,6 +227,18 @@ export function simpleScore(score: BowlScore): number | null {
   return typeof overall === 'number' ? overall : null
 }
 
+/**
+ * The average of whatever has been scored on the simple sheet, Overall
+ * included: how the bowl was scored before Overall alone, kept beside it at
+ * the owner's asking so both can be shown and talked about. It leans towards
+ * the more intense coffee, which is what makes the two worth comparing.
+ */
+export function simpleAverage(score: BowlScore): number | null {
+  const values = Object.values(score.simple).filter((v): v is number => typeof v === 'number')
+  if (values.length === 0) return null
+  return values.reduce((a, b) => a + b, 0) / values.length
+}
+
 /** The SCA total once all seven attributes have a score; null until then. */
 export function scaScore(score: BowlScore): number | null {
   const values = SCA_ATTRS.map((attr) => score.sca[attr.id])
