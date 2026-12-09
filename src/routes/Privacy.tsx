@@ -52,7 +52,8 @@ export function Privacy() {
           <P>
             If you create your account in the app, a note saying so, until you confirm your
             address. The confirmation link opens in your browser, and the note is how that page
-            knows to send you back to the app. It is deleted as soon as the link is opened.
+            knows to send you back to the app. It is deleted the first time you sign in there, or
+            if you choose to carry on in the browser instead.
           </P>
           <P>That is the whole list. There is nothing else, and nothing is inferred about you.</P>
         </Section>

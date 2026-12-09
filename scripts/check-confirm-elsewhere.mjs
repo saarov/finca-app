@@ -7,10 +7,12 @@
  *
  *  1. Sign-up in the app records where it happened (`signed_up_in` in the
  *     account's metadata); in a browser tab it records nothing.
- *  2. The link, opened in a browser for an account made in the app, shows
- *     "You're confirmed — go back to Finca" instead of becoming the app in a
- *     tab, wipes the note, and lets somebody stay if they want to. A link for
- *     an account made in a browser, or a magic link, opens the app as before.
+ *  2. A browser signed in to an account made in the app shows "You're
+ *     confirmed — go back to Finca" instead of becoming the app in a tab, on
+ *     the link and on every load after it (the update reload, or an older
+ *     build having spent the link), until the app signs in, which deletes the
+ *     note, or somebody taps to stay. An account made in a browser opens the
+ *     app as before.
  *  3. The app's "Check your email" screen tries the password again each time
  *     it comes back to the front, silently while the address is unconfirmed,
  *     and is in the moment it is.
@@ -167,49 +169,66 @@ const real = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
 }).then((r) => r.json())
 if (!real.access_token) throw new Error('e2e sign-in failed')
 
-async function openLink({ standalone, type, started, label }) {
+/**
+ * The account as the server holds it: `note` is what the link's verify
+ * answers with, `serverNote` what a later read of the account finds (the app
+ * may have deleted it since). Every write of the metadata is recorded.
+ */
+async function openLink({ standalone, type, note, serverNote = note, label }) {
   console.log(label)
   const { context, page } = await open({ standalone })
-  let wiped = null
-  await page.route('**/auth/v1/verify*', async (route) => {
-    const metadata = started ? { signed_up_in: started } : {}
+  const writes = []
+  const meta = (n) => (n ? { signed_up_in: n } : {})
+  const session = (n) => JSON.stringify({ ...real, user: { ...real.user, user_metadata: meta(n) } })
+  await page.route('**/auth/v1/verify*', (route) =>
+    route.fulfill({ status: 200, headers: cors, body: session(note) }),
+  )
+  await page.route('**/auth/v1/token?grant_type=refresh_token*', (route) =>
+    route.fulfill({ status: 200, headers: cors, body: session(serverNote) }),
+  )
+  await page.route('**/auth/v1/user*', async (route) => {
+    if (route.request().method() === 'PUT') {
+      writes.push(route.request().postDataJSON())
+      serverNote = null
+    }
     await route.fulfill({
       status: 200,
       headers: cors,
-      body: JSON.stringify({ ...real, user: { ...real.user, user_metadata: metadata } }),
+      body: JSON.stringify({ ...real.user, user_metadata: meta(serverNote) }),
     })
   })
-  await page.route('**/auth/v1/user*', async (route) => {
-    if (route.request().method() !== 'PUT') return route.continue()
-    wiped = route.request().postDataJSON()
-    await route.fulfill({ status: 200, headers: cors, body: JSON.stringify(real.user) })
-  })
   await page.goto(`${base}/auth/confirm?token_hash=${randomUUID()}&type=${type}`)
-  return { context, page, wiped: () => wiped }
+  return { context, page, writes }
 }
 
+const goBack = (page) => page.getByText('You’re confirmed')
+const appears = (locator) => locator.waitFor({ timeout: 10000 }).then(() => true, () => false)
+const wiped = (writes) => writes.some((w) => w?.data && w.data.signed_up_in === null)
+
 {
-  const { context, page, wiped } = await openLink({
+  const { context, page, writes } = await openLink({
     standalone: false,
     type: 'signup',
-    started: 'home-screen',
+    note: 'home-screen',
     label: 'Link in Safari, account made on the Home Screen',
   })
-  const shown = await page.getByText('You’re confirmed').waitFor({ timeout: 10000 }).then(() => true, () => false)
-  check(shown, 'says you are confirmed')
+  check(await appears(goBack(page)), 'says you are confirmed')
   check(await page.getByText('Finca on your Home Screen').isVisible(), 'and to go back to Finca on your Home Screen')
   check(!(await inApp(page).isVisible()), 'without opening the app in the tab')
-  await page.waitForTimeout(300)
-  check(wiped()?.data && wiped().data.signed_up_in === null, `the note is wiped: ${JSON.stringify(wiped())}`)
   check(new URL(page.url()).search === '', 'the token is off the address')
+  await page.waitForTimeout(500)
+  check(!wiped(writes), 'the note is kept while nobody has gone back')
   await page.screenshot({ path: `${shots}/3-confirmed-elsewhere.png` })
-  await page.emulateMedia({ colorScheme: 'dark' })
-  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
-  await page.screenshot({ path: `${shots}/3-confirmed-elsewhere-dark.png` })
-  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'))
+
+  // What the update does a few seconds into a launch, and what happens when
+  // an older build spent the link: a load with the session and no link.
+  await page.reload()
+  check(await appears(goBack(page)), 'a reload with no link in the address still says go back')
 
   await page.getByRole('button', { name: 'Use Finca in this browser instead' }).click()
-  check(await inApp(page).waitFor({ timeout: 10000 }).then(() => true, () => false), 'Use Finca here opens the app')
+  check(await appears(inApp(page)), 'Use Finca here opens the app')
+  await page.waitForTimeout(300)
+  check(wiped(writes), 'and deletes the note')
   await context.close()
 }
 
@@ -217,25 +236,39 @@ async function openLink({ standalone, type, started, label }) {
   const { context, page } = await openLink({
     standalone: false,
     type: 'signup',
-    started: 'ios-app',
+    note: 'ios-app',
     label: 'Link in Safari, account made in the iOS app',
   })
-  await page.getByText('You’re confirmed').waitFor({ timeout: 10000 }).catch(() => {})
+  await appears(goBack(page))
   check(await page.getByText('the Finca app', { exact: true }).isVisible(), 'says to go back to the Finca app')
   await context.close()
 }
 
+{
+  const { context, page, writes } = await openLink({
+    standalone: false,
+    type: 'signup',
+    note: 'home-screen',
+    serverNote: null,
+    label: 'Safari still holding the note, the app already signed in',
+  })
+  check(await appears(inApp(page)), 'the app opens once the server says the note is gone')
+  check(!(await goBack(page).isVisible()), 'and the go-back page is not left up')
+  check(!wiped(writes), 'nothing written')
+  await context.close()
+}
+
 for (const c of [
-  { standalone: false, type: 'signup', started: null, label: 'Link in Safari, account made in Safari' },
-  { standalone: false, type: 'magiclink', started: 'home-screen', label: 'Magic link in Safari' },
-  { standalone: true, type: 'signup', started: 'home-screen', label: 'Link opened in the installed app (Android)' },
+  { standalone: false, type: 'signup', note: null, label: 'Link in Safari, account made in Safari' },
+  { standalone: false, type: 'magiclink', note: null, label: 'Magic link in Safari, ordinary account' },
+  { standalone: true, type: 'signup', note: 'home-screen', label: 'Signed in on the Home Screen (or the link opened there)' },
 ]) {
-  const { context, page, wiped } = await openLink(c)
-  check(await inApp(page).waitFor({ timeout: 10000 }).then(() => true, () => false), 'opens the app')
-  check(!(await page.getByText('You’re confirmed').isVisible()), 'with no go-back page')
-  if (c.started && c.type === 'signup') {
-    await page.waitForTimeout(300)
-    check(wiped()?.data?.signed_up_in === null, 'and the note is still wiped')
+  const { context, page, writes } = await openLink(c)
+  check(await appears(inApp(page)), 'opens the app')
+  check(!(await goBack(page).isVisible()), 'with no go-back page')
+  if (c.note) {
+    await page.waitForTimeout(500)
+    check(wiped(writes), 'and deletes the note')
   }
   await context.close()
 }

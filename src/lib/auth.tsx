@@ -29,12 +29,13 @@ interface AuthValue {
    */
   linkError: string | null
   /**
-   * Set when a confirmation link was opened in a browser for an account that
-   * was created in the app: the Home Screen app or the iOS app. The person is
-   * signed in here, in a Safari tab, and the app they meant to use is still
-   * waiting on its "Check your email" screen. The gate shows a page saying to
-   * go back there (ConfirmedElsewhere.tsx) instead of opening the app in the
-   * tab. Cleared by `stayHere()`, for someone who would rather carry on here.
+   * Set in a browser, signed in to an account that was created in the app
+   * (the Home Screen app or the iOS app) and has not been signed in there
+   * yet: which, on an iPhone, is where the confirmation link leaves somebody,
+   * in a Safari tab, while the app they meant to use is still on its "Check
+   * your email" screen. The gate shows a page saying to go back there
+   * (ConfirmedElsewhere.tsx) instead of opening the app in the tab. Cleared
+   * by `stayHere()`, for someone who would rather carry on here.
    */
   startedIn: 'home-screen' | 'ios-app' | null
   stayHere: () => void
@@ -153,20 +154,14 @@ const EMAIL_LINK: { tokenHash: string; type: LinkType } | null = (() => {
  * twice in development, and the second `verifyOtp` would find the token used
  * and report a perfectly good link as expired.
  */
-type LinkOutcome = { failure: string | null; startedIn: 'home-screen' | 'ios-app' | null }
-
-let spending: Promise<LinkOutcome> | null = null
+let spending: Promise<string | null> | null = null
 let linkSettled = !EMAIL_LINK
-function spendEmailLink(): Promise<LinkOutcome> {
-  if (!EMAIL_LINK) return Promise.resolve({ failure: null, startedIn: null })
+function spendEmailLink(): Promise<string | null> {
+  if (!EMAIL_LINK) return Promise.resolve(null)
   spending ??= supabase.auth
     .verifyOtp({ token_hash: EMAIL_LINK.tokenHash, type: EMAIL_LINK.type })
-    .then(({ data, error }): LinkOutcome =>
-      error
-        ? { failure: linkFailure(error.message), startedIn: null }
-        : { failure: null, startedIn: whereItStarted(data.user) },
-    )
-    .catch(() => ({ failure: linkFailure(''), startedIn: null }))
+    .then(({ error }) => (error ? linkFailure(error.message) : null))
+    .catch(() => linkFailure(''))
     .finally(() => {
       linkSettled = true
     })
@@ -174,23 +169,32 @@ function spendEmailLink(): Promise<LinkOutcome> {
 }
 
 /**
- * Where a just-confirmed account was created, when that matters: the app,
- * while the link has been opened in a browser.
+ * Where an account was made, while that still matters: the app (the Home
+ * Screen one or the iOS one), for an account that has not yet been signed in
+ * there. Sign-up writes it into the account's metadata (`signed_up_in`) and
+ * the app deletes it the first time it is signed in where it was made
+ * (`useStartedIn`, below), so it is kept only for that gap. The privacy page
+ * says so.
  *
- * Sign-up writes it into the account's metadata (`signed_up_in`, below) for
- * this one moment, and it is wiped here as soon as it has been read, wherever
- * the link was opened, so it is kept only between signing up and confirming.
- * The privacy page says so. Only a sign-up link counts; a magic link opened in
- * Safari by somebody who signed up in the app long ago is somebody who chose
- * to sign in there.
+ * It is read off the session, not off the confirmation link, and that is the
+ * whole lesson of v1.26.3, whose first version read it off the link. A Safari
+ * that has opened Finca before has a service worker holding an older build,
+ * so the link runs in that build, which knows nothing of this and opens the
+ * app; the new build installs a moment later and the update reloads the page
+ * (appUpdate.ts, the first seconds of a launch), and by then the link is
+ * spent and gone from the address. Read off the account, the next load says
+ * the right thing whichever build spent the link, and so does every load
+ * after, until the person goes back or chooses to stay.
  */
-function whereItStarted(user: User | null): 'home-screen' | 'ios-app' | null {
-  if (EMAIL_LINK?.type !== 'signup' || !user) return null
-  const started = user.user_metadata?.signed_up_in
-  if (started == null) return null
-  void supabase.auth.updateUser({ data: { signed_up_in: null } }).catch(() => undefined)
-  if (appKind() !== 'browser') return null
+type StartedIn = 'home-screen' | 'ios-app'
+
+function noteOf(user: User | null | undefined): StartedIn | null {
+  const started = user?.user_metadata?.signed_up_in
   return started === 'home-screen' || started === 'ios-app' ? started : null
+}
+
+function forgetWhereItStarted(): Promise<unknown> {
+  return supabase.auth.updateUser({ data: { signed_up_in: null } }).catch(() => undefined)
 }
 
 /**
@@ -210,7 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [recovering, setRecovering] = useState(ARRIVED_FOR_RECOVERY)
   const [linkError, setLinkError] = useState<string | null>(null)
-  const [startedIn, setStartedIn] = useState<'home-screen' | 'ios-app' | null>(null)
+  const [stayed, setStayed] = useState(false)
 
   useEffect(() => {
     if (!isConfigured) {
@@ -225,11 +229,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // address alone, a dead reset link would put the new-password screen in
     // front of the next ordinary sign-in.
     spendEmailLink()
-      .then(({ failure, startedIn }) => {
+      .then((failure) => {
         if (!active) return
         if (failure) setLinkError(failure)
         else if (EMAIL_LINK?.type === 'recovery') setRecovering(true)
-        setStartedIn(startedIn)
       })
       .then(() => supabase.auth.getSession())
       .then(({ data }) => {
@@ -261,6 +264,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const note = noteOf(session?.user)
+  const inBrowser = appKind() === 'browser'
+
+  useEffect(() => {
+    if (!note) return
+    // Signed in where the account was made: the note has done its job.
+    if (!inBrowser) {
+      void forgetWhereItStarted()
+      return
+    }
+    // In a browser, the session's copy of the account can be an hour old (it
+    // is refreshed with the token), and the app may have deleted the note
+    // since. Ask the server once, so somebody already using the app is not
+    // told to go back to it. The session update this causes clears the page.
+    let current = true
+    void supabase.auth.getUser().then(({ data }) => {
+      if (current && data.user && !noteOf(data.user)) {
+        void supabase.auth.refreshSession().catch(() => undefined)
+      }
+    })
+    return () => {
+      current = false
+    }
+  }, [note, inBrowser])
+
+  const startedIn = inBrowser && !stayed ? note : null
+
   const value = useMemo<AuthValue>(
     () => ({
       session,
@@ -269,7 +299,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       recovering,
       linkError,
       startedIn,
-      stayHere: () => setStartedIn(null),
+      stayHere: () => {
+        setStayed(true)
+        void forgetWhereItStarted()
+      },
 
       async signInWithPassword(email, password) {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -279,7 +312,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signUpWithPassword(email, password) {
         // Where the account is being made, if that is the app: the
         // confirmation link will open in a browser, which reads this to know
-        // it should send the person back (whereItStarted, above). A sign-up in
+        // it should send the person back (noteOf, above). A sign-up in
         // a browser tab records nothing, since that is where the link lands.
         const where = appKind()
         const { data, error } = await supabase.auth.signUp({
@@ -345,7 +378,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         publishGrinders(null)
         setSession(null)
         setRecovering(false)
-        setStartedIn(null)
+        setStayed(false)
       },
     }),
     [session, loading, recovering, linkError, startedIn],
