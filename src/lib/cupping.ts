@@ -214,11 +214,17 @@ export function readCode(text: string, lineup: WorkCoffee[]): { code: string; bo
 /* Totals                                                                      */
 /* -------------------------------------------------------------------------- */
 
-/** The simple sheet's average, or null with nothing scored. */
+/**
+ * The simple sheet's score for a bowl: its Overall, or null until Overall is
+ * given. The other five say how much of each thing someone noticed, not how
+ * good it was (see SIMPLE_ATTRS), so they are the bowl's profile and stay out
+ * of its score. Until 2026-12-09 this was the average of all six, which once
+ * the five meant "how much" ranked a loud coffee above a quiet one that was
+ * liked more.
+ */
 export function simpleScore(score: BowlScore): number | null {
-  const values = Object.values(score.simple).filter((v): v is number => typeof v === 'number')
-  if (values.length === 0) return null
-  return values.reduce((a, b) => a + b, 0) / values.length
+  const overall = score.simple.overall
+  return typeof overall === 'number' ? overall : null
 }
 
 /** The SCA total once all seven attributes have a score; null until then. */

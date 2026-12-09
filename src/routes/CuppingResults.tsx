@@ -11,6 +11,7 @@ import {
   SCA_ATTRS,
   SIMPLE_ATTRS,
   REVEAL_POLL_MS,
+  bowlProgress,
   listSheets,
   loadTable,
   readTableState,
@@ -184,7 +185,7 @@ export function CuppingResults() {
   const code = asked && codes.includes(asked) ? asked : own && codes.includes(own) ? own : (codes[0] ?? asked ?? own)
   const sheets = useMemo(() => (rows ?? []).filter((r) => r.table_code === code), [rows, code])
 
-  const hasSimple = sheets.some((r) => r.sheet.scores.some((s) => simpleScore(s) !== null))
+  const hasSimple = sheets.some((r) => r.sheet.scores.some((s) => bowlProgress(s, 'simple') !== 'none'))
   const hasSca = sheets.some((r) => r.sheet.scores.some((s) => scaScore(s) !== null))
   const measure: Measure = measureChosen ?? (hasSimple || !hasSca ? 'simple' : 'sca')
   const { people, results } = useMemo(() => analyse(sheets, measure), [sheets, measure])
@@ -489,7 +490,7 @@ function AttrTable({
     `color-mix(in oklab, var(--accent) ${Math.round(6 + ((v - lo) / (hi - lo)) * 49)}%, var(--surface))`
   return (
     <section className="min-w-0 rounded-lg bg-surface p-5 shadow-sm">
-      <Label>Attributes, the table’s average</Label>
+      <Label>{measure === 'simple' ? 'How much of each, the table’s average' : 'Attributes, the table’s average'}</Label>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full border-separate border-spacing-[2px] text-small">
           <thead>

@@ -464,10 +464,14 @@ function TableView({ table, onChange }: { table: CuppingTable; onChange: (table:
 
 function Total({ score, form }: { score: BowlScore; form: CuppingTable['form'] }) {
   if (form === 'simple') {
+    // The bowl's score is its Overall; until that is given, say so rather
+    // than show a dash that looks like nothing has been scored.
     const value = simpleScore(score)
-    return (
+    return value === null ? (
+      <span className="text-caption text-muted">Overall not scored</span>
+    ) : (
       <span className="tnum text-lead font-semibold text-ink">
-        {value === null ? <span className="text-faint">–</span> : value.toFixed(1)}
+        {value}
         <span className="text-caption font-normal text-muted"> / 5</span>
       </span>
     )
@@ -898,7 +902,7 @@ function Results({
                 {value === null ? (
                   <span className="text-faint">–</span>
                 ) : table.form === 'simple' ? (
-                  value.toFixed(1)
+                  value
                 ) : (
                   value.toFixed(2)
                 )}

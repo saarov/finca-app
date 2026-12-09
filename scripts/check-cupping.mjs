@@ -155,9 +155,11 @@ for (const theme of ['light', 'dark']) {
   check(await guest.page.getByText('The names appear here when whoever set the table reveals them').isVisible(), 'the guest is told who reveals')
 
   const p = guest.page
+  const head = () => p.locator('h2', { hasText: 'Bowl A' }).locator('..').innerText()
   await p.getByRole('radio', { name: 'Aroma 4' }).click()
+  check((await head()).includes('Overall not scored'), 'simple: no score for the bowl until Overall is given')
   await p.getByRole('radio', { name: 'Overall 5' }).click()
-  check((await p.locator('h2', { hasText: 'Bowl A' }).locator('..').innerText()).includes('4.5'), 'simple: the average of what was scored')
+  check(/5\s*\/\s*5/.test(await head()) && !(await head()).includes('4.5'), "simple: the bowl's score is its Overall, not the average")
   await p.getByRole('button', { name: 'SCA', exact: true }).click()
   for (const name of ['Fragrance / Aroma', 'Flavour', 'Aftertaste', 'Acidity', 'Body', 'Balance', 'Overall']) {
     await p.getByRole('slider', { name }).fill('8')
