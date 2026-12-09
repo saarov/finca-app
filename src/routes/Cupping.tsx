@@ -20,7 +20,7 @@ import {
   SIMPLE_ATTRS,
   doseFor,
   emptyScore,
-  hasAnyScore,
+  bowlProgress,
   loadName,
   loadTable,
   openTable,
@@ -335,7 +335,7 @@ function TableView({ table, onChange }: { table: CuppingTable; onChange: (table:
 
         <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Bowls">
           {table.bowls.map((_, i) => {
-            const scored = hasAnyScore(table.scores[i], table.form)
+            const progress = bowlProgress(table.scores[i], table.form)
             return (
               <button
                 key={i}
@@ -350,8 +350,16 @@ function TableView({ table, onChange }: { table: CuppingTable; onChange: (table:
                 }`}
               >
                 {LETTERS[i]}
-                {scored && i !== bowl && (
-                  <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-ground bg-good" aria-label="scored" />
+                {/* Yellow while some of the sheet is still to score, green once
+                    all of it is; on the bowl being scored too, so it turns
+                    green under the last tap. */}
+                {progress !== 'none' && (
+                  <span
+                    className={`absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-ground ${
+                      progress === 'done' ? 'bg-good' : 'bg-(--rating-3)'
+                    }`}
+                    aria-label={progress === 'done' ? 'fully scored' : 'partly scored'}
+                  />
                 )}
               </button>
             )

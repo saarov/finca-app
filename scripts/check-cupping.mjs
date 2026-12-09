@@ -7,6 +7,8 @@
  * - One phone sets a table of three; the other joins with its code, and both
  *   have the same coffee behind each letter. A wrong code is refused.
  * - The simple sheet and the SCA sheet each score, and keep each other's.
+ * - A bowl's dot is yellow while its sheet is part-scored and green once
+ *   every attribute on it is, on either sheet.
  * - A reload keeps the table, the scores and the clock.
  * - Only the phone that set the table has the key and the Reveal button;
  *   the joined phone is blind until the host reveals, and then names the
@@ -163,9 +165,26 @@ for (const theme of ['light', 'dark']) {
   await p.getByRole('checkbox', { name: 'Clean cup, cup 2' }).click()
   const scaText = await p.locator('h2', { hasText: 'Bowl A' }).locator('..').innerText()
   check(scaText.includes('84.00'), 'SCA: 7 × 8 + 28 for the cups, one unticked = 84')
+  const dotOf = (letter) => p.getByRole('tab', { name: new RegExp(`^${letter}`) }).locator('span').first()
+  check((await dotOf('A').getAttribute('aria-label')) === 'fully scored', 'SCA: all seven scored turns bowl A green')
   if (shots) await p.screenshot({ path: `${shots}/3-sca-${theme}.png`, fullPage: true })
   await p.getByRole('button', { name: 'Simple', exact: true }).click()
   check(await p.getByRole('radio', { name: 'Aroma 4' }).getAttribute('aria-checked') === 'true', 'switching sheets keeps the simple scores')
+  check((await dotOf('A').getAttribute('aria-label')) === 'partly scored', 'simple: two of six leaves bowl A yellow')
+  check((await dotOf('B').count()) === 0, 'an untouched bowl has no dot')
+  const yellow = await dotOf('A').evaluate((el) => getComputedStyle(el).backgroundColor)
+  for (const name of ['Acidity 3', 'Sweetness 4', 'Body 2']) await p.getByRole('radio', { name }).click()
+  check((await dotOf('A').getAttribute('aria-label')) === 'partly scored', 'still yellow at five of six')
+  await p.getByRole('radio', { name: 'Aftertaste 3' }).click()
+  const green = await dotOf('A').evaluate((el) => getComputedStyle(el).backgroundColor)
+  check((await dotOf('A').getAttribute('aria-label')) === 'fully scored' && green !== yellow, `green at six of six (${yellow} → ${green})`)
+  await p.getByRole('tab', { name: /^B/ }).click()
+  await p.getByRole('radio', { name: 'Aroma 3' }).click()
+  if (shots) {
+    await p.getByRole('tablist', { name: 'Bowls' }).scrollIntoViewIfNeeded()
+    await p.screenshot({ path: `${shots}/3b-dots-${theme}.png` })
+  }
+  await p.getByRole('tab', { name: /^A/ }).click()
 
   await p.getByRole('button', { name: 'Start', exact: true }).click()
   await p.waitForTimeout(1200)

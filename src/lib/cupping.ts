@@ -234,8 +234,20 @@ export function scaScored(score: BowlScore): number {
   return SCA_ATTRS.filter((attr) => typeof score.sca[attr.id] === 'number').length
 }
 
-export function hasAnyScore(score: BowlScore, form: CuppingForm): boolean {
-  return form === 'simple' ? simpleScore(score) !== null : scaScored(score) > 0
+/**
+ * How far a bowl is on the sheet in use: untouched, started, or every
+ * attribute scored. The bowl's dot shows it, yellow and then green, so
+ * someone moving between bowls can see which one they left half done. On the
+ * SCA form the cup boxes and defects count as done from the start (every cup
+ * passes until unticked), so it is the seven attributes that decide.
+ */
+export type BowlProgress = 'none' | 'started' | 'done'
+
+export function bowlProgress(score: BowlScore, form: CuppingForm): BowlProgress {
+  const attrs = form === 'simple' ? SIMPLE_ATTRS : SCA_ATTRS
+  const values: Partial<Record<string, number>> = form === 'simple' ? score.simple : score.sca
+  const scored = attrs.filter((attr) => typeof values[attr.id] === 'number').length
+  return scored === 0 ? 'none' : scored === attrs.length ? 'done' : 'started'
 }
 
 /* -------------------------------------------------------------------------- */
