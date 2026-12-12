@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "release": "node scripts/release.mjs",
     "deploy": "vercel whoami > /dev/null && vercel --prod --build-env FINCA_BUILD=$(node scripts/build-id.mjs)",
+    "deploy:preview": "vercel whoami > /dev/null && vercel deploy --build-env FINCA_BUILD=$(node scripts/build-id.mjs)",
     "ios": "node scripts/ios.mjs --open",
     "ios:dev": "node scripts/ios.mjs --dev --open",
     "scale:sim": "swift scripts/scale-sim.swift",
