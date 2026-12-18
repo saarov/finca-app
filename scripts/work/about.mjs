@@ -592,4 +592,58 @@ export const ABOUT = {
       ],
     ]),
   },
+  // Sumatra Sesongot. Added 2026-12-18, from Unico's page (region, the
+  // processor and the farm, the name's meaning, process as Sucafina describes
+  // it, roast, Sucafina's notes as Unico quotes them) and Sucafina's listing
+  // of Aulia Kahfi's anaerobic natural (the farm inherited, the neighbouring
+  // growers, the altitude, the varieties). That listing is a sister lot, not
+  // this Winey one, so it is used for the farm and not for the process or the
+  // cup, and since it lists six varieties without saying which went in, none
+  // is said. Unico gives no score, so none is said.
+  93115: {
+    en: en([
+      [
+        'The place',
+        'Bebesen, in the Gayo highlands of Aceh, northern Sumatra, Indonesia. Sucafina gives the farms there as 1,300–1,600 m.',
+      ],
+      [
+        'The farm',
+        'Aulia Kahfi processes coffee from Rakyat, the farm he took over from his family, and cherries he buys from neighbouring growers (about 15, by Sucafina’s count). Sesongot is the local name of a caterpillar found on the coffee trees in Gayo, and Kahfi gives it to the coffees he processes in experimental ways.',
+      ],
+      [
+        'The variety',
+        'Unico does not name it. Sucafina lists several grown there without saying which went into which lot, so it is not said here.',
+      ],
+      [
+        'The process',
+        'Winey: a natural with anaerobic fermentation, as Sucafina describes it. The cherries ferment shut off from the air, then dry with the fruit still around the bean.',
+      ],
+      [
+        'In the cup',
+        'Fruity and winey, with a note of grapefruit and a depth like dark chocolate, in Sucafina’s tasting as Unico gives it. Light roast. Part of Unico’s Blue Barrel Collection, and Unico suggests it for V60 or filter.',
+      ],
+    ]),
+    he: he([
+      [
+        'המקום',
+        'בבסן (Bebesen), ברמות גאיו שבאצ׳ה, בצפון סומטרה, אינדונזיה. לפי Sucafina, החוות שם נמצאות בגובה של 1,300–1,600 מטר.',
+      ],
+      [
+        'החווה',
+        'אאוליה קאחפי (Aulia Kahfi) מעבד קפה מחוות Rakyat, שקיבל ממשפחתו, ומדובדבנים שהוא קונה ממגדלים שכנים (כ־15, לפי Sucafina). Sesongot הוא שמו של זחל מקומי שאפשר למצוא על עצי הקפה בגאיו, וקאחפי נותן את השם הזה לקפה שהוא מעבד בשיטות ניסיוניות.',
+      ],
+      [
+        'הזן',
+        'Unico לא מציינים אותו. Sucafina מונה כמה זנים שגדלים שם בלי לומר איזה נכנס לאיזו אצווה, ולכן הוא לא נכתב כאן.',
+      ],
+      [
+        'העיבוד',
+        'Winey: עיבוד טבעי עם תסיסה אנאירובית, כפי ש־Sucafina מתארת אותו. הדובדבנים תוססים בלי מגע עם אוויר, ואז מתייבשים כשהפרי עוד עוטף את הפול.',
+      ],
+      [
+        'בכוס',
+        'פירותי ויינִי, עם תו של אשכולית ועומק שמזכיר שוקולד מריר, לפי תיאור הטעימה של Sucafina שמביאים Unico. קלייה בהירה. חלק מסדרת החבית הכחולה של Unico, שממליצים עליו ל־V60 או לפילטר.',
+      ],
+    ]),
+  },
 }
