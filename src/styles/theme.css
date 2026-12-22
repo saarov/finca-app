@@ -44,6 +44,8 @@
      a bright copper and the label goes dark instead — see there. */
   --on-accent: #ffffff;
   --accent-soft: #f4e7dc;
+  /* A championship's gold, for the badge on a champion's recipe. */
+  --award: #856000;
   /* Text on a full-strength tint — the first segment of the stage bar. White
      here; in the dark theme the tints are lifted too far for white to read
      on them, and the page's own near-black does instead. */
@@ -222,6 +224,7 @@
   --on-accent: #231107;
   /* Copper at low lightness. The accent reads on it at 5.5. */
   --accent-soft: #3b2519;
+  --award: #e3bd66;
   --on-strong: #120d0a;
   /* Gold, at hue 80° against the copper's 50°: the "0:12 over" line has to
      be told apart from the accent at a glance, and a darker orange would be
@@ -322,6 +325,7 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-fill: var(--accent-fill);
+  --color-award: var(--award);
   --color-on-accent: var(--on-accent);
   --color-overrun: var(--overrun);
   --color-danger: var(--danger);
@@ -954,6 +958,50 @@
   }
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+/* The "New" tag arriving: it waits for the screen to settle, springs up a
+   little past its size, and pulses three times, a ring going out with each.
+   Each time the Brew tab opens, and then still, because a tag that keeps moving beside a timer is a
+   thing to be ignored. */
+@utility tag-pop {
+  animation:
+    tag-pop 520ms var(--ease-out) 500ms both,
+    tag-pulse 900ms var(--ease-out) 1020ms 3;
+}
+
+@keyframes tag-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+  75% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes tag-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--water) 55%, transparent);
+  }
+  25% {
+    transform: scale(1.1);
+  }
+  60% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 11px transparent;
   }
 }
 

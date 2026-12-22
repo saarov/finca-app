@@ -30,6 +30,30 @@ export const FLAVOURS: { name: string; note: string }[] = [
   { name: 'Funky', note: 'Winey' },
 ]
 
+const OPENED_KEY = 'finca:librarySeen'
+
+/**
+ * Whether anybody has opened the library on this phone, which is what takes
+ * the "New" tag off Browse recipes. About the phone and not the account, like
+ * the other one-time hints: it says nothing of who, and the worst a second
+ * person misses is a tag.
+ */
+export function libraryOpened(): boolean {
+  try {
+    return localStorage.getItem(OPENED_KEY) !== null
+  } catch {
+    return true
+  }
+}
+
+export function markLibraryOpened() {
+  try {
+    localStorage.setItem(OPENED_KEY, '1')
+  } catch {
+    // Storage refused: the tag is not shown there either.
+  }
+}
+
 export function flavourNote(flavour: string): string {
   return FLAVOURS.find((known) => known.name === flavour)?.note ?? flavour
 }

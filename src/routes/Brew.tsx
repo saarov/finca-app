@@ -16,6 +16,8 @@ import {
   revealAfterOpening,
 } from '../components/ui'
 import { IconCheck, IconRecipes, IconSettings, IconSuggest } from '../components/Icons'
+import { NewTag } from '../components/NewTag'
+import { libraryOpened } from '../lib/library'
 import { SetupCard } from '../components/SetupCard'
 import { GrinderChoice } from '../components/GrinderChoice'
 import { GrinderHint } from '../components/GrinderHint'
@@ -758,17 +760,21 @@ function SuggestTile({ onOpen, onIntent }: { onOpen: () => void; onIntent: () =>
  * because to whoever is standing there they are two answers to one question.
  * Plain where that one is tinted: the spark marks what Claude writes, and
  * nothing behind this one is written to order.
+ *
+ * "New" until the library has been opened once. It sits on the tile's top edge
+ * rather than beside the words, which already fill the tile on a small phone.
  */
 function RecipesTile() {
   return (
     <Link
       to="/recipes"
-      className="press flex min-h-[64px] flex-1 items-center gap-3 rounded-lg bg-surface px-3.5 py-3 shadow-xs"
+      className="press relative flex min-h-[64px] flex-1 items-center gap-3 rounded-lg bg-surface px-3.5 py-3 shadow-xs"
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised text-ink">
         <IconRecipes className="h-5 w-5" strokeWidth={1.7} />
       </span>
       <span className="min-w-0 text-small font-semibold leading-snug text-ink">Browse recipes</span>
+      {!libraryOpened() && <NewTag className="absolute -top-2 right-3" />}
     </Link>
   )
 }

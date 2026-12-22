@@ -120,8 +120,9 @@ if (await page.getByPlaceholder('you@example.com').isVisible().catch(() => false
 await page.waitForSelector('text=Target time')
 
 console.log('\nThe way in')
-const browse = page.getByRole('link', { name: 'Browse recipes', exact: true })
+const browse = page.getByRole('link', { name: /^Browse recipes/ })
 check(await browse.isVisible(), 'Browse recipes is on the Brew tab')
+check(/New/.test(await browse.innerText()), 'tagged New, as nobody has opened it here')
 const [a, b] = [await page.getByRole('button', { name: /Suggest a recipe/ }).boundingBox(), await browse.boundingBox()]
 check(Math.abs(a.y - b.y) < 1 && Math.abs(a.height - b.height) < 1, 'beside Suggest a recipe, the same height')
 check(b.y + b.height < 500, 'and in sight without scrolling')
@@ -174,6 +175,10 @@ await page.goBack()
 await page.waitForTimeout(400)
 check((await rows.count()) === CHAMPIONS.length, 'and coming back finds Champions still open')
 
+await page.goto(base, { waitUntil: 'networkidle' })
+await browse.waitFor()
+check(!/New/.test(await browse.innerText()), 'the New tag has gone once the library has been opened')
+
 console.log('\nEvery recipe opens')
 for (const recipe of EVERY) {
   await page.goto(`${base}/recipes/${recipe.id}`, { waitUntil: 'networkidle' })
@@ -182,6 +187,7 @@ for (const recipe of EVERY) {
   const steps = await main.locator('ol > li').count()
   check(text.includes(recipe.summary) && steps === recipe.setup.stages.length, `${recipe.name}: ${steps} steps`)
   if (recipe.award) {
+    check(await page.locator('section[data-theme="dark"]').getByText(recipe.award).isVisible(), `${recipe.name}: wears ${recipe.award}`)
     // A photo or a drawing, in the section above `main`.
     check((await page.locator('section[data-theme="dark"] :is(img, svg[role="img"])').count()) === 1, `${recipe.name}: has a picture`)
   }

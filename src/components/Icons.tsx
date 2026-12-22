@@ -223,6 +223,17 @@ export function IconRecipes(props: IconProps) {
   )
 }
 
+/** A cup with two handles on a foot: a championship won. */
+export function IconTrophy(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7.6 4.4h8.800v5.200a4.4 4.4 0 0 1-8.8 0z" />
+      <path d="M7.6 6H4.600c0 3 1.2 4.8 3.4 5.200M16.4 6h3c0 3-1.2 4.8-3.4 5.2" />
+      <path d="M12 14v5.400M8.6 19.400h6.8" />
+    </Svg>
+  )
+}
+
 /** Two interlocking links — used to show two values tied together. */
 export function IconLink(props: IconProps) {
   return (

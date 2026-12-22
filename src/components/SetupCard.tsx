@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Sheet } from './Sheet'
 import { Button, Collapse, ErrorNote, Field, TextInput } from './ui'
 import { IconCheck, IconChevron, IconEdit, IconRecipes, IconSuggest } from './Icons'
+import { NewTag } from './NewTag'
 import { useBrewSession } from '../lib/brewSession'
 import { createRecipe, deleteRecipe, listRecipes, updateRecipe } from '../lib/db'
 import {
@@ -12,7 +13,7 @@ import {
   setupFromRecipe,
   type SetupFact,
 } from '../lib/recipes'
-import { useLibrary } from '../lib/library'
+import { libraryOpened, useLibrary } from '../lib/library'
 import { useAsync } from '../lib/useAsync'
 import { cacheOwner } from '../lib/readCache'
 import { methodLabel } from '../lib/methods'
@@ -149,6 +150,7 @@ export function SetupCard({
               >
                 <IconRecipes className="h-4 w-4" strokeWidth={1.8} />
                 Browse recipes
+                {!libraryOpened() && <NewTag className="ml-1" />}
               </Link>
             </div>
           )}

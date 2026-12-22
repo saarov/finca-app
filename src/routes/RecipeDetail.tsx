@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { AwardBadge } from '../components/AwardBadge'
 import { ChampionDrawing, hasDrawing } from '../components/ChampionDrawing'
 import { Screen } from '../components/Screen'
 import { RecipePlan } from '../components/BrewOverview'
@@ -93,13 +94,18 @@ export function RecipeDetail() {
           drawn && <ChampionDrawing id={premade!.id} />
         )
       }
-      lead={premade?.summary && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
+      lead={
+        <>
+          {premade?.award && <AwardBadge award={premade.award} className="mb-2.5" />}
+          {premade?.summary && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
+        </>
+      }
     >
       {premade && (
         <div className="mb-5 space-y-3">
+          {premade.award && !photo && !drawn && <AwardBadge award={premade.award} />}
           {premade.summary && !photo && !drawn && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
           <div>
-            {premade.award && <p className="text-caption leading-relaxed text-muted">Won: {premade.award}</p>}
             {premade.suits && (
               <p className="text-caption leading-relaxed text-muted">
                 {premade.award ? 'Won with' : 'Made for'}: {premade.suits}

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { Facts } from '../components/SetupCard'
@@ -6,7 +7,7 @@ import { FlavourFilter } from '../components/FlavourFilter'
 import { EmptyState, ErrorNote, ListSkeleton, SectionHeading } from '../components/ui'
 import { IconChevron } from '../components/Icons'
 import { listRecipeRatings, listRecipes } from '../lib/db'
-import { FLAVOURS, timesBrewed, trackRecord, useLibrary, type TrackRecord } from '../lib/library'
+import { FLAVOURS, markLibraryOpened, timesBrewed, trackRecord, useLibrary, type TrackRecord } from '../lib/library'
 import { METHOD_LIST } from '../lib/methods'
 import { setupFacts, setupFromRecipe, type LoadableRecipe } from '../lib/recipes'
 import { useBrewSession } from '../lib/brewSession'
@@ -50,6 +51,9 @@ export function Recipes() {
   const view = VIEWS.find(({ id }) => id === params.get('view'))?.id ?? 'library'
   const yours = view === 'yours'
   const flavour = params.get('flavour')
+
+  // Opened, so Browse recipes has nothing new to say.
+  useEffect(markLibraryOpened, [])
 
   const { library, error: libraryError } = useLibrary()
   const { data: mine, error: mineError } = useAsync(listRecipes)
