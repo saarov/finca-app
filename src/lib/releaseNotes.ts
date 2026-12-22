@@ -43,6 +43,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-22',
     notes: [
       'There’s a recipe library on the Brew tab. Tap Browse recipes, pick a flavour you’re after, and Brew this puts the whole recipe on the timer.',
+      'Eleven world champions are in there too, under Champions. Each recipe is the one that won, with a link to where it was published.',
       'Made something good? Open it in History and tap Save as recipe.',
       'Recipes keep score. Each one shows how often you’ve brewed it, your average rating and your best cup so far, counting from this version on.',
     ],

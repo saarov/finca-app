@@ -147,6 +147,10 @@ export interface LibraryRecipe {
   suits: string | null
   /** From FLAVOURS in lib/library.ts. */
   flavours: string[]
+  /** What it won, "World Brewers Cup 2025". Having one puts it under Champions. */
+  award?: string | null
+  /** The page its figures were read from. */
+  source?: string | null
 }
 
 export type GrindFormat = 'numbers' | 'words'

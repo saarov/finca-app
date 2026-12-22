@@ -10,17 +10,19 @@
  * does not touch `listed`, so one taken off the list stays off, and it never
  * deletes, so one dropped from the file has to be unlisted by hand.
  *
+ *   --champions     only the ones with an award; the rest are not touched
+ *
  * Writes with the service-role key from .e2e.local, like work-seed.mjs.
  */
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { libraryRows } from './library/recipes.mjs'
 
-const rows = libraryRows()
+const rows = libraryRows().filter((r) => !process.argv.includes('--champions') || r.award)
 if (!process.argv.includes('--send')) {
   for (const r of rows) {
     const s = r.setup
-    console.log(`${r.method.padEnd(12)} ${r.name.padEnd(22)} ${s.doseG} g, 1:${s.ratio}, ${s.tempC} °C, ${s.targetS} s  [${r.flavours.join(', ')}]  ${r.suits}`)
+    console.log(`${r.method.padEnd(12)} ${r.name.padEnd(30)} ${s.doseG} g, 1:${s.ratio}, ${s.tempC} °C, ${s.targetS} s  [${r.flavours.join(', ')}]  ${r.award ?? r.suits}`)
   }
   console.log(`\n${rows.length} recipes. Nothing sent. Run with --send to write them.`)
   process.exit(0)

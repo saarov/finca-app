@@ -424,7 +424,9 @@ export async function listLibraryRecipes(): Promise<LibraryRecipe[]> {
     unwrap(
       await supabase
         .from('library_recipes')
-        .select('id, name, method, setup, summary, suits, flavours')
+        // Everything, not a list of names: `award` and `source` came after the
+        // table, and naming a column the database has not got fails the read.
+        .select('*')
         .eq('listed', true)
         .order('position', { ascending: true }),
     ) as LibraryRecipe[],

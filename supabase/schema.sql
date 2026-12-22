@@ -1600,3 +1600,19 @@ create trigger library_recipes_touch before update on public.library_recipes
   for each row execute function public.touch_updated_at();
 
 notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------------
+-- library_recipes.award, .source — whose recipe it is, and where it is written
+--
+-- For the ones that won something: `award` is the title and the year ("World
+-- Brewers Cup 2025") and is what puts a recipe under Champions rather than in
+-- the library's own list, and `source` is the page its figures were read
+-- from, linked on the recipe. Both null on a recipe that is nobody's.
+-- ---------------------------------------------------------------------------
+
+alter table public.library_recipes add column if not exists award text;
+alter table public.library_recipes add column if not exists source text
+  check (source is null or source like 'https://%');
+
+notify pgrst, 'reload schema';

@@ -68,7 +68,15 @@ export function StageTicker({
               </span>
             )}
 
-            <span className="min-w-0 flex-1 truncate text-body">{stage.label}</span>
+            {/* Timed, the running stage's `how` is under the clock (StageLabel in
+                Brew.tsx). Untimed there is no running stage, so each says its
+                own here, or "switch to 88 °C" would be nowhere during the brew. */}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-body">{stage.label}</span>
+              {!timed && stage.how && (
+                <span className="mt-0.5 block text-caption text-muted">{stage.how}</span>
+              )}
+            </span>
 
             {remaining !== null && (
               <span className="tnum shrink-0 text-caption opacity-70">{remaining}s left</span>

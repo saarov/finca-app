@@ -107,8 +107,8 @@ const as = async (role, sub, sql, params = []) => {
 console.log('\nThe starter recipes')
 for (const r of libraryRows()) {
   await db.query(
-    `insert into public.library_recipes (id, name, method, setup, summary, suits, flavours, position) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-    [r.id, r.name, r.method, r.setup, r.summary, r.suits, r.flavours, r.position],
+    `insert into public.library_recipes (id, name, method, setup, summary, suits, flavours, position, award, source) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [r.id, r.name, r.method, r.setup, r.summary, r.suits, r.flavours, r.position, r.award, r.source],
   )
 }
 const count = async () => Number((await db.query(`select count(*) n from public.library_recipes`)).rows[0].n)

@@ -27,7 +27,9 @@ const check = (ok, msg) => {
   console.log((ok ? '  ok   ' : '  FAIL ') + msg)
 }
 
-const LIBRARY = libraryRows()
+const EVERY = libraryRows()
+const LIBRARY = EVERY.filter((r) => !r.award)
+const CHAMPIONS = EVERY.filter((r) => r.award)
 const floral = LIBRARY.find((r) => r.name === 'Floral Ethiopian')
 const brew = (id, over) => ({
   id, user_id: 'u', bag_id: null, bag: null, method: 'pourover', dose_g: 15, yield_g: 240, ratio: 16,
@@ -68,7 +70,7 @@ const answer = (route, body, status = 200) =>
 const single = (req) => (req.headers().accept ?? '').includes('pgrst.object')
 
 await page.route('**/rest/v1/library_recipes*', (route) =>
-  route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors }) : answer(route, LIBRARY))
+  route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors }) : answer(route, EVERY))
 await page.route('**/rest/v1/recipes*', (route) => {
   const req = route.request()
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
@@ -154,13 +156,25 @@ await page.getByRole('button', { name: 'Yours' }).click()
 await page.waitForTimeout(400)
 check(await page.getByText('None of your own yet').isVisible(), 'Yours says when there are none')
 
+await page.getByRole('button', { name: 'Champions' }).click()
+await page.waitForTimeout(400)
+check((await rows.count()) === CHAMPIONS.length, `Champions lists the ${CHAMPIONS.length} with a title`)
+await shot('champions')
+await rows.first().click()
+await page.getByRole('button', { name: 'Brew this' }).waitFor()
+check(await page.getByText(/^Won: World/).isVisible(), 'a champion’s page says what it won')
+check(/^https:/.test(await main.getByRole('link').first().getAttribute('href')), 'and links to where it was published')
+await page.goBack()
+await page.waitForTimeout(400)
+check((await rows.count()) === CHAMPIONS.length, 'and coming back finds Champions still open')
+
 console.log('\nEvery recipe opens')
-for (const recipe of LIBRARY) {
+for (const recipe of EVERY) {
   await page.goto(`${base}/recipes/${recipe.id}`, { waitUntil: 'networkidle' })
   const text = await main.innerText().catch(() => '')
   const steps = await main.locator('ol > li').count()
   check(text.includes(recipe.summary) && steps === recipe.setup.stages.length, `${recipe.name}: ${steps} steps`)
-  if (['Floral Ethiopian', 'Slow French press', 'Bright iced V60', 'Classic espresso'].includes(recipe.name)) {
+  if (['Floral Ethiopian', 'Slow French press', 'Bright iced V60', 'Classic espresso', ...CHAMPIONS.map((r) => r.name)].includes(recipe.name)) {
     await shot(`recipe-${recipe.name.toLowerCase().replaceAll(' ', '-')}`)
   }
 }

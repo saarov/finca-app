@@ -36,7 +36,7 @@ export function RecipeDetail() {
   const own = mine?.find((r) => r.id === id) ?? null
   const premade = library?.find((r) => r.id === id) ?? null
   const recipe = own ?? premade
-  const back = own ? '/recipes?view=yours' : '/recipes'
+  const back = own ? '/recipes?view=yours' : premade?.award ? '/recipes?view=champions' : '/recipes'
 
   if (!recipe) {
     const failed = libraryError ?? mineError
@@ -76,7 +76,22 @@ export function RecipeDetail() {
       {premade && (
         <div className="mb-5 space-y-3">
           {premade.summary && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
-          {premade.suits && <p className="text-caption text-muted">Made for: {premade.suits}</p>}
+          <div>
+            {premade.award && <p className="text-caption leading-relaxed text-muted">Won: {premade.award}</p>}
+            {premade.suits && (
+              <p className="text-caption leading-relaxed text-muted">
+                {premade.award ? 'Won with' : 'Made for'}: {premade.suits}
+              </p>
+            )}
+            {premade.source && (
+              <p className="text-caption leading-relaxed text-muted">
+                Recipe from{' '}
+                <a href={premade.source} target="_blank" rel="noreferrer" className="font-medium text-accent">
+                  {new URL(premade.source).hostname.replace(/^www\./, '')}
+                </a>
+              </p>
+            )}
+          </div>
           <FlavourChips flavours={premade.flavours} />
         </div>
       )}
