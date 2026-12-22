@@ -1,6 +1,7 @@
 /**
- * Sends announcements/new-features.{html,txt} to everyone with a confirmed
- * account, one message each, so nobody sees anyone else's address.
+ * Sends the announcement named by CAMPAIGN, announcements/<name>.{html,txt}, to
+ * everyone with a confirmed account, one message each, so nobody sees anyone
+ * else's address.
  *
  *   npm run announce                dry run: counts and masked addresses, sends nothing
  *   npm run announce -- --send      sends, a few seconds apart
@@ -15,7 +16,12 @@
  *
  * Nobody is emailed twice: every send is written to the log before the next
  * one starts, so a crash halfway, or a second run, picks up where it stopped.
- * The log is a `.local` file and therefore gitignored.
+ * The log is a `.local` file and therefore gitignored. Each announcement has
+ * its own, so a new one reaches the people who had the last.
+ *
+ * It will not send while a picture in the email is missing from the web. The
+ * site answers any address it does not know with the app's own page and a 200,
+ * so what is checked is that a picture came back, not that something did.
  *
  * Reads the user list with the service-role key from .e2e.local, like the other
  * scripts. That key never leaves this machine; only the Resend key is used to
@@ -25,12 +31,12 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const SUBJECT = 'Finca can now suggest your recipe'
+const CAMPAIGN = 'recipe-library'
 const FROM = 'Saar from Finca <hello@fincacafe.casa>'
 const REPLY_TO = 'hello@fincacafe.casa'
 const SKIP_DOMAINS = new Set(['beiwoh.com', 'novelv.com'])
 const GAP_MS = 4000
-const LOG = `${ROOT}announcements/sent-new-features.local`
+const LOG = `${ROOT}announcements/sent-${CAMPAIGN}.local`
 
 const args = process.argv.slice(2)
 const send = args.includes('--send')
@@ -66,7 +72,7 @@ for (let page = 1; ; page++) {
   if (j.users.length < 200) break
 }
 
-const sent = new Set(JSON.parse((await read('announcements/sent-new-features.local')) || '[]').map((e) => e.email))
+const sent = new Set(JSON.parse((await read(`announcements/sent-${CAMPAIGN}.local`)) || '[]').map((e) => e.email))
 const mask = (e) => e.replace(/^(.).*(.)@/, '$1***$2@')
 
 const skipped = { unconfirmed: 0, ours: 0, throwaway: 0, alreadySent: 0 }
@@ -86,15 +92,35 @@ console.log(`${users.length} accounts. Skipped:`, skipped)
 console.log(`${todo.length} to send:`)
 for (const e of todo) console.log('  ' + mask(e))
 
+const html = await read(`announcements/${CAMPAIGN}.html`)
+// The .txt starts with Subject/Preview/From lines; the subject is taken from
+// there, so it is written once.
+const written = await read(`announcements/${CAMPAIGN}.txt`)
+const SUBJECT = written.match(/^Subject: (.+)$/m)?.[1]
+const text = written.split('\n').slice(4).join('\n')
+if (!html || !text || !SUBJECT) {
+  console.error(`announcements/${CAMPAIGN}.html or .txt is missing, or has no Subject line.`)
+  process.exit(1)
+}
+console.log(`\nSubject: ${SUBJECT}`)
+
+const missing = []
+for (const src of new Set([...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]))) {
+  const r = await fetch(src).catch(() => null)
+  if (!r?.ok || !r.headers.get('content-type')?.startsWith('image/')) missing.push(src)
+}
+if (missing.length) console.log('Pictures not on the site yet (deploy first):\n  ' + missing.join('\n  '))
+
 if (!send) {
   console.log('\nDry run. Nothing sent. Add --send to send.')
   process.exit(0)
 }
+if (missing.length) {
+  console.error('\nNothing sent.')
+  process.exit(1)
+}
 
-const html = await read('announcements/new-features.html')
-// The .txt starts with Subject/Preview/From lines meant for whoever sends by hand.
-const text = (await read('announcements/new-features.txt')).split('\n').slice(4).join('\n')
-const log = JSON.parse((await read('announcements/sent-new-features.local')) || '[]')
+const log = JSON.parse((await read(`announcements/sent-${CAMPAIGN}.local`)) || '[]')
 
 for (const [i, email] of todo.entries()) {
   const r = await fetch('https://api.resend.com/emails', {

@@ -1,0 +1,43 @@
+Subject: Eleven world champions' recipes, now in Finca
+Preview: A recipe library, better suggestions from Claude, and a timer that starts when you pour.
+From: Saar from Finca <hello@fincacafe.casa>
+
+BREW LIKE A WORLD CHAMPION
+
+Hi, it's Saar. Finca has learned a lot this autumn, and the newest thing is my favourite: a recipe library. Recipes from eleven world champions are in it, next to a dozen of our own. Pick one, tap "Brew this", and start pouring.
+
+See the champions: https://fincacafe.casa/recipes?view=champions
+
+START FROM THE FLAVOUR YOU WANT
+Tap Browse recipes on the Brew tab and pick a flavour: floral, fruity, bright, sweet, chocolatey, nutty or funky. The champions come from the World Brewers Cup and the World AeroPress Championship, and each recipe links to where it was published.
+
+Made something good yourself? Open it in History and tap Save as recipe. Every recipe keeps score: how often you've brewed it, your average rating and your best cup.
+
+SAY WHICH CUP YOU'RE AFTER (suggest a recipe, with Claude)
+Show Claude a bag and it sets up a recipe for it. Now it looks your coffee up on the roaster's site first, and for a pour-over you can ask for clarity, sweetness or body, or have it iced. No bag to hand? A screenshot of the roaster's page works too.
+
+POUR, AND THE CLOCK STARTS ITSELF (connect your scale)
+Press Start and the timer waits for the water. Your pour is drawn over the plan as you go, and lifting the dripper off at the end stops the clock. The whole curve is kept with the brew.
+Works with the Timemore Black Mirror Dot, Acaia Lunar and Acaia Pearl, in Chrome on Android or a computer. Safari on iPhone doesn't allow it, sorry.
+
+AND A FEW SMALL ONES
+
+Go over the steps first
+Before a staged pour-over, see every pour, when it comes and what the scale should read.
+
+Rate with a tap
+Pick a cell from 1 to 10, or slide your finger along the row.
+
+A better dark theme
+Softer on the eyes and easier to read.
+
+Open Finca: https://fincacafe.casa
+(Already on your phone? Close it and reopen it to get the update.)
+
+If something looks wrong, or you want something I haven't built, just reply. It comes straight to me.
+
+Happy brewing,
+Saar
+
+--
+You are getting this because you have a Finca account. This is a one-off note about new features, not a newsletter. Reply and tell me if you would rather not hear about updates.

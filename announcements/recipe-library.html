@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<!--
+  Announcement email, December 2026: the recipe library, and what else arrived
+  between v1.16 and v1.27. Sent by scripts/announce.mjs from
+  hello@fincacafe.casa. The plain-text half is recipe-library.txt; a change to
+  one wants making in the other.
+
+  Written for mail clients: tables, inline styles, no custom properties and no
+  webfonts. The one <style> block only tightens things on a phone, so a client
+  that strips it loses nothing that matters. Every word is live text, so the
+  email still reads with its pictures blocked; each picture sits on a cell of
+  its own colour and has alt text for the same reason.
+
+  The pictures are made by announcements/make-images.mjs and served from
+  public/email/, so they exist only once the site has been deployed with them.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Brew like a world champion</title>
+<style>
+  @media (max-width: 480px) {
+    .outer { padding: 0 0 32px !important }
+    .pad { padding-left: 24px !important; padding-right: 24px !important }
+    .hero { font-size: 40px !important; line-height: 42px !important }
+    .h2 { font-size: 26px !important; line-height: 31px !important }
+    .round-t, .round-b { border-radius: 0 !important }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background-color:#e9e2d7">
+
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">
+  A recipe library, better suggestions from Claude, and a timer that starts when you pour.
+</div>
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#e9e2d7"
+       style="background-color:#e9e2d7;-webkit-text-size-adjust:100%;
+              font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<tr><td align="center" class="outer" style="padding:28px 12px 44px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px">
+
+  <!-- Hero -->
+  <tr>
+    <td class="round-t pad" bgcolor="#120d0a" align="center" style="background-color:#120d0a;border-radius:24px 24px 0 0;padding:30px 44px 0">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+        <tr>
+          <td><img src="https://fincacafe.casa/icon-192.png" width="30" height="30" alt="" style="display:block;border:0;border-radius:8px"></td>
+          <td style="padding-left:10px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:20px;line-height:30px;font-weight:600;color:#f3eadf">Finca</td>
+        </tr>
+      </table>
+      <p style="margin:46px 0 14px;font-size:12px;line-height:16px;letter-spacing:2px;text-transform:uppercase;font-weight:700;color:#e3bd66">New: the recipe library</p>
+      <h1 class="hero" style="margin:0 0 18px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:52px;line-height:54px;font-weight:700;letter-spacing:-1.5px;color:#fbf5ec">Brew like a world&nbsp;champion.</h1>
+      <p style="margin:0 auto 28px;max-width:420px;font-size:17px;line-height:26px;color:#c9bbab">Recipes from eleven of them are now in Finca, next to a dozen of our own. Pick one, tap <strong style="color:#f3eadf;font-weight:600">Brew this</strong>, and start pouring.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+        <tr><td align="center" bgcolor="#e9884d" style="border-radius:14px">
+          <a href="https://fincacafe.casa/recipes?view=champions" style="display:inline-block;padding:16px 32px;font-size:16px;line-height:20px;font-weight:700;color:#231107;text-decoration:none;border-radius:14px">See the champions</a>
+        </td></tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td bgcolor="#120d0a" style="background-color:#120d0a;padding:14px 0 0;font-size:0;line-height:0">
+      <img src="https://fincacafe.casa/email/library-hero.jpg" width="600" alt="Finca on three phones: the recipe library, Matt Winton’s World Brewers Cup recipe, and a pour being weighed live" style="display:block;border:0;width:100%;max-width:600px;height:auto;font-size:14px;line-height:22px;color:#c9bbab">
+    </td>
+  </tr>
+
+  <!-- The library in three figures -->
+  <tr>
+    <td class="pad" bgcolor="#ac4d21" style="background-color:#ac4d21;padding:24px 44px">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+        <tr>
+          <td width="33%" align="center" style="font-size:13px;line-height:18px;color:#fff3ea"><span style="font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:34px;line-height:38px;font-weight:700;color:#ffffff">11</span><br>champions</td>
+          <td width="34%" align="center" style="font-size:13px;line-height:18px;color:#fff3ea"><span style="font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:34px;line-height:38px;font-weight:700;color:#ffffff">12</span><br>house recipes</td>
+          <td width="33%" align="center" style="font-size:13px;line-height:18px;color:#fff3ea"><span style="font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:34px;line-height:38px;font-weight:700;color:#ffffff">7</span><br>flavours</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- The library -->
+  <tr>
+    <td class="pad" bgcolor="#fffdf9" style="background-color:#fffdf9;padding:44px 44px 40px">
+      <p style="margin:0 0 22px;font-size:17px;line-height:27px;color:#1a1714">Hi, it&rsquo;s Saar. Finca has learned a lot this autumn, and the newest thing is my favourite.</p>
+      <h2 class="h2" style="margin:0 0 12px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-0.6px;color:#1a1714">Start from the flavour you want</h2>
+      <p style="margin:0 0 20px;font-size:16px;line-height:25px;color:#5f564d">Tap <strong style="color:#1a1714;font-weight:600">Browse recipes</strong> on the Brew tab and pick a flavour. The champions come from the World Brewers Cup and the World AeroPress Championship, and each recipe links to where it was published.</p>
+      <p style="margin:0 0 24px;font-size:14px;line-height:38px">
+        <span style="display:inline-block;padding:0 14px;line-height:30px;border-radius:15px;background-color:#e9e5f3;color:#5a4899;font-weight:600">Floral</span>
+        <span style="display:inline-block;padding:0 14px;line-height:30px;border-radius:15px;background-color:#f7e1e5;color:#a32a41;font-weight:600">Fruity</span>
+        <span style="display:inline-block;padding:0 14px;line-height:30px;border-radius:15px;background-color:#f3ecd3;color:#75590a;font-weight:600">Bright</span>
+        <span style="display:inline-block;padding:0 14px;line-height:30px;border-radius:15px;background-color:#f6e8d3;color:#85540f;font-weight:600">Sweet</span>
+        <span style="display:inline-block;padding:0 14px;line-height:30px;border-radius:15px;background-color:#ebdfd6;color:#6b4426;font-weight:600">Chocolatey</span>
+        <span style="display:inline-block;padding:0 14px;line-height:30px;border-radius:15px;background-color:#f0e6da;color:#74502f;font-weight:600">Nutty</span>
+        <span style="display:inline-block;padding:0 14px;line-height:30px;border-radius:15px;background-color:#f1dfe5;color:#8a3a55;font-weight:600">Funky</span>
+      </p>
+      <p style="margin:0;font-size:16px;line-height:25px;color:#5f564d"><strong style="color:#1a1714;font-weight:600">Made something good yourself?</strong> Open it in History and tap Save as recipe. Every recipe keeps score: how often you&rsquo;ve brewed it, your average rating and your best cup.</p>
+    </td>
+  </tr>
+
+  <!-- Suggestions -->
+  <tr>
+    <td bgcolor="#f4e7dc" style="background-color:#f4e7dc;font-size:0;line-height:0">
+      <img src="https://fincacafe.casa/email/library-suggest.jpg" width="600" alt="Asking Claude for a recipe, with a choice of clarity, sweetness or body" style="display:block;border:0;width:100%;max-width:600px;height:auto;font-size:14px;line-height:22px;color:#6b6259">
+    </td>
+  </tr>
+  <tr>
+    <td class="pad" bgcolor="#fffdf9" style="background-color:#fffdf9;padding:36px 44px 44px">
+      <p style="margin:0 0 10px;font-size:12px;line-height:16px;letter-spacing:1.6px;text-transform:uppercase;font-weight:700;color:#ac4d21">Suggest a recipe, with Claude</p>
+      <h2 class="h2" style="margin:0 0 12px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-0.6px;color:#1a1714">Say which cup you&rsquo;re after</h2>
+      <p style="margin:0 0 14px;font-size:16px;line-height:25px;color:#5f564d">Show Claude a bag and it sets up a recipe for it. Now it looks your coffee up on the roaster&rsquo;s site first, and for a pour-over you can ask for clarity, sweetness or body, or have it iced.</p>
+      <p style="margin:0;font-size:16px;line-height:25px;color:#5f564d">No bag to hand? A screenshot of the roaster&rsquo;s page works too.</p>
+    </td>
+  </tr>
+
+  <!-- Scales -->
+  <tr>
+    <td bgcolor="#e3ebf2" style="background-color:#e3ebf2;font-size:0;line-height:0">
+      <img src="https://fincacafe.casa/email/library-scale.jpg" width="600" alt="A connected scale: the weight as the big number, with the clock, the flow and the pour drawn over the plan" style="display:block;border:0;width:100%;max-width:600px;height:auto;font-size:14px;line-height:22px;color:#6b6259">
+    </td>
+  </tr>
+  <tr>
+    <td class="pad" bgcolor="#fffdf9" style="background-color:#fffdf9;padding:36px 44px 44px">
+      <p style="margin:0 0 10px;font-size:12px;line-height:16px;letter-spacing:1.6px;text-transform:uppercase;font-weight:700;color:#3a6b94">Connect your scale</p>
+      <h2 class="h2" style="margin:0 0 12px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-0.6px;color:#1a1714">Pour, and the clock starts itself</h2>
+      <p style="margin:0 0 18px;font-size:16px;line-height:25px;color:#5f564d">Press Start and the timer waits for the water. Your pour is drawn over the plan as you go, and lifting the dripper off at the end stops the clock. The whole curve is kept with the brew.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+        <tr><td bgcolor="#eef3f7" style="background-color:#eef3f7;border-radius:14px;padding:16px 18px;font-size:14px;line-height:22px;color:#44525e"><strong style="color:#1a1714;font-weight:600">Works with</strong> the Timemore Black Mirror Dot, Acaia Lunar and Acaia Pearl, in Chrome on Android or a computer. Safari on iPhone doesn&rsquo;t allow it, sorry.</td></tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- Smaller things -->
+  <tr>
+    <td class="pad" bgcolor="#f7f1e8" style="background-color:#f7f1e8;padding:40px 44px 22px">
+      <h2 class="h2" style="margin:0 0 22px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.4px;color:#1a1714">And a few small ones</h2>
+      <p style="margin:0 0 18px;font-size:15px;line-height:23px;color:#5f564d"><strong style="font-size:16px;color:#1a1714;font-weight:600">Go over the steps first</strong><br>Before a staged pour-over, see every pour, when it comes and what the scale should read.</p>
+      <p style="margin:0 0 18px;font-size:15px;line-height:23px;color:#5f564d"><strong style="font-size:16px;color:#1a1714;font-weight:600">Rate with a tap</strong><br>Pick a cell from 1 to 10, or slide your finger along the row.</p>
+      <p style="margin:0 0 18px;font-size:15px;line-height:23px;color:#5f564d"><strong style="font-size:16px;color:#1a1714;font-weight:600">A better dark theme</strong><br>Softer on the eyes and easier to read. It&rsquo;s the one in these pictures.</p>
+    </td>
+  </tr>
+
+  <!-- Close -->
+  <tr>
+    <td class="round-b pad" bgcolor="#120d0a" align="center" style="background-color:#120d0a;border-radius:0 0 24px 24px;padding:46px 44px 48px">
+      <h2 class="h2" style="margin:0 0 22px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:32px;line-height:38px;font-weight:700;letter-spacing:-0.7px;color:#fbf5ec">What are you brewing next?</h2>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+        <tr><td align="center" bgcolor="#e9884d" style="border-radius:14px">
+          <a href="https://fincacafe.casa" style="display:inline-block;padding:16px 36px;font-size:16px;line-height:20px;font-weight:700;color:#231107;text-decoration:none;border-radius:14px">Open Finca</a>
+        </td></tr>
+      </table>
+      <p style="margin:18px 0 30px;font-size:13px;line-height:20px;color:#a39382">Already on your phone? Close it and reopen it to get the update.</p>
+      <p style="margin:0 auto;max-width:420px;font-size:15px;line-height:24px;color:#c9bbab">If something looks wrong, or you want something I haven&rsquo;t built, just reply. It comes straight to me.</p>
+      <p style="margin:18px 0 0;font-size:15px;line-height:24px;color:#f3eadf">Happy brewing,<br><strong style="font-weight:600">Saar</strong></p>
+    </td>
+  </tr>
+
+  <tr>
+    <td class="pad" align="center" style="padding:24px 44px 0;font-size:12px;line-height:19px;color:#6b6259">
+      You are getting this because you have a Finca account. This is a one-off note about new features, not a newsletter. Reply and tell me if you would rather not hear about updates.
+    </td>
+  </tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>
