@@ -184,6 +184,25 @@ for (const recipe of EVERY) {
   }
 }
 
+console.log('\nThe picture stays while the page slides over it')
+await page.goto(`${base}/recipes/${CHAMPIONS[0].id}`, { waitUntil: 'networkidle' })
+const placed = () =>
+  page.evaluate(() => {
+    const top = (selector) => document.querySelector(selector).getBoundingClientRect().top
+    return { picture: top('section[data-theme="dark"]'), page: top('main'), dark: document.querySelector('header').dataset.theme === 'dark' }
+  })
+const resting = await placed()
+await page.evaluate(() => scrollTo(0, 150))
+await page.waitForTimeout(200)
+const slid = await placed()
+// Within a pixel: it is held at a height in rems, a hair off the header's own.
+const near = (a, b) => Math.abs(a - b) < 1
+check(near(slid.picture, resting.picture) && near(slid.page, resting.page - 150), 'the picture holds still and the page moves')
+check(slid.dark, 'and the title keeps the picture’s colours')
+await page.evaluate(() => scrollTo(0, document.querySelector('main').offsetTop))
+await page.waitForTimeout(200)
+check(!(await placed()).dark, 'until the page reaches it')
+
 console.log('\nA recipe’s page, and Brew this')
 await page.goto(`${base}/recipes/${floral.id}`, { waitUntil: 'networkidle' })
 const text = await main.innerText()

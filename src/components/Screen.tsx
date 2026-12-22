@@ -26,7 +26,7 @@ export function Screen({
   mark?: ReactNode
   /**
    * A picture behind the top of the page, edge to edge, with the header and
-   * `lead` over it.
+   * `lead` over it. It stays where it is, and the page slides up over it.
    */
   backdrop?: ReactNode
   /** The text at the foot of the picture. Only shown with a `backdrop`. */
@@ -36,8 +36,9 @@ export function Screen({
 }) {
   const navigate = useNavigate()
   const scrolled = useScrolled()
-  const picture = useRef<HTMLElement>(null)
-  const overPicture = useOver(picture, Boolean(backdrop))
+  const header = useRef<HTMLElement>(null)
+  const page = useRef<HTMLElement>(null)
+  const overPicture = useOver(header, page, Boolean(backdrop))
 
   return (
     <div className={`mx-auto min-h-dvh w-full max-w-[680px]`}>
@@ -45,12 +46,18 @@ export function Screen({
           scrolled beneath it. At rest the header is part of the page; once
           content slides under the blur it becomes a bar, and a bar needs an
           edge — without one, a stage name half-hidden behind the wordmark
-          read as a rendering fault rather than as scrolled content. */}
+          read as a rendering fault rather than as scrolled content.
+
+          Over a picture there is nothing beneath it to mark, because the
+          picture does not move, so it stays clear until the page arrives. Then
+          it is solid, not blurred: the picture is still behind it for a moment
+          and turned the light theme's cream to grey. */}
       <header
+        ref={header}
         data-theme={overPicture ? 'dark' : undefined}
         className={`safe-bar-t sticky top-0 z-20 border-b transition-colors duration-(--duration-quick) ${
-          backdrop && !scrolled ? 'bg-transparent' : 'bg-ground/85 backdrop-blur-xl'
-        } ${scrolled ? 'border-hairline' : 'border-transparent'}`}
+          overPicture ? 'bg-transparent' : backdrop ? 'bg-ground' : 'bg-ground/85 backdrop-blur-xl'
+        } ${scrolled && !overPicture ? 'border-hairline' : 'border-transparent'}`}
       >
         <div className="flex items-center gap-3 px-6 pb-4 pt-4">
           {back && (
@@ -81,11 +88,14 @@ export function Screen({
           fade is coloured to show up (`--backdrop-foot` in theme.css).
 
           The picture reaches up behind the header, which is why its top is
-          the header's height above the section. No z-index or `isolate` here:
-          a stacking context round a screen traps its sheets under the tab bar
-          (see `route-in` in theme.css). */}
+          the header's height above the section, and the section sticks at that
+          same height, so it is held from the first pixel of scrolling. `main`
+          covers it by coming later, with no z-index or `isolate`: a stacking
+          context round a screen traps its sheets under the tab bar (see
+          `route-in` in theme.css). Sticky makes one round the picture, which
+          is harmless, as no sheet opens from in there. */}
       {backdrop && (
-        <section ref={picture} data-theme="dark" className="relative px-6 pb-11 pt-65">
+        <section data-theme="dark" className="sticky top-[calc(var(--safe-bar-t)+5.59rem)] px-6 pb-11 pt-65">
           <div className="pointer-events-none absolute inset-x-0 bottom-0 -top-[calc(var(--safe-bar-t)+6rem)] overflow-hidden bg-ground">
             {backdrop}
             <div className="absolute inset-x-0 top-0 h-36 bg-linear-to-b from-ground/85 via-ground/55 to-transparent" />
@@ -95,7 +105,7 @@ export function Screen({
         </section>
       )}
 
-      <main className={`${backdrop ? 'relative -mt-6 rounded-t-[1.5rem] bg-ground shadow-[inset_0_1px_0_var(--backdrop-edge)]' : ''} ${padded ? 'px-6' : ''} pb-[calc(var(--safe-bar-b)+6rem)] pt-5`}>
+      <main ref={page} className={`${backdrop ? 'relative -mt-6 rounded-t-[1.5rem] bg-ground shadow-[inset_0_1px_0_var(--backdrop-edge)]' : ''} ${padded ? 'px-6' : ''} pb-[calc(var(--safe-bar-b)+6rem)] pt-5`}>
         {children}
       </main>
     </div>
@@ -116,15 +126,25 @@ function useScrolled(): boolean {
 
 /**
  * Whether the header still has the picture under it, so it keeps the picture's
- * colours until the page's own ground reaches it.
+ * colours until the page slides up to it. It changes over a little before the
+ * page's edge would reach the title, whose colour is only right on one of them,
+ * and late enough that the page's rounded corners are already under the header.
  */
-function useOver(ref: RefObject<HTMLElement | null>, on: boolean): boolean {
+function useOver(
+  header: RefObject<HTMLElement | null>,
+  page: RefObject<HTMLElement | null>,
+  on: boolean,
+): boolean {
   const [over, setOver] = useState(on)
   useEffect(() => {
-    const check = () => setOver(on && (ref.current?.getBoundingClientRect().bottom ?? 0) > 72)
+    const check = () => {
+      const bar = header.current?.getBoundingClientRect().bottom ?? 0
+      const edge = page.current?.getBoundingClientRect().top ?? 0
+      setOver(on && edge > bar - 20)
+    }
     check()
     window.addEventListener('scroll', check, { passive: true })
     return () => window.removeEventListener('scroll', check)
-  }, [ref, on])
+  }, [header, page, on])
   return over
 }
