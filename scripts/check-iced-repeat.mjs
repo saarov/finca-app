@@ -81,6 +81,11 @@ console.log(`an iced brew: ${DOSE} g, ${POURED} g poured, ${ICE_PCT}% ice — se
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ ...devices['iPhone 15 Pro'] })
+// Both sheets slide up unasked and cover whatever is tapped next.
+await page.addInitScript(() => {
+  localStorage.setItem('finca:installHintSeen', '1')
+  localStorage.setItem('finca:grinderHintSeen', '1')
+})
 page.on('console', (m) => m.type() === 'error' && console.log('  console: ' + m.text()))
 
 try {
