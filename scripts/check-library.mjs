@@ -156,8 +156,14 @@ await page.getByRole('button', { name: 'Yours' }).click()
 await page.waitForTimeout(400)
 check(await page.getByText('None of your own yet').isVisible(), 'Yours says when there are none')
 
+// All seven stay in the page so they can glide; the ones not offered are inert,
+// which getByRole does not leave out.
+const offered = page.locator('[aria-label="Flavour"] button:not([inert] *)')
+check((await offered.count()) === 0, 'and folds the flavours away')
 await page.getByRole('button', { name: 'Champions' }).click()
 await page.waitForTimeout(400)
+const theirs = new Set(CHAMPIONS.flatMap((r) => r.flavours))
+check((await offered.count()) === theirs.size, `Champions offers only the ${theirs.size} flavours it has`)
 check((await rows.count()) === CHAMPIONS.length, `Champions lists the ${CHAMPIONS.length} with a title`)
 await shot('champions')
 await rows.first().click()

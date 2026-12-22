@@ -2,11 +2,11 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Screen } from '../components/Screen'
 import { Facts } from '../components/SetupCard'
 import { FlavourChips } from '../components/FlavourChips'
-import { Chip, EmptyState, ErrorNote, Label, ListSkeleton, SectionHeading } from '../components/ui'
+import { FlavourFilter } from '../components/FlavourFilter'
+import { EmptyState, ErrorNote, ListSkeleton, SectionHeading } from '../components/ui'
 import { IconChevron } from '../components/Icons'
 import { listRecipeRatings, listRecipes } from '../lib/db'
-import { FLAVOURS, flavourNote, timesBrewed, trackRecord, useLibrary, type TrackRecord } from '../lib/library'
-import { noteTint } from '../lib/tastingNotes'
+import { FLAVOURS, timesBrewed, trackRecord, useLibrary, type TrackRecord } from '../lib/library'
 import { METHOD_LIST } from '../lib/methods'
 import { setupFacts, setupFromRecipe, type LoadableRecipe } from '../lib/recipes'
 import { useBrewSession } from '../lib/brewSession'
@@ -71,31 +71,22 @@ export function Recipes() {
   const methods = [...METHOD_LIST].sort(
     (a, b) => Number(b.id === setup.method) - Number(a.id === setup.method),
   )
-  // Only the flavours something is made for: a chip that finds nothing is a dead end.
-  const offered = FLAVOURS.filter(({ name }) => (premade ?? []).some((r) => r.flavours.includes(name)))
+  // Only the flavours something is made for: one that finds nothing is a dead
+  // end. All of them until the list is in, so the row does not arrive after it.
+  const offered = FLAVOURS.map(({ name }) => name).filter(
+    (name) => premade === null || premade.some((r) => r.flavours.includes(name)),
+  )
 
   return (
     <Screen title="Recipes" back="/">
       <ListSwitch view={view} onChange={(next) => set({ view: next })} />
 
-      {!yours && offered.length > 0 && (
-        <div className="mt-7" role="group" aria-label="Flavour">
-          <Label>Flavour</Label>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {offered.map(({ name }) => (
-              <Chip
-                key={name}
-                size="sm"
-                selected={flavour === name}
-                tint={noteTint(flavourNote(name))}
-                onClick={() => set({ view, flavour: flavour === name ? undefined : name })}
-              >
-                {name}
-              </Chip>
-            ))}
-          </div>
-        </div>
-      )}
+      <FlavourFilter
+        offered={offered}
+        open={!yours && (premade === null ? !libraryError : offered.length > 0)}
+        chosen={flavour}
+        onChange={(next) => set({ view, flavour: next ?? undefined })}
+      />
 
       <div className="mt-8 space-y-8">
         {all === null ? (
@@ -142,9 +133,9 @@ export function Recipes() {
  * Library, Champions or Yours: which list this is.
  *
  * The sliding switch from the sign-in screen, across the whole column, and not
- * two more chips. As chips they sat over the flavour chips in the same shape,
+ * two more chips. As chips they sat over the flavours, which were chips too,
  * and the two rows read as one set of filters, when one chooses the list and
- * the other narrows it. The label over the flavours is the other half of that.
+ * the other narrows it. The flavours being drawings is the other half of that.
  */
 function ListSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
   return (
