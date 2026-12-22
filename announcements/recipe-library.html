@@ -7,9 +7,13 @@
 
   Written for mail clients: tables, inline styles, no custom properties and no
   webfonts. The one <style> block only tightens things on a phone, so a client
-  that strips it loses nothing that matters. Every word is live text, so the
-  email still reads with its pictures blocked; each picture sits on a cell of
-  its own colour and has alt text for the same reason.
+  that strips it loses nothing that matters. The words are live text, so the
+  email still reads with its pictures blocked, except the headline, which is the
+  first picture's alt text.
+
+  Gmail's dark mode flips these colours and leaves pictures alone. So every
+  cell is light, with dark words, and flips as one; anything that has to stay
+  dark is in a picture. Do not add a dark cell here.
 
   The pictures are made by announcements/make-images.mjs and served from
   public/email/, so they exist only once the site has been deployed with them.
@@ -25,7 +29,6 @@
   @media (max-width: 480px) {
     .outer { padding: 0 0 32px !important }
     .pad { padding-left: 24px !important; padding-right: 24px !important }
-    .hero { font-size: 40px !important; line-height: 42px !important }
     .h2 { font-size: 26px !important; line-height: 31px !important }
     .round-t, .round-b { border-radius: 0 !important }
   }
@@ -43,28 +46,22 @@
 <tr><td align="center" class="outer" style="padding:28px 12px 44px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px">
 
-  <!-- Hero -->
+  <!-- Opening. One picture, headline and all: see make-images.mjs for why. -->
   <tr>
-    <td class="round-t pad" bgcolor="#120d0a" align="center" style="background-color:#120d0a;border-radius:24px 24px 0 0;padding:30px 44px 0">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
-        <tr>
-          <td><img src="https://fincacafe.casa/icon-192.png" width="30" height="30" alt="" style="display:block;border:0;border-radius:8px"></td>
-          <td style="padding-left:10px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:20px;line-height:30px;font-weight:600;color:#f3eadf">Finca</td>
-        </tr>
-      </table>
-      <p style="margin:46px 0 14px;font-size:12px;line-height:16px;letter-spacing:2px;text-transform:uppercase;font-weight:700;color:#e3bd66">New: the recipe library</p>
-      <h1 class="hero" style="margin:0 0 18px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:52px;line-height:54px;font-weight:700;letter-spacing:-1.5px;color:#fbf5ec">Brew like a world&nbsp;champion.</h1>
-      <p style="margin:0 auto 28px;max-width:420px;font-size:17px;line-height:26px;color:#c9bbab">Recipes from eleven of them are now in Finca, next to a dozen of our own. Pick one, tap <strong style="color:#f3eadf;font-weight:600">Brew this</strong>, and start pouring.</p>
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
-        <tr><td align="center" bgcolor="#e9884d" style="border-radius:14px">
-          <a href="https://fincacafe.casa/recipes?view=champions" style="display:inline-block;padding:16px 32px;font-size:16px;line-height:20px;font-weight:700;color:#231107;text-decoration:none;border-radius:14px">See the champions</a>
-        </td></tr>
-      </table>
+    <td bgcolor="#fffdf9" class="round-t" align="center" style="background-color:#fffdf9;border-radius:24px 24px 0 0">
+      <h1 style="margin:0;font-size:0;line-height:0">
+        <a href="https://fincacafe.casa/recipes?view=champions" style="text-decoration:none;color:#1a1714"><img class="round-t" src="https://fincacafe.casa/email/champion-top.jpg" width="600" alt="Brew like a world champion." style="display:block;border:0;width:100%;max-width:600px;height:auto;border-radius:24px 24px 0 0;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:40px;line-height:46px;font-weight:700;color:#1a1714"></a>
+      </h1>
     </td>
   </tr>
   <tr>
-    <td bgcolor="#120d0a" style="background-color:#120d0a;padding:14px 0 0;font-size:0;line-height:0">
-      <img src="https://fincacafe.casa/email/library-hero.jpg" width="600" alt="Finca on three phones: the recipe library, Matt Winton’s World Brewers Cup recipe, and a pour being weighed live" style="display:block;border:0;width:100%;max-width:600px;height:auto;font-size:14px;line-height:22px;color:#c9bbab">
+    <td class="pad" bgcolor="#fffdf9" align="center" style="background-color:#fffdf9;padding:34px 44px 38px">
+      <p style="margin:0 auto 26px;max-width:440px;font-size:18px;line-height:28px;color:#4a423a">Recipes from eleven of them are now in Finca, next to a dozen of our own. Pick one, tap <strong style="color:#1a1714;font-weight:600">Brew this</strong>, and start pouring.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+        <tr><td align="center" bgcolor="#ac4d21" style="border-radius:14px">
+          <a href="https://fincacafe.casa/recipes?view=champions" style="display:inline-block;padding:16px 32px;font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:14px">See the champions</a>
+        </td></tr>
+      </table>
     </td>
   </tr>
 
@@ -103,7 +100,7 @@
   <!-- Suggestions -->
   <tr>
     <td bgcolor="#f4e7dc" style="background-color:#f4e7dc;font-size:0;line-height:0">
-      <img src="https://fincacafe.casa/email/library-suggest.jpg" width="600" alt="Asking Claude for a recipe, with a choice of clarity, sweetness or body" style="display:block;border:0;width:100%;max-width:600px;height:auto;font-size:14px;line-height:22px;color:#6b6259">
+      <img src="https://fincacafe.casa/email/champion-cup.jpg" width="600" alt="Asking Claude for a recipe, with a choice of clarity, sweetness or body" style="display:block;border:0;width:100%;max-width:600px;height:auto;font-size:14px;line-height:22px;color:#6b6259">
     </td>
   </tr>
   <tr>
@@ -118,7 +115,7 @@
   <!-- Scales -->
   <tr>
     <td bgcolor="#e3ebf2" style="background-color:#e3ebf2;font-size:0;line-height:0">
-      <img src="https://fincacafe.casa/email/library-scale.jpg" width="600" alt="A connected scale: the weight as the big number, with the clock, the flow and the pour drawn over the plan" style="display:block;border:0;width:100%;max-width:600px;height:auto;font-size:14px;line-height:22px;color:#6b6259">
+      <img src="https://fincacafe.casa/email/champion-pour.jpg" width="600" alt="A connected scale: the weight as the big number, with the clock, the flow and the pour drawn over the plan" style="display:block;border:0;width:100%;max-width:600px;height:auto;font-size:14px;line-height:22px;color:#6b6259">
     </td>
   </tr>
   <tr>
@@ -144,16 +141,16 @@
 
   <!-- Close -->
   <tr>
-    <td class="round-b pad" bgcolor="#120d0a" align="center" style="background-color:#120d0a;border-radius:0 0 24px 24px;padding:46px 44px 48px">
-      <h2 class="h2" style="margin:0 0 22px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:32px;line-height:38px;font-weight:700;letter-spacing:-0.7px;color:#fbf5ec">What are you brewing next?</h2>
+    <td class="round-b pad" bgcolor="#f4e7dc" align="center" style="background-color:#f4e7dc;border-radius:0 0 24px 24px;padding:46px 44px 48px">
+      <h2 class="h2" style="margin:0 0 22px;font-family:ui-rounded,'SF Pro Rounded',-apple-system,'Segoe UI',Roboto,sans-serif;font-size:32px;line-height:38px;font-weight:700;letter-spacing:-0.7px;color:#1a1714">What are you brewing next?</h2>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
-        <tr><td align="center" bgcolor="#e9884d" style="border-radius:14px">
-          <a href="https://fincacafe.casa" style="display:inline-block;padding:16px 36px;font-size:16px;line-height:20px;font-weight:700;color:#231107;text-decoration:none;border-radius:14px">Open Finca</a>
+        <tr><td align="center" bgcolor="#ac4d21" style="border-radius:14px">
+          <a href="https://fincacafe.casa" style="display:inline-block;padding:16px 36px;font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:14px">Open Finca</a>
         </td></tr>
       </table>
-      <p style="margin:18px 0 30px;font-size:13px;line-height:20px;color:#a39382">Already on your phone? Close it and reopen it to get the update.</p>
-      <p style="margin:0 auto;max-width:420px;font-size:15px;line-height:24px;color:#c9bbab">If something looks wrong, or you want something I haven&rsquo;t built, just reply. It comes straight to me.</p>
-      <p style="margin:18px 0 0;font-size:15px;line-height:24px;color:#f3eadf">Happy brewing,<br><strong style="font-weight:600">Saar</strong></p>
+      <p style="margin:18px 0 30px;font-size:13px;line-height:20px;color:#6b6259">Already on your phone? Close it and reopen it to get the update.</p>
+      <p style="margin:0 auto;max-width:420px;font-size:15px;line-height:24px;color:#4a423a">If something looks wrong, or you want something I haven&rsquo;t built, just reply. It comes straight to me.</p>
+      <p style="margin:18px 0 0;font-size:15px;line-height:24px;color:#1a1714">Happy brewing,<br><strong style="font-weight:600">Saar</strong></p>
     </td>
   </tr>
 

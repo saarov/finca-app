@@ -204,16 +204,28 @@ async function compose() {
     await page.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 84 })
     console.log('  public/email/' + name + '.jpg')
   }
-  // The hero's top edge is the email's own ground, so the two meet with no seam.
-  await make('library-hero', 470, 'radial-gradient(440px 330px at 50% 62%, #7a3b1a 0%, #3a1d10 48%, #120d0a 100%)',
-    phone(library, 196, 'left:34px;top:92px;transform:rotate(-7deg)') +
-    phone(scale, 196, 'right:34px;top:92px;transform:rotate(7deg)') +
-    phone(champion, 236, 'left:182px;top:26px'))
+  // The headline is in the picture, where it would rather be live text. Gmail's
+  // dark mode turns a dark cell pale and leaves the picture under it dark, so
+  // the first test arrived as a white box standing on a black one. Inside the
+  // picture the opening looks the same everywhere, and the alt text carries the
+  // words when pictures are blocked. The three grounds are dark for the same
+  // reason: a dark picture sits well on a page of either colour, a pale one
+  // glares in the dark.
+  const icon = `data:image/png;base64,${(await readFile(`${ROOT}public/icon-192.png`)).toString('base64')}`
+  const face = "ui-rounded,'SF Pro Rounded','Hiragino Maru Gothic ProN',system-ui,sans-serif"
+  await make('champion-top', 800, 'radial-gradient(460px 380px at 50% 72%, #7a3b1a 0%, #3a1d10 48%, #120d0a 100%)',
+    `<div style="position:absolute;inset:0;text-align:center;font-family:${face};color:#fbf5ec">
+      <div style="margin-top:38px;display:flex;justify-content:center;align-items:center;gap:12px;font-size:26px;font-weight:600"><img src="${icon}" style="width:38px;height:38px;border-radius:10px">Finca</div>
+      <div style="margin-top:44px;font:700 17px/22px -apple-system,sans-serif;letter-spacing:2.6px;color:#e3bd66">NEW: THE RECIPE LIBRARY</div>
+      <div style="margin-top:14px;font-size:69px;line-height:73px;font-weight:600;letter-spacing:-2px">Brew like a<br>world champion.</div></div>` +
+    phone(library, 196, 'left:34px;top:416px;transform:rotate(-7deg)') +
+    phone(scale, 196, 'right:34px;top:416px;transform:rotate(7deg)') +
+    phone(champion, 236, 'left:182px;top:350px'))
   // A piece of the sheet rather than a phone: the choice of cup is two thirds
   // of the way down it, and at a phone's size nobody could read it.
-  await make('library-suggest', 350, 'radial-gradient(420px 300px at 50% 100%, #e9b48d 0%, #f4e7dc 80%)',
-    `<div style="position:absolute;left:82px;top:36px;width:436px;height:318px;border-radius:28px 28px 0 0;background:#120d0a url(${suggest}) 0 -496px/436px auto;box-shadow:0 18px 40px rgba(88,45,20,.28)"></div>`)
-  await make('library-scale', 470, 'radial-gradient(420px 340px at 50% 100%, #a9c4da 0%, #e3ebf2 80%)',
-    phone(scale, 260, 'left:170px;top:36px;box-shadow:0 18px 40px rgba(30,55,80,.3)'))
+  await make('champion-cup', 350, 'radial-gradient(440px 320px at 50% 100%, #b45a2a 0%, #4a2413 60%, #2a160d 100%)',
+    `<div style="position:absolute;left:82px;top:36px;width:436px;height:318px;border-radius:28px 28px 0 0;background:#120d0a url(${suggest}) 0 -496px/436px auto;box-shadow:0 0 0 1px #6a4a36,0 18px 50px rgba(0,0,0,.5)"></div>`)
+  await make('champion-pour', 470, 'radial-gradient(440px 380px at 50% 100%, #4d83ae 0%, #1f3a50 60%, #14232f 100%)',
+    phone(scale, 260, 'left:170px;top:36px'))
   await page.close()
 }

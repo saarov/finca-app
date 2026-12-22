@@ -6,6 +6,7 @@
  *   npm run announce                dry run: counts and masked addresses, sends nothing
  *   npm run announce -- --send      sends, a few seconds apart
  *   npm run announce -- --send --only you@example.com    one address, for a last check
+ *   … --only you@example.com --again    the same, to an address that has had it already
  *
  * Who is left out, and why:
  *   - accounts whose email is not confirmed
@@ -41,6 +42,10 @@ const LOG = `${ROOT}announcements/sent-${CAMPAIGN}.local`
 const args = process.argv.slice(2)
 const send = args.includes('--send')
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1]?.toLowerCase() : null
+
+// A second look after a change. Only ever for the one address named by --only,
+// so it cannot be what mails everybody twice.
+const again = args.includes('--again')
 
 const read = async (f) => readFile(ROOT + f, 'utf8').catch(() => '')
 const val = (s, k) => s.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]?.trim()
@@ -83,7 +88,7 @@ for (const u of users) {
   if (!(u.email_confirmed_at || u.confirmed_at)) { skipped.unconfirmed++; continue }
   if (ours.has(email)) { skipped.ours++; continue }
   if (SKIP_DOMAINS.has(email.split('@')[1])) { skipped.throwaway++; continue }
-  if (sent.has(email)) { skipped.alreadySent++; continue }
+  if (sent.has(email) && !(again && email === only)) { skipped.alreadySent++; continue }
   todo.push(email)
 }
 if (only) todo = todo.filter((e) => e === only)
