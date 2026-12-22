@@ -21,7 +21,7 @@
  * is always the shape the form expects — process and roast level from the
  * app's own closed lists, a real date or nothing — instead of prose that has
  * to be picked apart and occasionally isn't JSON. (It used to be forced;
- * Sonnet 5.5 does not allow that, so `callTool` asks for it and checks.)
+ * Sonnet 5.5 and 5.6 do not allow that, so `callTool` asks for it and checks.)
  */
 import {
   CORS,
@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
       { type: 'text', text: PROMPT.replace('{today}', today) },
     ],
     // Reading a label is extraction, the job low effort is for. The cap has
-    // room for the thinking Sonnet 5.5 always does as well as the answer.
+    // room for the thinking Sonnet always does as well as the answer.
     { maxTokens: 4000, effort: 'low' },
   )
   if ('failed' in answer) return answer.failed
