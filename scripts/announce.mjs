@@ -108,6 +108,9 @@ const missing = []
 for (const src of new Set([...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]))) {
   const r = await fetch(src).catch(() => null)
   if (!r?.ok || !r.headers.get('content-type')?.startsWith('image/')) missing.push(src)
+  // Only the headers were wanted. A picture left half read holds its connection
+  // open, and the script then sat there after its last send instead of ending.
+  await r?.body?.cancel()
 }
 if (missing.length) console.log('Pictures not on the site yet (deploy first):\n  ' + missing.join('\n  '))
 
