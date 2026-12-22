@@ -157,6 +157,23 @@
   color-scheme: light;
 }
 
+/* What the picture at the top of a page (`backdrop` in Screen.tsx) fades to at
+   its foot, where the page begins on a rounded edge. In the dark theme it stops
+   just above the ground, and the page's edge has a thin line along it as well:
+   a brown light enough to show the edge by itself hazed the picture.
+
+   Set on the root element and nowhere else, on purpose: the picture wears
+   `data-theme="dark"` in both themes, so a token in the block below would
+   always read as dark there. These two it inherits from the app's real theme. */
+:root {
+  --backdrop-foot: #120d0a;
+  --backdrop-edge: transparent;
+}
+:root[data-theme='dark'] {
+  --backdrop-foot: #1f1712;
+  --backdrop-edge: #54483f;
+}
+
 [data-theme='dark'] {
   /* Roasted. The dark theme was redrawn on 2026-09-30, after
      the first one read as harsh and murky at once — which sounds like a

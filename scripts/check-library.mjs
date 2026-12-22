@@ -171,7 +171,8 @@ check((await rows.count()) === CHAMPIONS.length, 'and coming back finds Champion
 console.log('\nEvery recipe opens')
 for (const recipe of EVERY) {
   await page.goto(`${base}/recipes/${recipe.id}`, { waitUntil: 'networkidle' })
-  const text = await main.innerText().catch(() => '')
+  // The whole page, not `main`: over a champion's photo the summary is above it.
+  const text = await page.locator('body').innerText().catch(() => '')
   const steps = await main.locator('ol > li').count()
   check(text.includes(recipe.summary) && steps === recipe.setup.stages.length, `${recipe.name}: ${steps} steps`)
   if (['Floral Ethiopian', 'Slow French press', 'Bright iced V60', 'Classic espresso', ...CHAMPIONS.map((r) => r.name)].includes(recipe.name)) {

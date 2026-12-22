@@ -32,10 +32,12 @@ export function RecipeDetail() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [photoFailed, setPhotoFailed] = useState(false)
 
   const own = mine?.find((r) => r.id === id) ?? null
   const premade = library?.find((r) => r.id === id) ?? null
-  const photo = premade ? CHAMPION_PHOTOS[premade.id] : undefined
+  // Not in the offline copy of the app: with no signal the page is the plain one.
+  const photo = premade && !photoFailed ? CHAMPION_PHOTOS[premade.id] : undefined
   const recipe = own ?? premade
   const back = own ? '/recipes?view=yours' : premade?.award ? '/recipes?view=champions' : '/recipes'
 
@@ -73,11 +75,25 @@ export function RecipeDetail() {
   }
 
   return (
-    <Screen title={recipe.name} subtitle={`${methodLabel(recipe.method)} · 1:${round(setup.ratio, 1)}`} back={back}>
+    <Screen
+      title={recipe.name}
+      subtitle={`${methodLabel(recipe.method)} · 1:${round(setup.ratio, 1)}`}
+      back={back}
+      backdrop={
+        photo && (
+          <img
+            src={photo.src}
+            alt={photo.alt}
+            onError={() => setPhotoFailed(true)}
+            className="h-[36.25rem] w-full object-cover object-right-top"
+          />
+        )
+      }
+      lead={premade?.summary && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
+    >
       {premade && (
         <div className="mb-5 space-y-3">
-          {photo && <Portrait photo={photo} />}
-          {premade.summary && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
+          {premade.summary && !photo && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
           <div>
             {premade.award && <p className="text-caption leading-relaxed text-muted">Won: {premade.award}</p>}
             {premade.suits && (
@@ -93,6 +109,7 @@ export function RecipeDetail() {
                 </a>
               </p>
             )}
+            {photo && <PhotoCredit photo={photo} />}
           </div>
           <FlavourChips flavours={premade.flavours} />
         </div>
@@ -161,35 +178,19 @@ export function RecipeDetail() {
   )
 }
 
-/**
- * The champion at work, with the credit the licence asks for: who took it, a
- * link to the photo and to the licence, and that it was cropped.
- *
- * The file is not in the offline copy of the app, so with no signal the whole
- * figure goes rather than leave a credit under a broken picture.
- */
-function Portrait({ photo }: { photo: ChampionPhoto }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) return null
+/** What the licence asks for: who took it, the photo, the licence, and that it was cropped. */
+function PhotoCredit({ photo }: { photo: ChampionPhoto }) {
   return (
-    <figure>
-      <img
-        src={photo.src}
-        alt={photo.alt}
-        onError={() => setFailed(true)}
-        className="aspect-[3/2] w-full rounded-lg bg-raised object-cover shadow-sm"
-      />
-      <figcaption className="mt-1.5 text-micro text-muted">
-        Photo:{' '}
-        <a href={photo.page} target="_blank" rel="noreferrer" className="underline">
-          {photo.credit}
-        </a>
-        ,{' '}
-        <a href={photo.licenceUrl} target="_blank" rel="noreferrer" className="underline">
-          {photo.licence}
-        </a>
-        , cropped
-      </figcaption>
-    </figure>
+    <p className="text-caption leading-relaxed text-muted">
+      Photo:{' '}
+      <a href={photo.page} target="_blank" rel="noreferrer" className="underline">
+        {photo.credit}
+      </a>
+      ,{' '}
+      <a href={photo.licenceUrl} target="_blank" rel="noreferrer" className="underline">
+        {photo.licence}
+      </a>
+      , cropped
+    </p>
   )
 }

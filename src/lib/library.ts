@@ -41,8 +41,11 @@ export function flavourNote(flavour: string): string {
  * In the app and not in the database because each one is a licence as much as
  * a picture: it goes in only when whoever took it lets it be used, and with
  * the credit they ask for. Competition photos are not free to use; of the
- * eleven, this was the only one found that is (2026-12-22). A new one needs
- * the file in public/champions/ and all of the fields below.
+ * eleven, these two were the only ones found that are (2026-12-22), and the
+ * second is a frame of a video, which is worth looking for as well as photos.
+ * A clip somebody has uploaded again under a free licence does not count: it
+ * was not theirs to give. A new one needs the file in public/champions/ and
+ * all of the fields below.
  */
 export interface ChampionPhoto {
   src: string
@@ -63,6 +66,15 @@ export const CHAMPION_PHOTOS: Record<string, ChampionPhoto> = {
     page: 'https://www.flickr.com/photos/40092099@N04/37372802340',
     licence: 'CC BY 2.0',
     licenceUrl: 'https://creativecommons.org/licenses/by/2.0/',
+  },
+  // Shih Yuan Hsu, 2022: from 2019, the year she won Taiwan's own cup.
+  '48634581-d2ba-48fe-b531-ad38e77cdd7e': {
+    src: '/champions/shih-yuan-hsu.jpg',
+    alt: 'Shih Yuan Hsu holding a kettle, with a red Origami dripper in front of her',
+    credit: 'VVcafe',
+    page: 'https://www.youtube.com/watch?v=xleUPFkzBLY',
+    licence: 'CC BY 4.0',
+    licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
   },
 }
 
