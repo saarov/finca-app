@@ -9,7 +9,9 @@
  *   … --only you@example.com --again    the same, to an address that has had it already
  *
  * Who is left out, and why:
- *   - accounts whose email is not confirmed
+ *   - accounts whose email is not confirmed, unless the owner has named one in
+ *     announcements/include.local, an address to a line (a `.local` file, so
+ *     nobody's address is committed)
  *   - the e2e and demo accounts, which are ours
  *   - SKIP_DOMAINS, addresses that look throwaway. Mail to a domain that does
  *     not exist bounces, and bounces count against the sender's reputation,
@@ -35,7 +37,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const CAMPAIGN = 'recipe-library'
 const FROM = 'Saar from Finca <hello@fincacafe.casa>'
 const REPLY_TO = 'hello@fincacafe.casa'
-const SKIP_DOMAINS = new Set(['beiwoh.com', 'novelv.com'])
+const SKIP_DOMAINS = new Set(['beiwoh.com', 'novelv.com', 'gamelug.com'])
 const GAP_MS = 4000
 const LOG = `${ROOT}announcements/sent-${CAMPAIGN}.local`
 
@@ -80,12 +82,14 @@ for (let page = 1; ; page++) {
 const sent = new Set(JSON.parse((await read(`announcements/sent-${CAMPAIGN}.local`)) || '[]').map((e) => e.email))
 const mask = (e) => e.replace(/^(.).*(.)@/, '$1***$2@')
 
+const include = new Set((await read('announcements/include.local')).toLowerCase().split(/\s+/).filter(Boolean))
+
 const skipped = { unconfirmed: 0, ours: 0, throwaway: 0, alreadySent: 0 }
 let todo = []
 for (const u of users) {
   const email = (u.email || '').toLowerCase()
   if (!email) continue
-  if (!(u.email_confirmed_at || u.confirmed_at)) { skipped.unconfirmed++; continue }
+  if (!(u.email_confirmed_at || u.confirmed_at) && !include.has(email)) { skipped.unconfirmed++; continue }
   if (ours.has(email)) { skipped.ours++; continue }
   if (SKIP_DOMAINS.has(email.split('@')[1])) { skipped.throwaway++; continue }
   if (sent.has(email) && !(again && email === only)) { skipped.alreadySent++; continue }
