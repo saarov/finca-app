@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ChampionDrawing, hasDrawing } from '../components/ChampionDrawing'
 import { Screen } from '../components/Screen'
 import { RecipePlan } from '../components/BrewOverview'
 import { FlavourChips } from '../components/FlavourChips'
@@ -38,6 +39,7 @@ export function RecipeDetail() {
   const premade = library?.find((r) => r.id === id) ?? null
   // Not in the offline copy of the app: with no signal the page is the plain one.
   const photo = premade && !photoFailed ? CHAMPION_PHOTOS[premade.id] : undefined
+  const drawn = Boolean(premade && !CHAMPION_PHOTOS[premade.id] && hasDrawing(premade.id))
   const recipe = own ?? premade
   const back = own ? '/recipes?view=yours' : premade?.award ? '/recipes?view=champions' : '/recipes'
 
@@ -80,20 +82,22 @@ export function RecipeDetail() {
       subtitle={`${methodLabel(recipe.method)} · 1:${round(setup.ratio, 1)}`}
       back={back}
       backdrop={
-        photo && (
+        photo ? (
           <img
             src={photo.src}
             alt={photo.alt}
             onError={() => setPhotoFailed(true)}
             className="h-[36.25rem] w-full object-cover object-right-top"
           />
+        ) : (
+          drawn && <ChampionDrawing id={premade!.id} />
         )
       }
       lead={premade?.summary && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
     >
       {premade && (
         <div className="mb-5 space-y-3">
-          {premade.summary && !photo && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
+          {premade.summary && !photo && !drawn && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
           <div>
             {premade.award && <p className="text-caption leading-relaxed text-muted">Won: {premade.award}</p>}
             {premade.suits && (

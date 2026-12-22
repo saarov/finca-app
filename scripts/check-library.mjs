@@ -175,6 +175,10 @@ for (const recipe of EVERY) {
   const text = await page.locator('body').innerText().catch(() => '')
   const steps = await main.locator('ol > li').count()
   check(text.includes(recipe.summary) && steps === recipe.setup.stages.length, `${recipe.name}: ${steps} steps`)
+  if (recipe.award) {
+    // A photo or a drawing, in the section above `main`.
+    check((await page.locator('section[data-theme="dark"] :is(img, svg[role="img"])').count()) === 1, `${recipe.name}: has a picture`)
+  }
   if (['Floral Ethiopian', 'Slow French press', 'Bright iced V60', 'Classic espresso', ...CHAMPIONS.map((r) => r.name)].includes(recipe.name)) {
     await shot(`recipe-${recipe.name.toLowerCase().replaceAll(' ', '-')}`)
   }
