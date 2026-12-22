@@ -358,6 +358,30 @@ export const COFFEES = [
       body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for the full, velvety body the Robusta gives it.',
     },
   },
+  // Added 2026-12-18, the one coffee Unico listed since, by hand like the
+  // rest at the owner's asking. Unico calls the process Winey and, after
+  // Sucafina, a natural with anaerobic fermentation; its notes are Sucafina's
+  // as Unico quotes them. Fermented like Guji Shakiso, so brewed as that one
+  // is: 92/91/90 and its grind.
+  {
+    shop_id: 93115,
+    name: 'Sumatra Sesongot',
+    origin: 'Indonesia',
+    process: 'Winey natural, anaerobic',
+    roast: 'Light',
+    flavours: 'Fruity, winey, grapefruit, dark chocolate',
+    link: 'https://unicoffee.co.il/product/indonesia-sumatra-sesongot-winey/',
+    temps: { clarity: 92, sweetness: 91, body: 90 },
+    grinds: { clarity: '10', sweetness: '10.5', body: '9' },
+    fermented: true,
+    light: true,
+    summaries: {
+      clarity:
+        'A gentle Hoffmann V60 with plenty of water, so the grapefruit stays bright and the winey fruit clean.',
+      sweetness: 'Kasuya’s 4:6 with a small first pour, to round the winey edge and bring the fruit’s sweetness forward.',
+      body: 'Hoffmann’s one-cup in five pours at a stronger ratio, for a heavier cup with the dark chocolate deeper.',
+    },
+  },
 ]
 
 const GRIND_NOTE =
