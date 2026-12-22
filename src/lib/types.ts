@@ -92,6 +92,12 @@ export interface Brew {
    * suggestions; History marks those. Optional like the two above.
    */
   suggested_name?: string | null
+  /**
+   * The recipe the brew was started from, one of the person's own or one of
+   * the library's. May name a recipe that has since been deleted. Optional
+   * like the three above.
+   */
+  recipe_id?: string | null
   brewed_at: string
   created_at: string
 }
@@ -125,6 +131,22 @@ export interface Recipe {
   setup: Record<string, unknown>
   created_at: string
   updated_at: string
+}
+
+/**
+ * A recipe from the shared library (`library_recipes` in schema.sql): the
+ * same setup as a saved one, plus what it is and which coffees it is for.
+ */
+export interface LibraryRecipe {
+  id: string
+  name: string
+  method: MethodId | string
+  setup: Record<string, unknown>
+  summary: string
+  /** The kind of coffee it was made for, "Washed Ethiopian"; never one bag. */
+  suits: string | null
+  /** From FLAVOURS in lib/library.ts. */
+  flavours: string[]
 }
 
 export type GrindFormat = 'numbers' | 'words'

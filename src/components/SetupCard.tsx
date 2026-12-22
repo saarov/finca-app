@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Sheet } from './Sheet'
 import { Button, Collapse, ErrorNote, Field, TextInput } from './ui'
-import { IconCheck, IconChevron, IconEdit, IconSuggest } from './Icons'
+import { IconCheck, IconChevron, IconEdit, IconRecipes, IconSuggest } from './Icons'
 import { useBrewSession } from '../lib/brewSession'
 import { createRecipe, deleteRecipe, listRecipes, updateRecipe } from '../lib/db'
 import {
@@ -11,6 +12,7 @@ import {
   setupFromRecipe,
   type SetupFact,
 } from '../lib/recipes'
+import { useLibrary } from '../lib/library'
 import { useAsync } from '../lib/useAsync'
 import { cacheOwner } from '../lib/readCache'
 import { methodLabel } from '../lib/methods'
@@ -43,11 +45,13 @@ import type { Recipe } from '../lib/types'
  * If recipes cannot be read at all — no table, or a refusal — the picker is
  * left out and the card is the figures and the note alone.
  *
- * On espresso the way into the recipe suggester is a link here, beside
- * Adjust, rather than the tile of its own above the card (`SuggestTile` in
- * Brew.tsx): the espresso tab also carries the machine's card, and four
+ * On espresso the ways into the recipe suggester and the library are links
+ * here rather than the tiles above the card (`SuggestTile` and `RecipesTile`
+ * in Brew.tsx): the espresso tab also carries the machine's card, and four
  * blocks before the scale's face was more than the top of a phone could
- * hold. Same sparkle, same sheet, a line instead of a tile.
+ * hold. Same sparkle, same sheet, a line instead of a tile. The line is
+ * under the figures: beside Adjust, three links left the recipe's own name
+ * one letter wide on a small phone.
  */
 export function SetupCard({
   note,
@@ -59,7 +63,7 @@ export function SetupCard({
   /** Which grinder this brew is on, under the figures; see GrinderChoice. */
   grinder?: ReactNode
   onAdjust: () => void
-  /** The suggester as a link in the header, where it replaces its tile; see above. */
+  /** The suggester as a link on the card, where it replaces its tile; see above. */
   suggest?: { onOpen: () => void; onIntent: () => void }
 }) {
   const { setup, applyRecipe, patchSetup } = useBrewSession()
@@ -77,7 +81,13 @@ export function SetupCard({
   if (note) lastNote.current = note
 
   const mine = (recipes ?? []).filter((r) => r.method === setup.method)
-  const loaded = mine.find((r) => r.id === setup.recipeId) ?? null
+  // The recipe on the tab may be the library's, which the card names all the
+  // same. Only one of the person's own can be renamed or deleted in the sheet.
+  const { library } = useLibrary()
+  const loaded =
+    mine.find((r) => r.id === setup.recipeId) ??
+    library?.find((r) => r.id === setup.recipeId && r.method === setup.method) ??
+    null
   const changed = loaded ? !matchesRecipe(setup, loaded) : false
   // Only a failed read drops the picker. While the list is still on its way
   // the picker is drawn, just not live, so the head of the card does not
@@ -109,17 +119,6 @@ export function SetupCard({
               <span className="label">This brew</span>
             )}
             <div className="-my-2.5 -mr-2 flex shrink-0 items-center">
-              {suggest && (
-                <button
-                  type="button"
-                  onClick={suggest.onOpen}
-                  onPointerDown={suggest.onIntent}
-                  className="press flex items-center gap-1 px-2 py-3 text-caption font-medium text-accent"
-                >
-                  <IconSuggest className="h-4 w-4" strokeWidth={1.8} />
-                  Suggest
-                </button>
-              )}
               <button
                 type="button"
                 onClick={onAdjust}
@@ -131,6 +130,28 @@ export function SetupCard({
           </div>
           <Facts facts={setupFacts(setup)} className="mt-1.5 text-lead" />
           {grinder}
+          {setup.method === 'espresso' && (
+            <div className="-mb-2.5 -ml-2 mt-1 flex items-center">
+              {suggest && (
+                <button
+                  type="button"
+                  onClick={suggest.onOpen}
+                  onPointerDown={suggest.onIntent}
+                  className="press flex min-h-11 items-center gap-1 px-2 text-caption font-medium text-accent"
+                >
+                  <IconSuggest className="h-4 w-4" strokeWidth={1.8} />
+                  Suggest
+                </button>
+              )}
+              <Link
+                to="/recipes"
+                className="press flex min-h-11 items-center gap-1 px-2 text-caption font-medium text-accent"
+              >
+                <IconRecipes className="h-4 w-4" strokeWidth={1.8} />
+                Browse recipes
+              </Link>
+            </div>
+          )}
         </div>
         {/* A note that is known when the card mounts is simply there; one
             that arrives after (the first visit, or a method switch) opens on
@@ -143,7 +164,7 @@ export function SetupCard({
       <RecipeSheet
         mode={sheet}
         recipes={mine}
-        loaded={loaded}
+        loadedId={loaded?.id ?? null}
         onMode={setSheet}
         onClose={() => setSheet(null)}
         onLoad={(recipe) => {
@@ -212,7 +233,7 @@ type SheetMode = 'list' | 'new' | Recipe
 function RecipeSheet({
   mode,
   recipes,
-  loaded,
+  loadedId,
   onMode,
   onClose,
   onLoad,
@@ -221,7 +242,7 @@ function RecipeSheet({
 }: {
   mode: SheetMode | null
   recipes: Recipe[]
-  loaded: Recipe | null
+  loadedId: string | null
   onMode: (mode: SheetMode) => void
   onClose: () => void
   onLoad: (recipe: Recipe) => void
@@ -296,7 +317,7 @@ function RecipeSheet({
     ) : (
       <div className="rounded-lg bg-surface px-4 shadow-xs">
         {recipes.map((recipe) => {
-          const active = recipe.id === loaded?.id
+          const active = recipe.id === loadedId
           return (
             <div
               key={recipe.id}
@@ -431,7 +452,19 @@ function RecipeSheet({
         )
       }
     >
-      {listing ? list : form}
+      {listing ? (
+        <>
+          {list}
+          <Link
+            to="/recipes"
+            className="press mt-4 flex min-h-11 items-center justify-center text-caption font-medium text-accent"
+          >
+            Browse all recipes
+          </Link>
+        </>
+      ) : (
+        form
+      )}
     </Sheet>
   )
 }

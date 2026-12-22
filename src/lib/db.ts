@@ -12,6 +12,7 @@ import type {
   CoffeeInput,
   CoffeeWithBags,
   Grinder,
+  LibraryRecipe,
   Profile,
   Recipe,
 } from './types'
@@ -415,6 +416,41 @@ export async function updateRecipe(
 export async function deleteRecipe(id: string): Promise<void> {
   const { error } = await supabase.from('recipes').delete().eq('id', id)
   if (error) throw new Error(error.message)
+}
+
+/** The premade recipes, in the owner's order. The same for everyone. */
+export async function listLibraryRecipes(): Promise<LibraryRecipe[]> {
+  return cached('library', async () =>
+    unwrap(
+      await supabase
+        .from('library_recipes')
+        .select('id, name, method, setup, summary, suits, flavours')
+        .eq('listed', true)
+        .order('position', { ascending: true }),
+    ) as LibraryRecipe[],
+  )
+}
+
+/** Every brew that began as a recipe, as just enough to say how each has gone. */
+export async function listRecipeRatings(): Promise<{ recipe_id: string; rating: number | null }[]> {
+  return cached('recipe-ratings', async () =>
+    unwrap(await supabase.from('brews').select('recipe_id, rating').not('recipe_id', 'is', null)),
+  )
+}
+
+/** The brews that began as this recipe, newest first. */
+export async function listBrewsForRecipe(recipeId: string): Promise<BrewWithBag[]> {
+  return cached(`brews:recipe:${recipeId}`, async () => {
+    const rows = unwrap(
+      await supabase
+        .from('brews')
+        .select(BREW_WITH_BAG)
+        .eq('recipe_id', recipeId)
+        .order('brewed_at', { ascending: false }),
+    ) as unknown as BrewWithBag[]
+    seedDetails('brew', rows)
+    return rows
+  })
 }
 
 // --- profile ---------------------------------------------------------------

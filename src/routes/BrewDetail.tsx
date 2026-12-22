@@ -8,7 +8,9 @@ import { coverHues } from '../components/CoverArt'
 import { DialInChart, DialInPlaceholder, dialInShortfall } from '../components/DialInChart'
 import { WeightChart } from '../components/WeightChart'
 import { asWeightCurve, type WeightCurve } from '../lib/scale/curve'
-import { deleteBrew, getBrew, listBrews, listBrewsForCoffee } from '../lib/db'
+import { deleteBrew, getBrew, listBrews, listBrewsForCoffee, listRecipes } from '../lib/db'
+import { useLibrary } from '../lib/library'
+import { SaveRecipeSheet } from '../components/SaveRecipeSheet'
 import { previousShot } from '../lib/machine/shots'
 import { grindNumber, useWritesNumbers } from '../lib/grindFormat'
 import type { BrewWithBag, Grinder } from '../lib/types'
@@ -39,7 +41,10 @@ export function BrewDetail() {
   const navigate = useNavigate()
   const { repeat } = useBrewSession()
 
-  const { data: brew, loading, error } = useAsync(() => getBrew(id!), [id])
+  const { data: brew, loading, error, setData: setBrew } = useAsync(() => getBrew(id!), [id])
+  const { data: recipes, setData: setRecipes } = useAsync(listRecipes)
+  const { library } = useLibrary()
+  const [keeping, setKeeping] = useState(false)
   const grinders = useGrinders()
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -90,6 +95,11 @@ export function BrewDetail() {
   // Stage water targets were fractions of the water that actually went in.
   const totalWater = brew.yield_g ?? 0
   const weightCurve = asWeightCurve(brew.weight_curve)
+
+  // The recipe it began as, while there still is one to open.
+  const recipe = brew.recipe_id
+    ? (recipes?.find((r) => r.id === brew.recipe_id) ?? library?.find((r) => r.id === brew.recipe_id) ?? null)
+    : null
 
   const remove = async () => {
     setDeleting(true)
@@ -233,6 +243,20 @@ export function BrewDetail() {
       >
         Brew this again
       </Button>
+      {/* The other way to keep a good one. Plain, so the pair has one lead. */}
+      <Button full className="mt-3" onClick={() => setKeeping(true)}>
+        Save as recipe
+      </Button>
+      <SaveRecipeSheet
+        brew={brew}
+        open={keeping}
+        onClose={() => setKeeping(false)}
+        onSaved={(saved, linked) => {
+          setKeeping(false)
+          setRecipes((prev) => [...(prev ?? []), saved])
+          if (linked) setBrew((prev) => prev && { ...prev, recipe_id: saved.id })
+        }}
+      />
 
       <section className="mt-8 rounded-lg bg-surface px-5 shadow-sm">
         {brew.bag ? (
@@ -253,6 +277,16 @@ export function BrewDetail() {
         )}
         {brew.bag?.roast_date && (
           <Row label="Bag roasted" value={formatDate(brew.bag.roast_date)} />
+        )}
+        {recipe && (
+          <Row
+            label="Brewed from"
+            value={
+              <Link to={`/recipes/${recipe.id}`} className="text-accent">
+                {recipe.name}
+              </Link>
+            }
+          />
         )}
         {/* What History's "Suggested" chip stands for, by name: the recipe
             as Claude called it, which is what someone remembers it by. */}

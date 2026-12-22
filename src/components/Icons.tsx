@@ -213,6 +213,16 @@ export function IconLibrary(props: IconProps) {
   )
 }
 
+/** An open book: the recipes there are to browse. */
+export function IconRecipes(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 6.8C10.2 5.5 7.6 5 4.4 5.2v12.6c3.2-.2 5.8.3 7.6 1.6 1.8-1.3 4.4-1.8 7.6-1.6V5.2C16.4 5 13.8 5.5 12 6.8z" />
+      <path d="M12 6.8v12.6" />
+    </Svg>
+  )
+}
+
 /** Two interlocking links — used to show two values tied together. */
 export function IconLink(props: IconProps) {
   return (

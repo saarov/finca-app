@@ -28,6 +28,8 @@ import { History } from './routes/History'
 import { BrewDetail } from './routes/BrewDetail'
 import { BrewEdit } from './routes/BrewEdit'
 import { BrewShare } from './routes/BrewShare'
+import { Recipes } from './routes/Recipes'
+import { RecipeDetail } from './routes/RecipeDetail'
 import { Settings } from './routes/Settings'
 
 /**
@@ -124,6 +126,8 @@ function Gate() {
             <Route path="/beans/new" element={<CoffeeForm />} />
             <Route path="/beans/:id" element={<CoffeeDetail />} />
             <Route path="/beans/:id/edit" element={<CoffeeForm />} />
+            <Route path="/recipes" element={<Recipes />} />
+            <Route path="/recipes/:id" element={<RecipeDetail />} />
             <Route path="/history" element={<History />} />
             <Route path="/history/:id" element={<BrewDetail />} />
             <Route path="/history/:id/edit" element={<BrewEdit />} />

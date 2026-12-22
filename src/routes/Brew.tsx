@@ -15,7 +15,7 @@ import {
   Ticker,
   revealAfterOpening,
 } from '../components/ui'
-import { IconCheck, IconChevron, IconSettings, IconSuggest } from '../components/Icons'
+import { IconCheck, IconRecipes, IconSettings, IconSuggest } from '../components/Icons'
 import { SetupCard } from '../components/SetupCard'
 import { GrinderChoice } from '../components/GrinderChoice'
 import { GrinderHint } from '../components/GrinderHint'
@@ -353,16 +353,23 @@ export function Brew() {
             <WorkCard onOverview={() => setOverviewing(true)} />
           ) : (
           <>
-          {/* Offline it folds away rather than answering every tap with an
-              error; it comes back on a height when the connection does. On
-              espresso it is a link in the recipe card's header instead (see
-              SetupCard), to leave the top of the tab room for the machine. */}
-          <Collapse open={online && setup.method !== 'espresso'} animateOnMount={false}>
-            <SuggestTile
-              onOpen={() => setSuggesting(true)}
-              onIntent={() => void loadSuggestSheet()}
-            />
-          </Collapse>
+          {/* The two ways to a recipe you have not made up yourself, side by
+              side: have one written for this coffee, or pick one that already
+              exists. Offline the suggester goes and the library, which is
+              kept on the phone, has the row to itself. On espresso both are
+              links in the recipe card's header instead (see SetupCard), to
+              leave the top of the tab room for the machine. */}
+          {setup.method !== 'espresso' && (
+            <div className="mt-4 flex gap-3">
+              {online && (
+                <SuggestTile
+                  onOpen={() => setSuggesting(true)}
+                  onIntent={() => void loadSuggestSheet()}
+                />
+              )}
+              <RecipesTile />
+            </div>
+          )}
           <SetupCard
             suggest={
               online && setup.method === 'espresso'
@@ -719,7 +726,7 @@ export function Brew() {
 /** What the last brew of this method said to change about the grind. */
 /**
  * The way into the recipe suggester: a tile of its own above the recipe
- * card, in the accent's soft tint.
+ * card, in the accent's soft tint, sharing its row with the recipe library.
  *
  * It was a row inside the card, under the figures, and read as one more line
  * of the card rather than as something the app can do — easy to scroll past
@@ -734,21 +741,35 @@ function SuggestTile({ onOpen, onIntent }: { onOpen: () => void; onIntent: () =>
       type="button"
       onClick={onOpen}
       onPointerDown={onIntent}
-      className="press mt-4 flex w-full items-center gap-3 rounded-lg bg-accent-soft px-4 py-3 text-left"
+      className="press flex min-h-[64px] flex-1 items-center gap-3 rounded-lg bg-accent-soft px-3.5 py-3 text-left"
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-accent shadow-xs">
         <IconSuggest className="h-5 w-5" strokeWidth={1.7} />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-body font-semibold leading-snug text-accent">
-          Suggest a recipe
-        </span>
-        <span className="block text-caption leading-snug text-muted">
-          Photo or a few words
-        </span>
+      <span className="min-w-0 text-small font-semibold leading-snug text-accent">
+        Suggest a recipe
       </span>
-      <IconChevron className="h-4 w-4 shrink-0 text-accent" strokeWidth={2} />
     </button>
+  )
+}
+
+/**
+ * The way into the recipe library, beside the suggester and the same size,
+ * because to whoever is standing there they are two answers to one question.
+ * Plain where that one is tinted: the spark marks what Claude writes, and
+ * nothing behind this one is written to order.
+ */
+function RecipesTile() {
+  return (
+    <Link
+      to="/recipes"
+      className="press flex min-h-[64px] flex-1 items-center gap-3 rounded-lg bg-surface px-3.5 py-3 shadow-xs"
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised text-ink">
+        <IconRecipes className="h-5 w-5" strokeWidth={1.7} />
+      </span>
+      <span className="min-w-0 text-small font-semibold leading-snug text-ink">Browse recipes</span>
+    </Link>
   )
 }
 

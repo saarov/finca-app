@@ -231,6 +231,8 @@ export function BrewFinish({
       ratio: setup.ratio,
       ...(setup.guide ? { guide: setup.guide } : {}),
       ...(setup.suggestedName ? { suggested_name: setup.suggestedName } : {}),
+      // Which recipe it began as, so the recipe's page can say how it goes.
+      ...(setup.recipeId ? { recipe_id: setup.recipeId } : {}),
       brewed_at: new Date().toISOString(),
     }
 

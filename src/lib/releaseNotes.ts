@@ -39,6 +39,15 @@ export const GENERIC_FIX = 'Under-the-hood improvements to keep things quick and
 
 export const RELEASES: Release[] = [
   {
+    version: 'v1.27',
+    date: '2026-12-22',
+    notes: [
+      'There’s a recipe library on the Brew tab. Tap Browse recipes, pick a flavour you’re after, and Brew this puts the whole recipe on the timer.',
+      'Made something good? Open it in History and tap Save as recipe.',
+      'Recipes keep score. Each one shows how often you’ve brewed it, your average rating and your best cup so far, counting from this version on.',
+    ],
+  },
+  {
     version: 'v1.26.3',
     date: '2026-12-09',
     notes: [

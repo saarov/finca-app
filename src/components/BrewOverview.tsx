@@ -3,8 +3,9 @@ import { Sheet } from './Sheet'
 import { Button } from './ui'
 import { IconChevron, IconDrop, IconIce, IconSuggest } from './Icons'
 import { useBrewSession, type BrewSetup } from '../lib/brewSession'
-import { guideSources, liveGuide, overviewOf, type GuideNote, type OverviewStep } from '../lib/brewGuide'
+import { guideSources, liveGuide, offersOverview, overviewOf, type GuideNote, type OverviewStep } from '../lib/brewGuide'
 import { formatClock, round } from '../lib/format'
+import { METHODS } from '../lib/methods'
 
 /**
  * The brew, gone over before it is poured.
@@ -41,10 +42,6 @@ export function BrewOverview({
   onStart: () => void
 }) {
   const { setup } = useBrewSession()
-  const overview = overviewOf(setup)
-  const { guide, stale } = liveGuide(setup)
-  const sources = guide ? guideSources(guide) : []
-  const last = overview.steps.length - 1
 
   return (
     <Sheet
@@ -64,34 +61,63 @@ export function BrewOverview({
         </div>
       }
     >
-      <div className="space-y-5">
-        {guide && (
-          <div>
-            <h3 className="text-title font-semibold leading-tight text-ink">{guide.name}</h3>
-            {guide.summary && <p className="mt-2 text-body leading-relaxed text-muted">{guide.summary}</p>}
+      <RecipePlan setup={setup} />
+    </Sheet>
+  )
+}
+
+/**
+ * A recipe laid out to be read: its figures, the ice, and each step with
+ * whatever Claude said about it. The overview's contents, and, on a recipe's
+ * own page, the same thing for a recipe that is not on the tab, which can be
+ * any method and need not have steps at all.
+ */
+export function RecipePlan({ setup }: { setup: BrewSetup }) {
+  const overview = overviewOf(setup)
+  const { guide, stale } = liveGuide(setup)
+  const sources = guide ? guideSources(guide) : []
+  const def = METHODS[setup.method]
+  const pourOver = offersOverview(setup.method)
+  const last = overview.steps.length - 1
+  // A saved recipe can have its stages switched off and no target either, and
+  // then the time left in it is not one anybody chose.
+  const totalS = setup.useStages || setup.useTarget ? overview.totalS : null
+
+  return (
+    <div className="space-y-5">
+      {guide && (
+        <div>
+          <h3 className="text-title font-semibold leading-tight text-ink">{guide.name}</h3>
+          {guide.summary && <p className="mt-2 text-body leading-relaxed text-muted">{guide.summary}</p>}
+        </div>
+      )}
+
+      <div>
+        <dl className="grid grid-cols-4 gap-2">
+          <Figure label="Coffee" value={`${round(overview.doseG, 1)} g`} />
+          <Figure label={def.yieldMode === 'weight' ? 'Yield' : 'Water'} value={`${overview.brewWaterG} g`} />
+          <Figure label="Temp" value={setup.tempC === null ? null : `${round(setup.tempC, 0)} °C`} />
+          <Figure
+            label="Time"
+            value={
+              totalS === null ? null : def.timeFormat === 'clock' ? formatClock(totalS) : `${totalS} s`
+            }
+          />
+        </dl>
+        {setup.grind.trim() && (
+          <p className="mt-2.5 text-caption leading-relaxed text-muted">Grind: {setup.grind.trim()}</p>
+        )}
+        {guide && (guide.ratio || guide.temp) && (
+          <div className="mt-3 space-y-2">
+            {guide.ratio && <Reason lead={`1:${round(setup.ratio, 1)}`} note={guide.ratio} />}
+            {guide.temp && setup.tempC !== null && <Reason lead={`${round(setup.tempC, 0)} °C`} note={guide.temp} />}
           </div>
         )}
+      </div>
 
-        <div>
-          <dl className="grid grid-cols-4 gap-2">
-            <Figure label="Coffee" value={`${round(overview.doseG, 1)} g`} />
-            <Figure label="Water" value={`${overview.brewWaterG} g`} />
-            <Figure label="Temp" value={setup.tempC === null ? null : `${round(setup.tempC, 0)} °C`} />
-            <Figure label="Time" value={overview.totalS === null ? null : formatClock(overview.totalS)} />
-          </dl>
-          {setup.grind.trim() && (
-            <p className="mt-2.5 text-caption leading-relaxed text-muted">Grind: {setup.grind.trim()}</p>
-          )}
-          {guide && (guide.ratio || guide.temp) && (
-            <div className="mt-3 space-y-2">
-              {guide.ratio && <Reason lead={`1:${round(setup.ratio, 1)}`} note={guide.ratio} />}
-              {guide.temp && setup.tempC !== null && <Reason lead={`${round(setup.tempC, 0)} °C`} note={guide.temp} />}
-            </div>
-          )}
-        </div>
+      {overview.iceG > 0 && <IceCard iceG={overview.iceG} brewWaterG={overview.brewWaterG} />}
 
-        {overview.iceG > 0 && <IceCard iceG={overview.iceG} brewWaterG={overview.brewWaterG} />}
-
+      {setup.useStages && overview.steps.length > 0 && (
         <div>
           <span className="label">The steps</span>
           <ol className="mt-3">
@@ -100,28 +126,34 @@ export function BrewOverview({
                 key={step.id}
                 step={step}
                 number={i + 1}
-                next={overview.steps[i + 1] ?? null}
-                endS={overview.totalS}
+                // A steep and a press are not pours, so the sentence about
+                // pouring and draining is wrong for them; their stages' own
+                // words are used instead.
+                text={
+                  pourOver
+                    ? instruction(step, overview.steps[i + 1] ?? null, overview.totalS)
+                    : (step.how ?? setup.stages.find((stage) => stage.id === step.id)?.hint ?? null)
+                }
                 isLast={i === last}
                 note={guide?.steps[step.id] ?? null}
               />
             ))}
           </ol>
         </div>
+      )}
 
-        {sources.length > 0 && (
-          <p className="flex items-start gap-1.5 text-caption leading-relaxed text-muted">
-            <Spark />
-            <span>Claude’s notes draw on {listed(sources)}.</span>
-          </p>
-        )}
-        {stale && (
-          <p className="text-caption leading-relaxed text-muted">
-            You’ve changed this recipe since Claude suggested it, so its notes aren’t shown.
-          </p>
-        )}
-      </div>
-    </Sheet>
+      {sources.length > 0 && (
+        <p className="flex items-start gap-1.5 text-caption leading-relaxed text-muted">
+          <Spark />
+          <span>Claude’s notes draw on {listed(sources)}.</span>
+        </p>
+      )}
+      {stale && (
+        <p className="text-caption leading-relaxed text-muted">
+          You’ve changed this recipe since Claude suggested it, so its notes aren’t shown.
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -198,9 +230,9 @@ export function OverviewTile({ onOpen, setup: shown }: { onOpen: () => void; set
 /** One of the four figures across the top; a value not set is a dash, not a guess. */
 function Figure({ label, value }: { label: string; value: string | null }) {
   return (
-    <div className="rounded-sm bg-surface px-2.5 py-2.5 text-center shadow-xs">
+    <div className="rounded-sm bg-surface px-1.5 py-2.5 text-center shadow-xs">
       <dt className="label">{label}</dt>
-      <dd className={`tnum mt-1 text-lead font-medium ${value === null ? 'text-faint' : 'text-ink'}`}>
+      <dd className={`tnum mt-1 whitespace-nowrap text-lead font-medium ${value === null ? 'text-faint' : 'text-ink'}`}>
         {value ?? '–'}
       </dd>
     </div>
@@ -210,16 +242,14 @@ function Figure({ label, value }: { label: string; value: string | null }) {
 function Step({
   step,
   number,
-  next,
-  endS,
+  text,
   isLast,
   note,
 }: {
   step: OverviewStep
   /** Its place in the plan, shown where a time would be when the plan has none. */
   number: number
-  next: OverviewStep | null
-  endS: number | null
+  text: string | null
   isLast: boolean
   note: GuideNote | null
 }) {
@@ -247,7 +277,7 @@ function Step({
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-caption leading-relaxed text-muted">{instruction(step, next, endS)}</p>
+        {text && <p className="mt-0.5 text-caption leading-relaxed text-muted">{text}</p>}
         {pours && (
           <span className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
             <span className="bg-water/35" style={{ width: `${step.from * 100}%` }} />

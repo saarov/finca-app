@@ -706,6 +706,29 @@ update public.brews
 notify pgrst, 'reload schema';
 
 -- ---------------------------------------------------------------------------
+-- brews.recipe_id — which recipe the brew was started from
+--
+-- So a recipe's page can say how it has gone: times brewed, average rating,
+-- the best one. One column for both kinds of recipe, the person's own
+-- (`recipes`) and the shared library's (`library_recipes`, at the end of this
+-- file); the ids are random uuids, so one can never be mistaken for the
+-- other. It stays true when the figures were changed before brewing: it says
+-- where the brew began, not that it was followed to the gram.
+--
+-- Deliberately not a foreign key. There are two tables it may point at, and,
+-- more to the point, a brew saved offline is replayed later: with a key, one
+-- whose recipe had been deleted in the meantime would be refused, and the
+-- queue drops what the database refuses. A brew is worth more than a tidy
+-- reference, and an id that finds nothing is simply not shown.
+--
+-- Additive and nullable, and the app only sends it when there is one.
+-- ---------------------------------------------------------------------------
+
+alter table public.brews add column if not exists recipe_id uuid;
+
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
 -- Notices — a message from the owner that pops up inside the app
 --
 -- Not the email (`npm run announce`); this is a sheet the app itself shows.
@@ -1521,5 +1544,59 @@ revoke all on function public.open_cupping_table(text) from public, anon;
 grant execute on function public.open_cupping_table(text) to authenticated;
 revoke all on function public.reveal_cupping_table(text, boolean) from public, anon;
 grant execute on function public.reveal_cupping_table(text, boolean) to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- library_recipes — the premade recipes everyone can browse
+--
+-- For someone who wants a particular recipe, or would rather not ask the
+-- suggester for one. Not a coffee's: some are made for a kind of flavour
+-- (`flavours`, the words in src/lib/library.ts) and say what they suit in a
+-- few words (`suits`, "Washed Ethiopian"), and none points at a bag.
+--
+-- `setup` is the same shape as `recipes.setup`, so the app loads one with the
+-- same code, and saving one to your own recipes is a copy of the row.
+--
+-- Everyone signed in reads the listed ones; only an admin writes, the same
+-- arrangement as the Work recipes. Nobody's own recipes are in here, and
+-- nothing here says who brewed what: that is `brews.recipe_id`, which is on
+-- the person's own rows and read by them alone.
+--
+-- Filled by scripts/library-seed.mjs, which matches on `id`.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.library_recipes (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (char_length(btrim(name)) between 1 and 40),
+  method      text not null,
+  setup       jsonb not null check (jsonb_typeof(setup) = 'object'),
+  summary     text not null default '',
+  suits       text,
+  flavours    text[] not null default '{}',
+  listed      boolean not null default true,
+  position    integer not null default 0,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.library_recipes enable row level security;
+
+drop policy if exists "library recipes: read" on public.library_recipes;
+create policy "library recipes: read" on public.library_recipes
+  for select to authenticated using (listed or (select public.is_admin()));
+drop policy if exists "library recipes: admin writes" on public.library_recipes;
+create policy "library recipes: admin writes" on public.library_recipes
+  for all to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+revoke all on public.library_recipes from anon;
+revoke truncate, references, trigger on public.library_recipes from authenticated;
+grant select, insert, update, delete on public.library_recipes to authenticated;
+grant all on public.library_recipes to service_role;
+
+drop trigger if exists library_recipes_touch on public.library_recipes;
+create trigger library_recipes_touch before update on public.library_recipes
+  for each row execute function public.touch_updated_at();
 
 notify pgrst, 'reload schema';

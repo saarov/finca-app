@@ -63,7 +63,8 @@ export interface BrewSetup {
   icePct: number
   stages: Stage[]
   /**
-   * The saved recipe this setup was loaded from, if any. Kept after edits, so
+   * The recipe this setup was loaded from, if any: one of the person's own or
+   * one of the library's. Saved with the brew (`brews.recipe_id`). Kept after edits, so
    * the tab can say "Morning V60, changed" rather than forgetting where the
    * numbers came from the moment one of them moves. Absent on a session
    * written before recipes existed, which reads the same as null.
@@ -136,6 +137,59 @@ export function setupForMethod(method: MethodId): BrewSetup {
     icePct: DEFAULT_ICE_PCT,
     stages: def.stages.map((s) => ({ ...s })),
     recipeId: null,
+  }
+}
+
+/**
+ * The setup a saved brew was made with, for brewing it again and for saving
+ * it as a recipe.
+ */
+export function setupFromBrew(brew: Brew): BrewSetup {
+  const method = isMethodId(brew.method) ? brew.method : DEFAULT_METHOD
+  const base = setupForMethod(method)
+  const doseG = brew.dose_g ?? base.doseG
+  // A saved brew only carries stages if it was run with them, so their
+  // presence is what says whether to come back in the advanced mode.
+  const hadStages = Boolean(brew.stages?.length)
+  // The ratio has to come back the way it was set, not the way it was
+  // poured. `yield_g` is what went over the grounds, so on an iced brew it
+  // is short by whatever was waiting in the carafe as ice — repeating a
+  // 1:16 at 30% ice would otherwise set up 1:11.2, a ratio nobody chose.
+  // A brew saved since the ratio was kept says it outright, which matters
+  // most when a scale filled in the yield: what it read is the pour, not
+  // the plan, and is never quite the plan.
+  const water = recipeWaterG(brew)
+  return {
+    method,
+    doseG,
+    ratio: brew.ratio ?? (water && doseG ? water / doseG : base.ratio),
+    targetS: brew.target_time_s ?? base.targetS,
+    useTarget: brew.target_time_s !== null,
+    tempC: brew.water_temp_c,
+    grind: brew.grind_setting ?? '',
+    useStages: hadStages,
+    // A brew run by the scale alone saved its stages without times, so
+    // repeating it comes back in the same mode.
+    timedStages: hadStages ? brew.stages.some((s) => s.atS !== null) : true,
+    linkPours: false,
+    iced: brew.is_iced,
+    icePct: brew.ice_pct ?? DEFAULT_ICE_PCT,
+    stages: hadStages ? brew.stages.map((s) => ({ ...s })) : base.stages,
+    // A repeat of a brew that began as a recipe is that recipe again, so it
+    // counts towards how the recipe has gone.
+    recipeId: brew.recipe_id ?? null,
+    // Brewing it again means grinding it on the same grinder; its
+    // setting is a number on that one's scale.
+    grinderId: brew.grinder_id,
+    // Claude's notes, when the brew was a suggested recipe. They are
+    // only shown while the setup still matches the one they were written
+    // for (`liveGuide`), so a brew whose temperature was changed on the
+    // finish sheet comes back with them put away, as it should.
+    guide: asBrewGuide(brew.guide),
+    // Brewing a suggested recipe again is still brewing that suggestion.
+    suggestedName: brew.suggested_name ?? null,
+    // The machine's program, when the machine pulled it.
+    ...(asWeightCurve(brew.weight_curve)?.prog ? { program: asWeightCurve(brew.weight_curve)?.prog } : {}),
   }
 }
 
@@ -260,50 +314,7 @@ export function BrewSessionProvider({ children }: { children: ReactNode }) {
 
   const repeat = useCallback(
     (brew: Brew) => {
-      const method = isMethodId(brew.method) ? brew.method : DEFAULT_METHOD
-      const base = setupForMethod(method)
-      const doseG = brew.dose_g ?? base.doseG
-      // A saved brew only carries stages if it was run with them, so their
-      // presence is what says whether to come back in the advanced mode.
-      const hadStages = Boolean(brew.stages?.length)
-      // The ratio has to come back the way it was set, not the way it was
-      // poured. `yield_g` is what went over the grounds, so on an iced brew it
-      // is short by whatever was waiting in the carafe as ice — repeating a
-      // 1:16 at 30% ice would otherwise set up 1:11.2, a ratio nobody chose.
-      // A brew saved since the ratio was kept says it outright, which matters
-      // most when a scale filled in the yield: what it read is the pour, not
-      // the plan, and is never quite the plan.
-      const water = recipeWaterG(brew)
-      setSetup({
-        method,
-        doseG,
-        ratio: brew.ratio ?? (water && doseG ? water / doseG : base.ratio),
-        targetS: brew.target_time_s ?? base.targetS,
-        useTarget: brew.target_time_s !== null,
-        tempC: brew.water_temp_c,
-        grind: brew.grind_setting ?? '',
-        useStages: hadStages,
-        // A brew run by the scale alone saved its stages without times, so
-        // repeating it comes back in the same mode.
-        timedStages: hadStages ? brew.stages.some((s) => s.atS !== null) : true,
-        linkPours: false,
-        iced: brew.is_iced,
-        icePct: brew.ice_pct ?? DEFAULT_ICE_PCT,
-        stages: hadStages ? brew.stages.map((s) => ({ ...s })) : base.stages,
-        recipeId: null,
-        // Brewing it again means grinding it on the same grinder; its
-        // setting is a number on that one's scale.
-        grinderId: brew.grinder_id,
-        // Claude's notes, when the brew was a suggested recipe. They are
-        // only shown while the setup still matches the one they were written
-        // for (`liveGuide`), so a brew whose temperature was changed on the
-        // finish sheet comes back with them put away, as it should.
-        guide: asBrewGuide(brew.guide),
-        // Brewing a suggested recipe again is still brewing that suggestion.
-        suggestedName: brew.suggested_name ?? null,
-        // The machine's program, when the machine pulled it.
-        ...(asWeightCurve(brew.weight_curve)?.prog ? { program: asWeightCurve(brew.weight_curve)?.prog } : {}),
-      })
+      setSetup(setupFromBrew(brew))
       timer.reset()
     },
     [timer],

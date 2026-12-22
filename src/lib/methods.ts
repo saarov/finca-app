@@ -46,9 +46,10 @@ export interface Stage {
    */
   countdown?: boolean
   /**
-   * The method's own words for the stage. Nothing has shown these since the
-   * stage list went in August; they are kept because a saved brew carries
-   * them, not because anything reads them.
+   * The method's own words for the stage. Shown only on a recipe's page, and
+   * only for a method whose stages are not pours (`RecipePlan`): "Cap and
+   * wait" stays true of a steep, where a pour-over's hints go stale as soon
+   * as a pour is added.
    */
   hint?: string
   /**

@@ -3,6 +3,9 @@ import { formatClock, round } from './format'
 import { setupForMethod, type BrewSetup } from './brewSession'
 import type { Recipe } from './types'
 
+/** What loading a recipe needs of it, which a saved one and a library one both have. */
+export type LoadableRecipe = Pick<Recipe, 'id' | 'method' | 'setup'>
+
 /**
  * Turning a Brew-tab setup into a saved recipe and back.
  *
@@ -52,7 +55,7 @@ export function recipeSetupOf(setup: BrewSetup): RecipeSetup {
  * to the default method — the same rule `isMethodId` enforces on a restored
  * session — rather than handing the Brew screen a row it cannot render.
  */
-export function setupFromRecipe(recipe: Recipe): BrewSetup {
+export function setupFromRecipe(recipe: LoadableRecipe): BrewSetup {
   const method = isMethodId(recipe.method) ? recipe.method : DEFAULT_METHOD
   const base = setupForMethod(method)
   const saved = recipe.setup as Partial<RecipeSetup>
@@ -81,7 +84,7 @@ export function setupFromRecipe(recipe: Recipe): BrewSetup {
  * comes back from the server with every stage's keys shuffled — and a plain
  * string comparison called a recipe "edited" the instant it was saved.
  */
-export function matchesRecipe(setup: BrewSetup, recipe: Recipe): boolean {
+export function matchesRecipe(setup: BrewSetup, recipe: LoadableRecipe): boolean {
   const target = setupFromRecipe(recipe)
   if (target.method !== setup.method) return false
   return RECIPE_FIELDS.every((key) => sameValue(setup[key], target[key]))
