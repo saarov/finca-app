@@ -393,8 +393,6 @@ export interface TableState {
   host: string
 }
 
-/** A row older than this is an earlier table that happened to have the same code. */
-const TABLE_LIFE_MS = 12 * 60 * 60 * 1000
 export const REVEAL_POLL_MS = 5000
 
 /** Registers this phone as the table's host. False when someone else set the same table first. */
@@ -411,15 +409,25 @@ export async function revealTable(code: string, on: boolean): Promise<boolean> {
   return data === true
 }
 
-/** The table's row, or null when there is none of today's. */
+/**
+ * The table's row, or null when there is none, however long ago it was set.
+ *
+ * Until 2026-12-22 a row more than twelve hours old was read as none, in case
+ * it was an earlier table with the same code. That put a finished cupping back
+ * to blind the next day, and took the Reveal button off the results screen
+ * with it, while the server went on saying revealed. The guard was not needed:
+ * setting a code again goes through `open_cupping_table`, which starts an old
+ * row blind before anyone can be given the code. The twelve hours still decide
+ * there who may take a code over.
+ */
 export async function readTableState(code: string): Promise<TableState | null> {
   const { data, error } = await supabase
     .from('cupping_tables')
-    .select('revealed, host, created_at')
+    .select('revealed, host')
     .eq('table_code', code)
     .maybeSingle()
   if (error) throw error
-  if (!data || Date.now() - new Date(data.created_at as string).getTime() > TABLE_LIFE_MS) return null
+  if (!data) return null
   return { revealed: data.revealed === true, host: data.host as string }
 }
 

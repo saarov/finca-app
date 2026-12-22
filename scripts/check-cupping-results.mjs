@@ -95,7 +95,10 @@ async function open(theme, viewport) {
   const json = (body, status = 200) => ({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) })
   await page.route('**/rest/v1/rpc/works_here', (route) => route.fulfill(json(true)))
   await page.route('**/rest/v1/work_coffees*', (route) => route.fulfill(json(LINEUP)))
-  await page.route('**/rest/v1/cupping_tables*', (route) => route.fulfill(json([{ ...table, created_at: now }])))
+  // Set days ago, because an old table has to stay revealed: until 2026-12-22
+  // the app took a row past twelve hours for none, and went blind again.
+  const setAt = new Date(Date.now() - 13 * 24 * 60 * 60 * 1000).toISOString()
+  await page.route('**/rest/v1/cupping_tables*', (route) => route.fulfill(json([{ ...table, created_at: setAt }])))
   await page.route('**/rest/v1/rpc/reveal_cupping_table', (route) => {
     const { p_on } = route.request().postDataJSON()
     table.revealed = p_on
