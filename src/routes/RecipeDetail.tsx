@@ -6,7 +6,7 @@ import { FlavourChips } from '../components/FlavourChips'
 import { BrewRow } from '../components/BrewRow'
 import { Button, ErrorNote, Loading, Row, SectionHeading } from '../components/ui'
 import { createRecipe, listBrewsForRecipe, listRecipes } from '../lib/db'
-import { timesBrewed, trackRecord, useLibrary } from '../lib/library'
+import { CHAMPION_PHOTOS, timesBrewed, trackRecord, useLibrary, type ChampionPhoto } from '../lib/library'
 import { setupFromRecipe } from '../lib/recipes'
 import { methodLabel } from '../lib/methods'
 import { round } from '../lib/format'
@@ -35,6 +35,7 @@ export function RecipeDetail() {
 
   const own = mine?.find((r) => r.id === id) ?? null
   const premade = library?.find((r) => r.id === id) ?? null
+  const photo = premade ? CHAMPION_PHOTOS[premade.id] : undefined
   const recipe = own ?? premade
   const back = own ? '/recipes?view=yours' : premade?.award ? '/recipes?view=champions' : '/recipes'
 
@@ -75,6 +76,7 @@ export function RecipeDetail() {
     <Screen title={recipe.name} subtitle={`${methodLabel(recipe.method)} · 1:${round(setup.ratio, 1)}`} back={back}>
       {premade && (
         <div className="mb-5 space-y-3">
+          {photo && <Portrait photo={photo} />}
           {premade.summary && <p className="text-body leading-relaxed text-ink">{premade.summary}</p>}
           <div>
             {premade.award && <p className="text-caption leading-relaxed text-muted">Won: {premade.award}</p>}
@@ -156,5 +158,38 @@ export function RecipeDetail() {
         </section>
       )}
     </Screen>
+  )
+}
+
+/**
+ * The champion at work, with the credit the licence asks for: who took it, a
+ * link to the photo and to the licence, and that it was cropped.
+ *
+ * The file is not in the offline copy of the app, so with no signal the whole
+ * figure goes rather than leave a credit under a broken picture.
+ */
+function Portrait({ photo }: { photo: ChampionPhoto }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return null
+  return (
+    <figure>
+      <img
+        src={photo.src}
+        alt={photo.alt}
+        onError={() => setFailed(true)}
+        className="aspect-[3/2] w-full rounded-lg bg-raised object-cover shadow-sm"
+      />
+      <figcaption className="mt-1.5 text-micro text-muted">
+        Photo:{' '}
+        <a href={photo.page} target="_blank" rel="noreferrer" className="underline">
+          {photo.credit}
+        </a>
+        ,{' '}
+        <a href={photo.licenceUrl} target="_blank" rel="noreferrer" className="underline">
+          {photo.licence}
+        </a>
+        , cropped
+      </figcaption>
+    </figure>
   )
 }

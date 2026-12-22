@@ -35,6 +35,38 @@ export function flavourNote(flavour: string): string {
 }
 
 /**
+ * A picture of the champion, on their recipe's page, by the recipe's id
+ * (scripts/library/recipes.mjs).
+ *
+ * In the app and not in the database because each one is a licence as much as
+ * a picture: it goes in only when whoever took it lets it be used, and with
+ * the credit they ask for. Competition photos are not free to use; of the
+ * eleven, this was the only one found that is (2026-12-22). A new one needs
+ * the file in public/champions/ and all of the fields below.
+ */
+export interface ChampionPhoto {
+  src: string
+  alt: string
+  credit: string
+  /** The photo's own page. */
+  page: string
+  licence: string
+  licenceUrl: string
+}
+
+export const CHAMPION_PHOTOS: Record<string, ChampionPhoto> = {
+  // Chad Wang, 2017.
+  '06927993-d329-41ba-ba0d-ede6b3892c61': {
+    src: '/champions/chad-wang.jpg',
+    alt: 'Chad Wang pouring from two kettles at once over a row of V60s',
+    credit: 'Taiwan Presidential Office',
+    page: 'https://www.flickr.com/photos/40092099@N04/37372802340',
+    licence: 'CC BY 2.0',
+    licenceUrl: 'https://creativecommons.org/licenses/by/2.0/',
+  },
+}
+
+/**
  * The library as it last was, for the life of the page, for the reason
  * `recipesSeen` in SetupCard.tsx gives: the kept copy is a promise away, and
  * for those frames the recipe on the card would have no name.
