@@ -12,6 +12,7 @@
  */
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
+import { serviceHeaders } from './service-headers.mjs'
 
 const env = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const app = await readFile('/path/to/finca/.env.local', 'utf8')
@@ -26,7 +27,7 @@ const check = (ok, msg) => { if (!ok) failures++; console.log((ok ? '  ok   ' : 
 const admin = (p, b, m = 'POST') =>
   fetch(`${URL_}${p}`, {
     method: m,
-    headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
+    headers: { ...serviceHeaders(SERVICE), 'Content-Type': 'application/json' },
     body: b ? JSON.stringify(b) : undefined,
   })
 const countUsers = async () =>

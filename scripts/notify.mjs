@@ -51,6 +51,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { isAbsolute } from 'node:path'
+import { serviceHeaders } from './service-headers.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 
@@ -76,7 +77,7 @@ const URL_ = val(app, 'VITE_SUPABASE_URL')
 const SERVICE = val(e2e, 'SUPABASE_SERVICE_ROLE')
 if (!URL_ || !SERVICE) fail('Missing a key: need VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE.')
 
-const headers = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' }
+const headers = { ...serviceHeaders(SERVICE), 'Content-Type': 'application/json' }
 const mask = (e) => e.replace(/^(.).*(.)@/, '$1***$2@')
 
 /** A request to the database, as the service role. Stops on anything but a 2xx. */

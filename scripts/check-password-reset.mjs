@@ -9,6 +9,7 @@
  */
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
+import { serviceHeaders } from './service-headers.mjs'
 
 const env = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const app = await readFile('/path/to/finca/.env.local', 'utf8')
@@ -62,7 +63,7 @@ console.log('\nfollowing a real reset link:')
 const admin = (path, body, method = 'POST') =>
   fetch(`${URL_}${path}`, {
     method,
-    headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
+    headers: { ...serviceHeaders(SERVICE), 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   })
 

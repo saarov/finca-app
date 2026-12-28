@@ -17,6 +17,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { libraryRows } from './library/recipes.mjs'
+import { serviceHeaders } from './service-headers.mjs'
 
 const rows = libraryRows().filter((r) => !process.argv.includes('--champions') || r.award)
 if (!process.argv.includes('--send')) {
@@ -41,8 +42,7 @@ if (!url || !key) {
 const answer = await fetch(`${url}/rest/v1/library_recipes?on_conflict=id`, {
   method: 'POST',
   headers: {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
+    ...serviceHeaders(key),
     'Content-Type': 'application/json',
     Prefer: 'resolution=merge-duplicates,return=minimal',
   },

@@ -32,6 +32,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { serviceHeaders } from './service-headers.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const CAMPAIGN = 'recipe-library'
@@ -71,7 +72,7 @@ const ours = new Set(
 const users = []
 for (let page = 1; ; page++) {
   const r = await fetch(`${URL_}/auth/v1/admin/users?page=${page}&per_page=200`, {
-    headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` },
+    headers: { ...serviceHeaders(SERVICE) },
   })
   if (!r.ok) { console.error(`Could not list users (${r.status}).`); process.exit(1) }
   const j = await r.json()

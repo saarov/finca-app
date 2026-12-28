@@ -1,3 +1,5 @@
+import { secretKey } from '../_shared/keys.ts'
+
 /**
  * One suggestion, one claim on the allowance, across two requests.
  *
@@ -22,10 +24,6 @@
 
 const LIFETIME_MS = 10 * 60 * 1000
 
-function secret(): string {
-  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-}
-
 /** The account the request's token is for. The gateway has already verified the token. */
 function account(req: Request): string {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
@@ -48,7 +46,7 @@ export async function bindingOf(given: { image: string | null; text: string; sav
 }
 
 async function mac(message: string): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret()), { name: 'HMAC', hash: 'SHA-256' }, false, [
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secretKey()), { name: 'HMAC', hash: 'SHA-256' }, false, [
     'sign',
   ])
   return hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message)))
@@ -57,13 +55,13 @@ async function mac(message: string): Promise<string> {
 /** A ticket for this caller and this request, or "" when none can be made. */
 export async function issueTicket(req: Request, binding: string, now = Date.now()): Promise<string> {
   const who = account(req)
-  if (!secret() || !who) return ''
+  if (!secretKey() || !who) return ''
   return `${now}.${await mac(`${who}.${now}.${binding}`)}`
 }
 
 /** Whether a ticket was issued to this caller, for this request, in the last ten minutes. */
 export async function ticketHolds(req: Request, ticket: unknown, binding: string, now = Date.now()): Promise<boolean> {
-  if (typeof ticket !== 'string' || !secret()) return false
+  if (typeof ticket !== 'string' || !secretKey()) return false
   const [issued, signature] = ticket.split('.')
   const at = Number(issued)
   if (!Number.isFinite(at) || !signature || now - at > LIFETIME_MS || at - now > 60_000) return false

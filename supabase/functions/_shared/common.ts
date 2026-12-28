@@ -8,6 +8,7 @@
  * which is the number that decides what a runaway loop could spend.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { publishableKey } from './keys.ts'
 
 /**
  * Sonnet 5.6 (from 2026-12-21; Sonnet 5.5 before it): the same price as
@@ -105,9 +106,9 @@ export async function callerProfile(
   return { grinder: grinder || null, words: data?.grind_format === 'words' }
 }
 
-/** A Supabase client acting as whoever called: their JWT, the public anon key, RLS as usual. */
+/** A Supabase client acting as whoever called: their JWT, the public key, RLS as usual. */
 export function asCaller(req: Request) {
-  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+  return createClient(Deno.env.get('SUPABASE_URL')!, publishableKey(), {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
   })
 }

@@ -6,6 +6,7 @@
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
 import { removeNewestBrews } from './support.mjs'
+import { serviceHeaders } from './service-headers.mjs'
 
 const env = await readFile('/path/to/finca/.e2e.local', 'utf8')
 const app = await readFile('/path/to/finca/.env.local', 'utf8')
@@ -92,8 +93,8 @@ check((await date.inputValue()) === today, `and a typed future date is pulled ba
 // The guarantee, not the courtesy: the input can be bypassed, the table cannot.
 const rejected = await fetch(`${URL_}/rest/v1/bags`, {
   method: 'POST',
-  headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ user_id: (await (await fetch(`${URL_}/rest/v1/coffees?select=user_id&limit=1`, { headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` } })).json())[0].user_id, roast_date: future }),
+  headers: { ...serviceHeaders(SERVICE), 'Content-Type': 'application/json' },
+  body: JSON.stringify({ user_id: (await (await fetch(`${URL_}/rest/v1/coffees?select=user_id&limit=1`, { headers: { ...serviceHeaders(SERVICE) } })).json())[0].user_id, roast_date: future }),
 })
 check(rejected.status >= 400, `and the database refuses one outright (${rejected.status})`)
 

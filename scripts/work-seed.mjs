@@ -30,6 +30,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { COFFEES, CUPS, suggestionFor } from './work/lineup.mjs'
+import { serviceHeaders } from './service-headers.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const send = process.argv.includes('--send')
@@ -65,7 +66,7 @@ const URL_ = val(await read('.env.local'), 'VITE_SUPABASE_URL')
 const SERVICE = val(await read('.e2e.local'), 'SUPABASE_SERVICE_ROLE')
 if (!URL_ || !SERVICE) fail('Missing a key: need VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE.')
 
-const headers = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' }
+const headers = { ...serviceHeaders(SERVICE), 'Content-Type': 'application/json' }
 
 async function db(path, init = {}) {
   const r = await fetch(`${URL_}/rest/v1/${path}`, { ...init, headers: { ...headers, ...init.headers } })

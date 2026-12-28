@@ -22,6 +22,7 @@
 import { chromium, devices } from 'playwright'
 import { readFile } from 'node:fs/promises'
 import { fakeRealtime } from './support.mjs'
+import { serviceHeaders } from './service-headers.mjs'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
 const root = '/path/to/finca'
@@ -42,8 +43,7 @@ async function tokenHash(type) {
   const res = await fetch(`${supabaseUrl}/auth/v1/admin/generate_link`, {
     method: 'POST',
     headers: {
-      apikey: serviceRole,
-      Authorization: `Bearer ${serviceRole}`,
+      ...serviceHeaders(serviceRole),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ type, email }),
